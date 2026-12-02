@@ -1,0 +1,10 @@
+# lefthook — hooks de git opcionales.
+# Instalar con: lefthook install
+#
+# El hook es deliberadamente el mismo comando que usa la CI y los agentes:
+# una sola definición de "correcto" para todos.
+
+pre-push:
+  commands:
+    verify:
+      run: ./scripts/verify.sh

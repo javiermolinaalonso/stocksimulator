@@ -1,0 +1,218 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Stock Simulator API",
+    "description": "Simulador determinista de acciones sintéticas con eventos",
+    "version": "v1"
+  },
+  "servers": [
+    { "url": "http://localhost", "description": "Generated server url" }
+  ],
+  "paths": {
+    "/api/v1/simulations": {
+      "get": {
+        "tags": ["Simulations"],
+        "summary": "List generated simulations, newest first",
+        "operationId": "findAll",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SimulationSummaryDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Simulations"],
+        "summary": "Run a deterministic simulation and store the result",
+        "operationId": "simulate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SimulationRequestDto" }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Invalid request or configured limit exceeded",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/simulations/{id}": {
+      "get": {
+        "tags": ["Simulations"],
+        "summary": "Fetch a stored simulation by id",
+        "operationId": "findById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Simulation not found",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "SimulationRequestDto": {
+        "type": "object",
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "description": "Ticker symbol; duplicates are stored as ACME-001, ACME-002...",
+            "example": "ACME",
+            "minLength": 1
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "description": "First calendar date; candles start on the next trading day",
+            "example": "2026-01-02"
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Number of trading days; defaults to 252 (one trading year)",
+            "example": 252,
+            "minimum": 1
+          },
+          "paths": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Independent Monte Carlo scenarios; path i uses seed + i. Defaults to 1",
+            "example": 1,
+            "minimum": 1
+          },
+          "seed": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Base seed; path i uses seed + i. Defaults to 0",
+            "example": 42
+          },
+          "initialPrice": {
+            "type": "number",
+            "format": "double",
+            "description": "Initial price in account currency",
+            "example": 100.0,
+            "exclusiveMinimum": 0
+          },
+          "annualDrift": {
+            "type": "number",
+            "format": "double",
+            "description": "Expected annual log drift (0.08 means 8%)",
+            "example": 0.08
+          },
+          "annualVolatility": {
+            "type": "number",
+            "format": "double",
+            "description": "Annualized volatility (0.25 means 25%)",
+            "example": 0.25,
+            "minimum": 0
+          }
+        },
+        "required": ["startDate", "ticker"]
+      },
+      "ProblemDetail": {
+        "type": "object",
+        "properties": {
+          "type": { "type": "string", "format": "uri" },
+          "title": { "type": "string" },
+          "status": { "type": "integer", "format": "int32" },
+          "detail": { "type": "string" },
+          "instance": { "type": "string", "format": "uri" },
+          "properties": { "type": "object", "additionalProperties": {} }
+        }
+      },
+      "CandleDto": {
+        "type": "object",
+        "properties": {
+          "date": { "type": "string", "format": "date" },
+          "open": { "type": "number", "format": "double" },
+          "high": { "type": "number", "format": "double" },
+          "low": { "type": "number", "format": "double" },
+          "close": { "type": "number", "format": "double" },
+          "volume": { "type": "integer", "format": "int64" }
+        }
+      },
+      "PathDto": {
+        "type": "object",
+        "properties": {
+          "index": { "type": "integer", "format": "int32" },
+          "candles": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CandleDto" }
+          }
+        }
+      },
+      "SimulationResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "ticker": { "type": "string" },
+          "startDate": { "type": "string", "format": "date" },
+          "days": { "type": "integer", "format": "int32" },
+          "pathCount": { "type": "integer", "format": "int32" },
+          "seed": { "type": "integer", "format": "int64" },
+          "initialPrice": { "type": "number", "format": "double" },
+          "annualDrift": { "type": "number", "format": "double" },
+          "annualVolatility": { "type": "number", "format": "double" },
+          "paths": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PathDto" }
+          }
+        }
+      },
+      "SimulationSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "ticker": { "type": "string" },
+          "firstDate": { "type": "string", "format": "date" },
+          "lastDate": { "type": "string", "format": "date" },
+          "days": { "type": "integer", "format": "int32" },
+          "firstClose": { "type": "number", "format": "double" },
+          "lastClose": { "type": "number", "format": "double" },
+          "changePercent": { "type": "number", "format": "double" }
+        }
+      }
+    }
+  }
+}

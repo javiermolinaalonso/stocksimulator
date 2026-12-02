@@ -1,0 +1,25 @@
+# Java / Maven
+target/
+*.class
+*.log
+.mvn/timing.properties
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Node
+web/node_modules/
+web/dist/
+web/coverage/
+web/src/api/schema.d.ts
+
+# Entorno
+.env
+.env.*
+!.env.example
+
+# Arnés de agentes (estado local)
+.claude/harness/state/

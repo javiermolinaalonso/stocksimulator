@@ -1,0 +1,100 @@
+package com.simulator.api.mappers;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.simulator.api.request.SimulationRequestDto;
+import com.simulator.api.response.CandleDto;
+import com.simulator.api.response.SimulationResponseDto;
+import com.simulator.api.response.SimulationSummaryDto;
+import com.simulator.domain.model.Candle;
+import com.simulator.domain.model.SimulatedPath;
+import com.simulator.domain.model.SimulationConfig;
+import com.simulator.domain.model.SimulationResult;
+import com.simulator.support.TestSimulations;
+import java.time.LocalDate;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class SimulationMapperTest {
+
+  private static final LocalDate DATE = LocalDate.of(2026, 1, 5);
+
+  @Test
+  void maps_the_request_to_a_domain_config() {
+    SimulationRequestDto request =
+        new SimulationRequestDto("ACME", LocalDate.of(2026, 1, 2), 10, 2, 7L, 100.0, 0.08, 0.25);
+
+    SimulationConfig config = SimulationMapper.toConfig(request);
+
+    assertThat(config.ticker()).isEqualTo("ACME");
+    assertThat(config.startDate()).isEqualTo("2026-01-02");
+    assertThat(config.days()).isEqualTo(10);
+    assertThat(config.paths()).isEqualTo(2);
+    assertThat(config.seed()).isEqualTo(7L);
+    assertThat(config.initialPrice()).isEqualTo(100.0);
+    assertThat(config.annualDrift()).isEqualTo(0.08);
+    assertThat(config.annualVolatility()).isEqualTo(0.25);
+  }
+
+  @Test
+  void defaults_a_missing_seed_to_zero() {
+    SimulationRequestDto request =
+        new SimulationRequestDto("ACME", LocalDate.of(2026, 1, 2), 10, 2, null, 100.0, 0.08, 0.25);
+
+    assertThat(SimulationMapper.toConfig(request).seed()).isZero();
+  }
+
+  @Test
+  void defaults_to_one_trading_year_and_one_path() {
+    SimulationRequestDto request =
+        new SimulationRequestDto(
+            "ACME", LocalDate.of(2026, 1, 2), null, null, null, 100.0, 0.08, 0.25);
+
+    SimulationConfig config = SimulationMapper.toConfig(request);
+
+    assertThat(config.days()).isEqualTo(252);
+    assertThat(config.paths()).isEqualTo(1);
+  }
+
+  @Test
+  void summarizes_a_simulation() {
+    SimulationConfig config =
+        new SimulationConfig("ACME", LocalDate.of(2026, 1, 2), 2, 1, 7L, 100.0, 0.08, 0.25);
+    Candle first = new Candle(DATE, 100.0, 105.0, 95.0, 100.0, 1_000L);
+    Candle last = new Candle(DATE.plusDays(1), 110.0, 115.0, 105.0, 110.0, 2_000L);
+    SimulationResult result =
+        new SimulationResult(
+            TestSimulations.ID, config, List.of(new SimulatedPath(0, List.of(first, last))));
+
+    SimulationSummaryDto summary = SimulationMapper.toSummary(result);
+
+    assertThat(summary.id()).isEqualTo(TestSimulations.ID);
+    assertThat(summary.ticker()).isEqualTo("ACME");
+    assertThat(summary.firstDate()).isEqualTo(DATE);
+    assertThat(summary.lastDate()).isEqualTo(DATE.plusDays(1));
+    assertThat(summary.days()).isEqualTo(2);
+    assertThat(summary.firstClose()).isEqualTo(100.0);
+    assertThat(summary.lastClose()).isEqualTo(110.0);
+    assertThat(summary.changePercent()).isEqualTo(10.0);
+  }
+
+  @Test
+  void maps_the_result_and_rounds_prices_to_four_decimals() {
+    SimulationConfig config =
+        new SimulationConfig("ACME", LocalDate.of(2026, 1, 2), 1, 1, 7L, 100.0, 0.08, 0.25);
+    Candle candle = new Candle(DATE, 100.123456, 101.987654, 99.111111, 100.555555, 1_000L);
+    SimulationResult result =
+        new SimulationResult(
+            TestSimulations.ID, config, List.of(new SimulatedPath(0, List.of(candle))));
+
+    SimulationResponseDto response = SimulationMapper.toResponse(result);
+
+    assertThat(response.id()).isEqualTo(TestSimulations.ID);
+    assertThat(response.ticker()).isEqualTo("ACME");
+    assertThat(response.pathCount()).isEqualTo(1);
+    assertThat(response.paths()).hasSize(1);
+    assertThat(response.paths().getFirst().index()).isZero();
+    assertThat(response.paths().getFirst().candles())
+        .containsExactly(new CandleDto(DATE, 100.1235, 101.9877, 99.1111, 100.5556, 1_000L));
+  }
+}

@@ -1,0 +1,53 @@
+package com.simulator.api.handlers;
+
+import com.simulator.service.exceptions.SimulationLimitExceededException;
+import com.simulator.service.exceptions.SimulationNotFoundException;
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+  @ExceptionHandler(SimulationNotFoundException.class)
+  ProblemDetail handleNotFound(SimulationNotFoundException exception) {
+    return problem(HttpStatus.NOT_FOUND, "Simulation not found", exception.getMessage());
+  }
+
+  @ExceptionHandler(SimulationLimitExceededException.class)
+  ProblemDetail handleLimit(SimulationLimitExceededException exception) {
+    return problem(HttpStatus.BAD_REQUEST, "Simulation limit exceeded", exception.getMessage());
+  }
+
+  @ExceptionHandler(IllegalArgumentException.class)
+  ProblemDetail handleIllegalArgument(IllegalArgumentException exception) {
+    return problem(HttpStatus.BAD_REQUEST, "Invalid simulation request", exception.getMessage());
+  }
+
+  @ExceptionHandler(MethodArgumentNotValidException.class)
+  ProblemDetail handleValidation(MethodArgumentNotValidException exception) {
+    ProblemDetail problem =
+        problem(HttpStatus.BAD_REQUEST, "Validation failed", "Request body is invalid");
+    List<String> errors =
+        exception.getBindingResult().getFieldErrors().stream()
+            .map(error -> "%s %s".formatted(error.getField(), error.getDefaultMessage()))
+            .toList();
+    problem.setProperty("errors", errors);
+    return problem;
+  }
+
+  @ExceptionHandler(HttpMessageNotReadableException.class)
+  ProblemDetail handleUnreadable(HttpMessageNotReadableException exception) {
+    return problem(HttpStatus.BAD_REQUEST, "Malformed request body", "Request body is unreadable");
+  }
+
+  private static ProblemDetail problem(HttpStatus status, String title, String detail) {
+    ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+    problem.setTitle(title);
+    return problem;
+  }
+}

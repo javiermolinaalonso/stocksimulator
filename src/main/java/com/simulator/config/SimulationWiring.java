@@ -1,0 +1,30 @@
+package com.simulator.config;
+
+import com.simulator.domain.engine.BrownianBridgeIntradayGenerator;
+import com.simulator.domain.engine.SeededRandomProvider;
+import com.simulator.domain.engine.SimulationEngine;
+import com.simulator.domain.engine.TradingCalendar;
+import com.simulator.service.IdGenerator;
+import com.simulator.service.properties.SimulationProperties;
+import java.util.UUID;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration
+@EnableConfigurationProperties(SimulationProperties.class)
+public class SimulationWiring {
+
+  @Bean
+  SimulationEngine simulationEngine() {
+    return new SimulationEngine(
+        TradingCalendar.weekdays(),
+        new BrownianBridgeIntradayGenerator(),
+        SeededRandomProvider::new);
+  }
+
+  @Bean
+  IdGenerator idGenerator() {
+    return UUID::randomUUID;
+  }
+}

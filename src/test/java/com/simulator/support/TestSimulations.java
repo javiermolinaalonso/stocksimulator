@@ -1,0 +1,33 @@
+package com.simulator.support;
+
+import com.simulator.domain.engine.BrownianBridgeIntradayGenerator;
+import com.simulator.domain.engine.SeededRandomProvider;
+import com.simulator.domain.engine.SimulationEngine;
+import com.simulator.domain.engine.TradingCalendar;
+import com.simulator.domain.model.SimulationConfig;
+import java.time.LocalDate;
+import java.util.UUID;
+
+public final class TestSimulations {
+
+  public static final UUID ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
+  public static final LocalDate START = LocalDate.of(2026, 1, 2);
+  public static final long SEED = 42L;
+
+  private TestSimulations() {}
+
+  public static SimulationConfig config() {
+    return config(2, 5);
+  }
+
+  public static SimulationConfig config(int paths, int days) {
+    return new SimulationConfig("ACME", START, days, paths, SEED, 100.0, 0.08, 0.25);
+  }
+
+  public static SimulationEngine engine() {
+    return new SimulationEngine(
+        TradingCalendar.weekdays(),
+        new BrownianBridgeIntradayGenerator(),
+        SeededRandomProvider::new);
+  }
+}

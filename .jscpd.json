@@ -1,0 +1,6 @@
+{
+  "threshold": 5,
+  "minTokens": 70,
+  "reporters": ["console"],
+  "ignore": ["**/target/**", "**/node_modules/**", "**/*.d.ts"]
+}

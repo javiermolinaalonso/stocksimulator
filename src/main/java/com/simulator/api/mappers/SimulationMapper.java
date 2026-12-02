@@ -1,0 +1,87 @@
+package com.simulator.api.mappers;
+
+import com.simulator.api.request.SimulationRequestDto;
+import com.simulator.api.response.CandleDto;
+import com.simulator.api.response.PathDto;
+import com.simulator.api.response.SimulationResponseDto;
+import com.simulator.api.response.SimulationSummaryDto;
+import com.simulator.domain.model.Candle;
+import com.simulator.domain.model.SimulatedPath;
+import com.simulator.domain.model.SimulationConfig;
+import com.simulator.domain.model.SimulationResult;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.List;
+
+public final class SimulationMapper {
+
+  public static final int DEFAULT_DAYS = 252;
+  public static final int DEFAULT_PATHS = 1;
+
+  private static final int PRICE_SCALE = 4;
+  private static final int PERCENT_SCALE = 2;
+
+  private SimulationMapper() {}
+
+  public static SimulationConfig toConfig(SimulationRequestDto request) {
+    return new SimulationConfig(
+        request.ticker(),
+        request.startDate(),
+        request.days() == null ? DEFAULT_DAYS : request.days(),
+        request.paths() == null ? DEFAULT_PATHS : request.paths(),
+        request.seed() == null ? 0L : request.seed(),
+        request.initialPrice(),
+        request.annualDrift(),
+        request.annualVolatility());
+  }
+
+  public static SimulationResponseDto toResponse(SimulationResult result) {
+    SimulationConfig config = result.config();
+    return new SimulationResponseDto(
+        result.id(),
+        config.ticker(),
+        config.startDate(),
+        config.days(),
+        config.paths(),
+        config.seed(),
+        config.initialPrice(),
+        config.annualDrift(),
+        config.annualVolatility(),
+        result.paths().stream().map(SimulationMapper::toPath).toList());
+  }
+
+  public static SimulationSummaryDto toSummary(SimulationResult result) {
+    List<Candle> candles = result.paths().getFirst().candles();
+    Candle first = candles.getFirst();
+    Candle last = candles.getLast();
+    double changePercent = (last.close() / first.close() - 1) * 100;
+    return new SimulationSummaryDto(
+        result.id(),
+        result.config().ticker(),
+        first.date(),
+        last.date(),
+        candles.size(),
+        round(first.close(), PRICE_SCALE),
+        round(last.close(), PRICE_SCALE),
+        round(changePercent, PERCENT_SCALE));
+  }
+
+  private static PathDto toPath(SimulatedPath path) {
+    return new PathDto(
+        path.index(), path.candles().stream().map(SimulationMapper::toCandle).toList());
+  }
+
+  private static CandleDto toCandle(Candle candle) {
+    return new CandleDto(
+        candle.date(),
+        round(candle.open(), PRICE_SCALE),
+        round(candle.high(), PRICE_SCALE),
+        round(candle.low(), PRICE_SCALE),
+        round(candle.close(), PRICE_SCALE),
+        candle.volume());
+  }
+
+  private static double round(double value, int scale) {
+    return BigDecimal.valueOf(value).setScale(scale, RoundingMode.HALF_UP).doubleValue();
+  }
+}

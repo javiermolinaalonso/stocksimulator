@@ -1,0 +1,14 @@
+---
+description: Reglas base del proyecto (fuente de verdad)
+alwaysApply: true
+---
+
+La fuente de verdad es `AGENTS.md` en la raíz del repositorio. Léelo completo antes de actuar.
+
+Resumen ejecutivo:
+
+- Arquitectura por capas: `api -> service -> domain`; `service -> persistence`.
+- `domain/` es Java puro: prohibido Spring, Jackson y JPA.
+- El motor es determinista: toda aleatoriedad usa una semilla explícita.
+- Antes de terminar, ejecuta `./scripts/verify.sh` y arregla lo que falle.
+- No añadas dependencias ni cambies ADRs sin aprobación humana.

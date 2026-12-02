@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: stock-simulator
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+simulator:
+  simulation:
+    max-paths: 100
+    max-days: 5040

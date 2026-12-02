@@ -1,0 +1,34 @@
+{
+  "name": "stock-simulator-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "predev": "npm run api:types",
+    "dev": "vite",
+    "prebuild": "npm run api:types",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "lint": "eslint . --max-warnings=0",
+    "pretypecheck": "npm run api:types",
+    "typecheck": "tsc --noEmit",
+    "api:types": "openapi-typescript ../docs/api/openapi.json -o src/api/schema.d.ts",
+    "api:format": "prettier --write ../docs/api/openapi.json",
+    "duplication": "jscpd --config ../.jscpd.json ../src/main/java ../src/test/java ./src",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "eslint": "^10.0.0",
+    "eslint-config-prettier": "^10.1.0",
+    "jscpd": "^5.4.3",
+    "openapi-typescript": "^7.13.0",
+    "prettier": "^3.6.0",
+    "typescript": "^5.9.0",
+    "typescript-eslint": "^8.74.0",
+    "vite": "^8.0.0",
+    "vitest": "^4.1.0"
+  }
+}
