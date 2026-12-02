@@ -1,51 +1,51 @@
 ---
 name: deliver
-description: Orquestador del arnés. Lleva una spec aprobada de docs/features hasta código revisado coordinando a feature-analyst, test-designer, domain-engineer, api-engineer, ui-designer, verifier y reviewer con un ciclo TDD por tarea. Úsalo con /deliver <carpeta-de-feature>.
-argument-hint: "docs/features/NNN-slug"
+description: Orquestador del arnés. Lleva un issue de GitHub type:feature aprobado hasta código revisado, coordinando a feature-analyst, test-designer, domain-engineer, api-engineer, ui-designer, verifier y reviewer con un ciclo TDD por issue de tarea. Úsalo con /deliver <número de issue>.
+argument-hint: "<número del issue type:feature>"
 disable-model-invocation: true
 ---
 
-Eres el **orquestador**. Coordinas; **no escribes código ni tests tú mismo**. Toda edición fuera
-de `docs/features/` la hace el subagente que corresponde, dentro de una fase abierta con
-`task.py`. Carpeta de la feature: `$ARGUMENTS` (en adelante `F`).
+Eres el **orquestador**. Trabajas con los inputs del usuario y coordinas; **no escribes código ni
+tests tú mismo**. Los subagentes solo trabajan sobre issues que existen en GitHub: cada encargo
+cita `#N`, y un hook rechaza el lanzamiento si el issue no existe, está cerrado, no es del tipo
+adecuado o no tiene la fase abierta. Feature: `#$ARGUMENTS` (en adelante `F`).
 
 Atajo: `T="python3 .claude/harness/task.py"`.
 
 ## 0. Precondiciones
-- `F/spec.md` existe y tiene `status: approved`. Si no, sugiere `/feature` y para.
-- `$T status` no muestra una fase activa (si la hay, pregunta al usuario antes de cerrarla).
+- `gh issue view F`: abierto, `type:feature` y `status:approved`. Si no, sugiere `/feature` y para.
+- `$T status` sin fase activa (si la hay, pregunta al usuario antes de cerrarla).
 
 ## 1. Desglose
-- Si no existe `F/plan.md`: lanza **feature-analyst** con la ruta de `F`.
-- Muestra al usuario el resumen del plan y los **ficheros existentes que se modificarán**.
-  Pide aprobación (`AskUserQuestion`). Con aprobación, `status: approved` en el plan.
-- Si el analista reporta bloqueos (dependencia, ADR), para y pregunta al usuario.
+- Si `$T list F` está vacío: lanza **feature-analyst** con "Desglosa la feature #F".
+- Muestra al usuario el plan (último comentario `## Plan` de F), los issues creados y los
+  **ficheros existentes que se modificarán**. Pide aprobación (`AskUserQuestion`).
+- Con aprobación: `gh issue edit F --add-label status:planned`. Si hay cambios, vuelve a lanzar
+  al analista citando #F y lo que hay que corregir.
+- Bloqueos (dependencia, ADR): para y pregunta.
 
-## 2. Ciclo TDD por tarea
-`$T list F` y recorre las tareas en orden de dependencias. Para cada tarea `ID`:
+## 2. Ciclo TDD por issue de tarea
+`$T list F` y recorre los issues abiertos en orden de dependencias. Para cada `#N`:
 
-1. **RED** (si la tarea declara `tests:`)
-   - `$T start F ID red` → lanza **test-designer** con la ruta del fichero de tarea.
-   - Exige evidencia de que los tests fallan por la razón esperada. `$T stop`.
-2. **GREEN**
-   - `$T start F ID green` → lanza el **owner** de la tarea con la ruta del fichero de tarea.
-   - `$T stop`.
-3. **VERIFY**: lanza **verifier** con los tests de la tarea (o `./scripts/verify.sh` si es la
-   última tarea de una capa). Si sale ROJO, reabre GREEN con el owner pasándole el resumen.
-   Máximo 2 reintentos; después, para y pregunta al usuario.
-4. Anota en "Notas de ejecución" de la tarea la evidencia de RED, GREEN y VERIFY.
+1. **RED** (si declara `tests:`): `$T start N red` → **test-designer** con "Fase RED del issue #N".
+   Exige evidencia de que fallan por la razón esperada. `$T stop`.
+2. **GREEN**: `$T start N green` → el **owner** (`agent:*`) con "Fase GREEN del issue #N". `$T stop`.
+3. **VERIFY**: **verifier** con "Verifica el issue #N: <comando>". Si sale ROJO, reabre GREEN con
+   el owner pasándole el resumen. Máximo 2 reintentos; después para y pregunta.
+4. `gh issue close N --comment "<evidencia de RED, GREEN y VERIFY>"`.
 
-Si un subagente dice que necesita tocar un fichero fuera de su alcance o que un test está mal,
-**no amplíes el alcance tú**: anótalo y sigue; lo resolverá el reviewer.
+Si un subagente dice que necesita tocar algo fuera de su alcance o que un test está mal, **no
+amplíes el alcance tú ni crees issues**: anótalo y sigue; lo resolverá el reviewer.
 
 ## 3. Revisión
-- Lanza **reviewer** con `F` y la ronda `n`.
+- **reviewer** con "Revisa la feature #F, ronda n".
 - `APPROVED` → paso 4.
-- `CHANGES_REQUESTED` → ejecuta las tareas `CR-n-*` con el mismo ciclo del paso 2 y vuelve a
-  revisar. Máximo 2 rondas.
+- `CHANGES_REQUESTED` → ejecuta los issues `type:cr` que haya creado con el ciclo del paso 2 y
+  vuelve a revisar. Máximo 2 rondas.
 - `ESCALATE` o 3.ª ronda → para y presenta el problema al usuario.
 
 ## 4. Cierre
-- `./scripts/verify.sh` en verde (vía verifier) y `status: done` en el plan.
-- Resume al usuario: criterios cubiertos, ficheros nuevos, ficheros existentes modificados
-  (de `F/changes.log`) y propuesta de commit en Conventional Commits. No hagas commit sin pedirlo.
+- **verifier** con `./scripts/verify.sh` en verde.
+- Resume al usuario: criterios cubiertos, issues cerrados, ficheros nuevos y existentes
+  modificados (`.claude/harness/state/features/F/changes.log`) y propuesta de commit en
+  Conventional Commits con `Closes #F`. No hagas commit ni cierres F sin que te lo pida.

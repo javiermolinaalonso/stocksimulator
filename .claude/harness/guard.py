@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
-"""Hook PreToolUse del arnés: limita qué puede tocar cada agente.
+"""Hook PreToolUse de cada subagente del arnés: limita qué puede tocar.
 
 Uso (desde el frontmatter de cada agente):
     python3 "$CLAUDE_PROJECT_DIR/.claude/harness/guard.py" <agente>
 
-Reglas, en orden:
-  1. Rutas protegidas (ADRs, AGENTS.md, pom.xml, package.json, .claude/) nunca se editan.
+Ediciones de ficheros, en orden:
+  1. Rutas protegidas (ADRs, AGENTS.md, pom.xml, package.json, .claude/, .github/) nunca.
   2. Cada agente solo escribe en las capas de su rol (ROLE_GLOBS).
-  3. Fuera de docs/features/, solo se edita con una tarea activa, si es el turno de ese
-     agente (fase red → test-designer, green/fix → owner) y si la ruta está en el alcance
-     de la tarea. Así se evitan reescrituras de código ajeno a la petición.
+  3. Solo con una fase abierta por task.py sobre un issue de GitHub válido, si es el turno de
+     ese agente (red → test-designer, green → owner) y si la ruta está en el alcance del issue.
+Shell:
+  4. Nada de modificar ficheros por shell (sed -i, rm, mv, redirecciones, git reset...).
+  5. GitHub: lectura libre; crear issues solo analyst (type:task) y reviewer (type:cr); editar
+     issues solo ellos; cerrar, borrar, PRs, repos o labels nunca. task.py start/stop solo
+     lo usa el orquestador.
 Exit 2 bloquea la herramienta y devuelve el motivo al agente.
 """
 import fnmatch
@@ -21,32 +25,33 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR", Path(__file__).parents[2])).resolve()
-STATE = ROOT / ".claude/harness/state/active-task.json"
+STATE_DIR = ROOT / ".claude/harness/state"
+STATE = STATE_DIR / "active-task.json"
 JAVA = "src/main/java/com/simulator"
 
 PROTECTED = [
     "docs/adr/**", "AGENTS.md", "CLAUDE.md", "pom.xml", "web/package.json",
     "web/package-lock.json", ".claude/**", ".github/**", "scripts/**", "lefthook.yml",
 ]
-FEATURE_DOCS = "docs/features/**"
 ROLE_GLOBS = {
-    "feature-analyst": [FEATURE_DOCS],
-    "reviewer": [FEATURE_DOCS],
-    "verifier": [],
-    "test-designer": ["src/test/**", "web/src/**/*.test.ts", FEATURE_DOCS],
-    "domain-engineer": [f"{JAVA}/domain/**", f"{JAVA}/service/**",
-                        "src/main/resources/events*.yml", FEATURE_DOCS],
+    "test-designer": ["src/test/**", "web/src/**/*.test.ts"],
+    "domain-engineer": [f"{JAVA}/domain/**", f"{JAVA}/service/**", "src/main/resources/events*.yml"],
     "api-engineer": [f"{JAVA}/api/**", f"{JAVA}/config/**", f"{JAVA}/persistence/**",
-                     "src/main/resources/application*.yml", "docs/api/**", FEATURE_DOCS],
-    "ui-designer": ["web/src/**", "web/index.html", FEATURE_DOCS],
+                     "src/main/resources/application*.yml", "docs/api/**"],
+    "ui-designer": ["web/src/**", "web/index.html"],
 }
 ROLE_DENY = {"ui-designer": ["web/src/**/*.test.ts", "web/src/api/schema.d.ts"]}
+ISSUE_CREATORS = {"feature-analyst": "type:task", "reviewer": "type:cr"}
 
 BASH_WRITE = re.compile(
     r"(\bsed\s+(-\w*\s+)*-i|\bperl\s+-\w*i|\brm\s|\bmv\s|\bcp\s|\btouch\s|\btruncate\s"
-    r"|\bgit\s+(checkout|restore|reset|clean|stash|apply|am|rebase|push)"
+    r"|\bgit\s+(checkout|restore|reset|clean|stash|apply|am|rebase|push|commit)"
     r"|(>>?|\btee(\s+-a)?)\s*\.?/?(src|web|docs|scripts|\.claude|pom\.xml|AGENTS\.md))"
 )
+GH_CALL = re.compile(r"\bgh\s+([\w-]+)(?:\s+([\w-]+))?")
+GH_READ = {("issue", "view"), ("issue", "list"), ("issue", "status"), ("label", "list"),
+           ("search", "issues"), ("repo", "view")}
+GH_TEXT = re.compile(r"^\s*gh\s+issue\s+(create|comment|edit)\b")
 
 
 def matches(path: str, pattern: str) -> bool:
@@ -67,22 +72,22 @@ def relative(file_path: str) -> str:
     if not p.is_absolute():
         p = ROOT / p
     try:
-        return p.resolve().relative_to(ROOT.resolve()).as_posix()
+        return p.resolve().relative_to(ROOT).as_posix()
     except ValueError:
         return p.as_posix()
 
 
 def load_task():
-    if not STATE.exists():
-        return None
-    return json.loads(STATE.read_text())
+    return json.loads(STATE.read_text()) if STATE.exists() else None
 
 
 def log_change(task, agent: str, tool: str, rel: str) -> None:
     status = "existing" if (ROOT / rel).exists() else "new"
-    line = "\t".join([datetime.now().isoformat(timespec="seconds"), task["task"],
+    folder = STATE_DIR / "features" / str(task["feature"])
+    folder.mkdir(parents=True, exist_ok=True)
+    line = "\t".join([datetime.now().isoformat(timespec="seconds"), f"#{task['issue']}",
                       task["phase"], agent, tool, status, rel])
-    with open(ROOT / task["feature"] / "changes.log", "a") as fh:
+    with open(folder / "changes.log", "a") as fh:
         fh.write(line + "\n")
 
 
@@ -93,20 +98,44 @@ def check_edit(agent: str, tool: str, rel: str) -> None:
         deny(f"{rel} está protegido. Requiere aprobación humana (y ADR si aplica).")
     if not any_match(rel, ROLE_GLOBS.get(agent, [])) or any_match(rel, ROLE_DENY.get(agent, [])):
         deny(f"{agent} no puede escribir en {rel}: está fuera de su capa.")
-    if matches(rel, FEATURE_DOCS):
-        return
     task = load_task()
     if task is None:
-        deny("no hay tarea activa. Solo el orquestador (/deliver) abre tareas.")
+        deny("no hay ninguna fase abierta sobre un issue de GitHub. Solo se trabaja sobre "
+             "issues existentes y solo el orquestador (/deliver) abre fases.")
     if task["role"] != agent:
-        deny(f"la tarea {task['task']} está en fase '{task['phase']}' y es turno de {task['role']}.")
+        deny(f"el issue #{task['issue']} está en fase '{task['phase']}' y es turno de {task['role']}.")
     if not any_match(rel, task["allow"]):
-        deny(f"{rel} no está en el alcance de {task['task']}. Si crees que hay que tocarlo, "
-             "dilo en tu informe: lo decidirá el reviewer.")
+        deny(f"{rel} no está en el alcance del issue #{task['issue']}. Si crees que hay que "
+             "tocarlo, dilo en tu informe: lo decidirá el reviewer con un issue type:cr.")
     log_change(task, agent, tool, rel)
 
 
-def check_bash(command: str) -> None:
+def check_gh(agent: str, command: str) -> None:
+    for group, action in GH_CALL.findall(command):
+        if (group, action) in GH_READ:
+            continue
+        if group == "api":
+            if re.search(r"(-X|--method)\s*(POST|PUT|PATCH|DELETE)|\s-[fF]\s|--field|--input",
+                         command):
+                deny("gh api solo en lectura.")
+            continue
+        if group == "issue" and action == "comment":
+            continue
+        if group == "issue" and action in ("create", "edit") and agent in ISSUE_CREATORS:
+            label = ISSUE_CREATORS[agent]
+            if action == "create" and label not in command:
+                deny(f"{agent} solo crea issues con la etiqueta {label}.")
+            continue
+        deny(f"{agent} no puede ejecutar 'gh {group} {action}'. Cerrar, reabrir, borrar o "
+             "gestionar issues, PRs y repos es cosa del orquestador o del usuario.")
+
+
+def check_bash(agent: str, command: str) -> None:
+    if re.search(r"task\.py\s+(start|stop|labels)\b", command):
+        deny("solo el orquestador abre o cierra fases con task.py.")
+    check_gh(agent, command)
+    if GH_TEXT.match(command):
+        return
     if BASH_WRITE.search(command):
         deny("los cambios de ficheros se hacen con Edit/Write, no por shell (comando: "
              f"{command[:120]!r}).")
@@ -118,7 +147,7 @@ def main() -> None:
     tool = data.get("tool_name", "")
     tool_input = data.get("tool_input", {})
     if tool == "Bash":
-        check_bash(tool_input.get("command", ""))
+        check_bash(agent, tool_input.get("command", ""))
         return
     path = tool_input.get("file_path") or tool_input.get("notebook_path")
     if path:

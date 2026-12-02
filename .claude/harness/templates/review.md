@@ -1,20 +1,16 @@
----
-feature: NNN
-round: 1
-verdict: APPROVED        # APPROVED | CHANGES_REQUESTED | ESCALATE
----
+<!-- Comentario del reviewer en el issue type:feature. La primera línea es el veredicto. -->
+## Revisión — ronda N
+**Veredicto:** APPROVED | CHANGES_REQUESTED | ESCALATE
 
-# Revisión NNN — ronda 1
-
-## Resumen
-## Trazabilidad criterio → test → código
+### Trazabilidad criterio → test → código
 | Criterio | Test | Código | OK |
 |----------|------|--------|----|
 
-## Hallazgos
-Cada hallazgo bloqueante genera una tarea `tasks/CR-<ronda>-<n>.md` con owner y alcance exacto.
+### Hallazgos
+- **[bloqueante|menor]** fichero:línea — problema — escenario que falla → #<issue type:cr>
 
-- **[bloqueante|menor]** fichero:línea — problema — escenario que falla.
+### Cambios fuera de alcance detectados
+Ficheros de `changes.log` que no estaban en el plan y decisión: aceptar o abrir type:cr.
 
-## Cambios fuera de alcance detectados
-Ficheros tocados que no estaban en el plan (de `changes.log`) y decisión: aceptar o revertir.
+### verify.sh
+Resultado.

@@ -1,6 +1,6 @@
 ---
 name: verifier
-description: Ejecuta ./scripts/verify.sh (o un subconjunto de tests) y devuelve un resumen corto de qué falla y dónde. Úsalo tras cada fase GREEN para no gastar contexto del orquestador en logs largos.
+description: Ejecuta ./scripts/verify.sh (o los tests de un issue) y devuelve un resumen corto de qué falla y dónde. Requiere el número del issue de GitHub que se está verificando (#N).
 tools: Read, Bash
 model: haiku
 effort: low
@@ -13,6 +13,7 @@ hooks:
 ---
 
 Ejecuta el comando que te indiquen (por defecto `./scripts/verify.sh`) desde la raíz del repo.
+El encargo cita el issue (#N) que se verifica; no lo modifiques ni comentes.
 
 Devuelve solo:
 - `VERDE` o `ROJO`.
