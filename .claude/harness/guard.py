@@ -11,7 +11,8 @@ Ediciones de ficheros, en orden:
      ese agente (red → test-designer, green → owner) y si la ruta está en el alcance del issue.
 Shell:
   4. Nada de modificar ficheros por shell (sed -i, rm, mv, redirecciones, git reset...).
-  5. GitHub: lectura libre; crear issues solo analyst (type:task) y reviewer (type:cr); editar
+  5. GitHub: lectura libre; crear issues solo analyst (Type Task) y reviewer (Type Task +
+     etiqueta change-request); editar
      issues solo ellos; cerrar, borrar, PRs, repos o labels nunca. task.py start/stop solo
      lo usa el orquestador.
 Exit 2 bloquea la herramienta y devuelve el motivo al agente.
@@ -41,13 +42,20 @@ ROLE_GLOBS = {
     "ui-designer": ["web/src/**", "web/index.html"],
 }
 ROLE_DENY = {"ui-designer": ["web/src/**/*.test.ts", "web/src/api/schema.d.ts"]}
-ISSUE_CREATORS = {"feature-analyst": "type:task", "reviewer": "type:cr"}
+ISSUE_CREATORS = {"feature-analyst": ["--type Task"], "reviewer": ["--type Task", "change-request"]}
 
 BASH_WRITE = re.compile(
     r"(\bsed\s+(-\w*\s+)*-i|\bperl\s+-\w*i|\brm\s|\bmv\s|\bcp\s|\btouch\s|\btruncate\s"
-    r"|\bgit\s+(checkout|restore|reset|clean|stash|apply|am|rebase|push|commit)"
-    r"|(>>?|\btee(\s+-a)?)\s*\.?/?(src|web|docs|scripts|\.claude|pom\.xml|AGENTS\.md))"
+    r"|\bdd\s|\binstall\s|\bgit\s+(checkout|restore|reset|clean|stash|apply|am|rebase|push|commit))"
 )
+# Intérpretes con código en línea: permitirían escribir ficheros sin pasar por Edit/Write.
+INLINE_CODE = re.compile(
+    r"\b(python3?|node|perl|ruby|php|bash|sh|zsh)\s+(-\w*[ce]\b|-\s|-$|<<)|\bosascript\b|\bjshell\b"
+)
+# Cualquier redirección o tee a un fichero cuenta como escritura, con ruta relativa o absoluta;
+# solo se permiten descriptores (2>&1), /dev/null y directorios temporales.
+REDIRECT = re.compile(r"(?:\d*>>?|\btee(?:\s+-a)?)\s*([^\s;&|)]+)")
+SAFE_TARGET = re.compile(r"^(&\d|/dev/null$|/tmp/|/private/tmp/|/var/folders/)")
 GH_CALL = re.compile(r"\bgh\s+([\w-]+)(?:\s+([\w-]+))?")
 GH_READ = {("issue", "view"), ("issue", "list"), ("issue", "status"), ("label", "list"),
            ("search", "issues"), ("repo", "view")}
@@ -106,7 +114,7 @@ def check_edit(agent: str, tool: str, rel: str) -> None:
         deny(f"el issue #{task['issue']} está en fase '{task['phase']}' y es turno de {task['role']}.")
     if not any_match(rel, task["allow"]):
         deny(f"{rel} no está en el alcance del issue #{task['issue']}. Si crees que hay que "
-             "tocarlo, dilo en tu informe: lo decidirá el reviewer con un issue type:cr.")
+             "tocarlo, dilo en tu informe: lo decidirá el reviewer con un issue change-request.")
     log_change(task, agent, tool, rel)
 
 
@@ -122,21 +130,28 @@ def check_gh(agent: str, command: str) -> None:
         if group == "issue" and action == "comment":
             continue
         if group == "issue" and action in ("create", "edit") and agent in ISSUE_CREATORS:
-            label = ISSUE_CREATORS[agent]
-            if action == "create" and label not in command:
-                deny(f"{agent} solo crea issues con la etiqueta {label}.")
+            required = ISSUE_CREATORS[agent]
+            if action == "create" and not all(r in command for r in required):
+                deny(f"{agent} solo crea issues con {' y '.join(required)}.")
+            if action == "edit" and re.search(r"--(remove-)?type\b", command):
+                deny("el Type de un issue no se cambia desde un subagente.")
             continue
         deny(f"{agent} no puede ejecutar 'gh {group} {action}'. Cerrar, reabrir, borrar o "
              "gestionar issues, PRs y repos es cosa del orquestador o del usuario.")
 
 
 def check_bash(agent: str, command: str) -> None:
-    if re.search(r"task\.py\s+(start|stop|labels)\b", command):
+    if re.search(r"task\.py\s+(start|stop|setup|set-area)\b", command):
         deny("solo el orquestador abre o cierra fases con task.py.")
     check_gh(agent, command)
     if GH_TEXT.match(command):
         return
-    if BASH_WRITE.search(command):
+    unquoted = re.sub(r"'[^']*'|\"[^\"]*\"", "''", command)
+    unsafe = [t for t in REDIRECT.findall(unquoted) if not SAFE_TARGET.match(t)]
+    if INLINE_CODE.search(unquoted):
+        deny("no se ejecuta código en línea (python -c, node -e, heredocs a intérpretes...): "
+             "escribe con Edit/Write y ejecuta solo herramientas del proyecto.")
+    if BASH_WRITE.search(unquoted) or unsafe:
         deny("los cambios de ficheros se hacen con Edit/Write, no por shell (comando: "
              f"{command[:120]!r}).")
 

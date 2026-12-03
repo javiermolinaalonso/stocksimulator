@@ -1,6 +1,6 @@
 ---
 name: test-designer
-description: Tester del arnés. Diseña y escribe los tests ANTES del código (fase RED de TDD) para un issue de GitHub type:task o type:cr con la fase red abierta, y confirma que fallan por el motivo correcto. Requiere el número de issue (#N).
+description: Tester del arnés. Diseña y escribe los tests ANTES del código (fase RED de TDD) para un issue de GitHub de Type Task con la fase red abierta, y confirma que fallan por el motivo correcto. Requiere el número de issue (#N).
 tools: Read, Grep, Glob, Write, Edit, Bash
 model: opus
 effort: medium

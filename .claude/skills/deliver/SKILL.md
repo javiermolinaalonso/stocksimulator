@@ -1,7 +1,7 @@
 ---
 name: deliver
-description: Orquestador del arnés. Lleva un issue de GitHub type:feature aprobado hasta código revisado, coordinando a feature-analyst, test-designer, domain-engineer, api-engineer, ui-designer, verifier y reviewer con un ciclo TDD por issue de tarea. Úsalo con /deliver <número de issue>.
-argument-hint: "<número del issue type:feature>"
+description: Orquestador del arnés. Lleva un issue de GitHub de Type Feature aprobado hasta código revisado, coordinando a feature-analyst, test-designer, domain-engineer, api-engineer, ui-designer, verifier y reviewer con un ciclo TDD por issue de tarea. Úsalo con /deliver <número de issue>.
+argument-hint: "<número del issue de Type Feature>"
 disable-model-invocation: true
 ---
 
@@ -13,7 +13,7 @@ adecuado o no tiene la fase abierta. Feature: `#$ARGUMENTS` (en adelante `F`).
 Atajo: `T="python3 .claude/harness/task.py"`.
 
 ## 0. Precondiciones
-- `gh issue view F`: abierto, `type:feature` y `status:approved`. Si no, sugiere `/feature` y para.
+- `gh issue view F`: abierto, Type `Feature` y etiqueta `status:approved`. Si no, sugiere `/feature` y para.
 - `$T status` sin fase activa (si la hay, pregunta al usuario antes de cerrarla).
 
 ## 1. Desglose
@@ -40,7 +40,7 @@ amplíes el alcance tú ni crees issues**: anótalo y sigue; lo resolverá el re
 ## 3. Revisión
 - **reviewer** con "Revisa la feature #F, ronda n".
 - `APPROVED` → paso 4.
-- `CHANGES_REQUESTED` → ejecuta los issues `type:cr` que haya creado con el ciclo del paso 2 y
+- `CHANGES_REQUESTED` → ejecuta los issues `change-request` que haya creado con el ciclo del paso 2 y
   vuelve a revisar. Máximo 2 rondas.
 - `ESCALATE` o 3.ª ronda → para y presenta el problema al usuario.
 

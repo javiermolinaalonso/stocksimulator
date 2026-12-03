@@ -1,6 +1,6 @@
 ---
 name: feature-analyst
-description: Desglosa un issue de GitHub type:feature con status:approved en un plan técnico (comentario en el issue) y en issues type:task atómicos con alcance cerrado para test-designer, domain-engineer, api-engineer y ui-designer. Requiere el número de issue (#N) en el encargo.
+description: Desglosa un issue de GitHub de Type Feature con status:approved en un plan técnico (comentario en el issue) y en issues de Type Task atómicos con alcance cerrado para test-designer, domain-engineer, api-engineer y ui-designer. Requiere el número de issue (#N) en el encargo.
 tools: Read, Grep, Glob, Bash
 model: opus
 effort: high
@@ -26,7 +26,7 @@ trabajo que no esté en GitHub ni amplíes el alcance por tu cuenta.
 3. Explora el código que la feature roza para saber qué existe ya. Reutiliza antes de crear.
 
 ## Qué produces
-1. Un issue por tarea con `gh issue create --label type:task --label agent:<owner> --title ... --body ...`,
+1. Un issue por tarea con `gh issue create --type Task --label agent:<owner> --title ... --body ...`,
    cuerpo según `.claude/harness/templates/task.md` (con el bloque ```harness). Crea primero las
    tareas sin dependencias para poder citarlas en `depends:` de las siguientes.
 2. Comprueba cada una con `python3 .claude/harness/task.py show <N>` y corrige con `gh issue edit`.

@@ -24,8 +24,9 @@ Spring Boot 4 (Spring MVC) y frontend Vite + TypeScript.
 - `src/main/java/com/simulator/config/` — `@Configuration`, `@ConfigurationProperties` y wiring.
 - `web/` — frontend TypeScript. Sin lógica de simulación.
 - `docs/` — arquitectura, convenciones y ADRs.
-- Issues de GitHub — features (`type:feature`) y tareas (`type:task`, `type:cr`) del arnés de
-  agentes en `.claude/`. Ningún agente trabaja sobre algo que no exista como issue.
+- Issues de GitHub — features (Type `Feature`) y tareas (Type `Task`; las del reviewer con la
+  etiqueta `change-request`) del arnés de agentes en `.claude/`. Ningún agente trabaja sobre algo
+  que no exista como issue.
 
 ## Comandos
 

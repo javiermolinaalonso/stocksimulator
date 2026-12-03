@@ -1,5 +1,5 @@
-<!-- Cuerpo de un issue type:task (analyst) o type:cr (reviewer).
-     Etiquetas: type:task|type:cr + agent:<owner>. Título: "<capa>: <frase corta>".
+<!-- Cuerpo de un issue de Type Task, del analyst o del reviewer.
+     Etiquetas: agent:<owner> (+ change-request si lo crea el reviewer). Título: "<capa>: <frase corta>".
      El bloque harness es lo que lee task.py: sin él no se puede abrir ninguna fase. -->
 Parte de #<feature>
 

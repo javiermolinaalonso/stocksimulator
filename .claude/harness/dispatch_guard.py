@@ -4,11 +4,11 @@
 El prompt de lanzamiento debe contener `#N`, y el issue N debe existir en GitHub, estar abierto
 y ser del tipo que ese agente puede trabajar:
 
-  feature-analyst  type:feature con status:approved
-  reviewer         type:feature con status:planned
-  test-designer    type:task|type:cr y fase red abierta por task.py sobre ese issue
-  owner (3)        type:task|type:cr con agent:<owner> y fase green abierta sobre ese issue
-  verifier         cualquier issue abierto del arnés
+  feature-analyst  Type Feature con status:approved
+  reviewer         Type Feature con status:planned
+  test-designer    Type Task y fase red abierta por task.py sobre ese issue
+  owner (3)        Type Task con agent:<owner> y fase green abierta sobre ese issue
+  verifier         cualquier issue abierto de Type Feature o Task
 
 Agentes ajenos al arnés (Explore, Plan, ...) no se ven afectados.
 """
@@ -23,7 +23,6 @@ ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR", Path(__file__).parents[2])).res
 STATE = ROOT / ".claude/harness/state/active-task.json"
 IMPLEMENTERS = {"domain-engineer", "api-engineer", "ui-designer"}
 HARNESS = IMPLEMENTERS | {"feature-analyst", "reviewer", "test-designer", "verifier"}
-TASK_TYPES = {"type:task", "type:cr"}
 
 
 def deny(reason: str) -> None:
@@ -32,13 +31,16 @@ def deny(reason: str) -> None:
 
 
 def fetch(number: int) -> dict:
-    result = subprocess.run(["gh", "issue", "view", str(number), "--json", "state,labels,title"],
-                            cwd=ROOT, capture_output=True, text=True)
+    result = subprocess.run(
+        ["gh", "issue", "view", str(number), "--json", "state,labels,title,issueType"],
+        cwd=ROOT, capture_output=True, text=True,
+    )
     if result.returncode != 0:
         deny(f"el issue #{number} no existe en GitHub o no se puede leer "
              f"({result.stderr.strip()[:200]}).")
     data = json.loads(result.stdout)
     data["labels"] = {label["name"] for label in data["labels"]}
+    data["type"] = (data.pop("issueType") or {}).get("name")
     return data
 
 
@@ -60,18 +62,18 @@ def main() -> None:
         deny(f"el prompt de {agent} debe citar el issue de GitHub sobre el que trabaja (#N).")
     number = int(found.group(1))
     issue = fetch(number)
-    labels = issue["labels"]
+    labels, kind = issue["labels"], issue["type"]
     if issue["state"] != "OPEN":
         deny(f"el issue #{number} está cerrado.")
-    if agent == "feature-analyst" and not {"type:feature", "status:approved"} <= labels:
-        deny(f"#{number} debe ser type:feature con status:approved.")
-    if agent == "reviewer" and not {"type:feature", "status:planned"} <= labels:
-        deny(f"#{number} debe ser type:feature con status:planned.")
-    if agent == "verifier" and not labels & (TASK_TYPES | {"type:feature"}):
-        deny(f"#{number} no es un issue del arnés.")
+    if agent == "feature-analyst" and (kind != "Feature" or "status:approved" not in labels):
+        deny(f"#{number} debe tener Type Feature y la etiqueta status:approved.")
+    if agent == "reviewer" and (kind != "Feature" or "status:planned" not in labels):
+        deny(f"#{number} debe tener Type Feature y la etiqueta status:planned.")
+    if agent == "verifier" and kind not in ("Feature", "Task"):
+        deny(f"#{number} no es un issue del arnés (Type Feature o Task).")
     if agent == "test-designer" or agent in IMPLEMENTERS:
-        if not labels & TASK_TYPES:
-            deny(f"#{number} no es type:task ni type:cr.")
+        if kind != "Task":
+            deny(f"#{number} no tiene Type Task.")
         if agent in IMPLEMENTERS and f"agent:{agent}" not in labels:
             deny(f"#{number} no está asignado a {agent} (falta agent:{agent}).")
         require_phase(agent, number, "red" if agent == "test-designer" else "green")

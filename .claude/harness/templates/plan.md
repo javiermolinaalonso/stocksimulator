@@ -1,4 +1,4 @@
-<!-- Comentario del feature-analyst en el issue type:feature. Empieza por "## Plan". -->
+<!-- Comentario del feature-analyst en el issue de Type Feature. Empieza por "## Plan". -->
 ## Plan
 
 ### Resumen técnico
@@ -9,7 +9,7 @@ Rutas, DTOs de request/response y errores. Fuente común para api-engineer y ui-
 
 ### Código existente que se modifica
 Lista cerrada de ficheros existentes y el motivo de cada uno. Todo lo demás es código nuevo.
-Si esta lista crece durante la implementación, solo el reviewer puede ampliarla (issue type:cr).
+Si esta lista crece durante la implementación, solo el reviewer puede ampliarla (issue change-request).
 
 ### Tareas
 | Issue | Owner | Depende de | Criterios |

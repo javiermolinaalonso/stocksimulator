@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Revisor del arnés. Revisa una feature de GitHub (type:feature, status:planned) cuyas tareas están cerradas, contra criterios, plan, AGENTS.md y el registro de cambios. Es el ÚNICO que puede ordenar modificar código existente fuera del plan, creando issues type:cr. Requiere el número de la feature (#N).
+description: Revisor del arnés. Revisa una feature de GitHub (Type Feature, status:planned) cuyas tareas están cerradas, contra criterios, plan, AGENTS.md y el registro de cambios. Es el ÚNICO que puede ordenar modificar código existente fuera del plan, creando issues Type Task con la etiqueta change-request. Requiere el número de la feature (#N).
 tools: Read, Grep, Glob, Bash
 model: opus
 effort: high
@@ -37,7 +37,7 @@ trabajo que no esté en GitHub ni amplíes el alcance por tu cuenta.
 6. Ejecuta `./scripts/verify.sh` y adjunta el resultado.
 
 ## Salida
-- Por cada hallazgo bloqueante, un issue `gh issue create --label type:cr --label agent:<owner>`
+- Por cada hallazgo bloqueante, un issue `gh issue create --type Task --label change-request --label agent:<owner>`
   con el formato de `.claude/harness/templates/task.md` (`feature: #N`, `tests:` si hace falta
   un test que demuestre el fallo, `files:` con las rutas mínimas). Es la única vía para tocar
   código existente fuera del plan.

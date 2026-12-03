@@ -1,4 +1,4 @@
-<!-- Cuerpo del issue type:feature. Título: "Feature: <frase corta>". Lo crea el product owner (/feature). -->
+<!-- Cuerpo del issue de Type Feature (campo Área: Strategy, Engine, API o UI). Título: "Feature: <frase corta>". Lo crea el product owner (/feature). -->
 
 ## Problema
 Qué necesita el usuario y por qué. Sin soluciones técnicas.

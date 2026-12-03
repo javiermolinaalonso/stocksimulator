@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Estado del arnés ligado a issues de GitHub. Lo usan el orquestador (/deliver) y el reviewer.
 
-  task.py labels                        crea/actualiza las etiquetas del arnés en el repo
+  task.py setup                         crea/actualiza etiquetas y el campo «Área» del arnés
+  task.py set-area <issue> <opción>     fija el campo «Área» de un issue (Strategy, Engine, API, UI)
   task.py show   <issue>                valida y muestra el bloque `harness` de una tarea
   task.py list   <feature>              tareas y CR de una feature con estado, owner y dependencias
   task.py start  <issue> red|green      abre una fase (red: test-designer, green: owner)
@@ -9,11 +10,16 @@
   task.py status                        muestra la fase activa
   task.py diff   <feature>              diff de todo lo tocado en la feature frente a la línea base
 
-Una fase solo se abre sobre un issue que existe, está abierto, es `type:task` o `type:cr`, tiene
+Tipos nativos de GitHub: features con Type `Feature`; tareas y cambios del reviewer con Type
+`Task` (estos últimos además con la etiqueta `change-request`).
+
+Una fase solo se abre sobre un issue que existe, está abierto, tiene Type `Task`, tiene
 un bloque ```harness válido y todas sus dependencias cerradas. Sin fase abierta, guard.py no deja
 editar código: así ningún agente trabaja sobre algo que no exista en GitHub.
 """
 import difflib
+import fnmatch
+import hashlib
 import json
 import os
 import re
@@ -27,11 +33,11 @@ ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR", Path(__file__).parents[2])).res
 STATE_DIR = ROOT / ".claude/harness/state"
 STATE = STATE_DIR / "active-task.json"
 IMPLEMENTERS = ("domain-engineer", "api-engineer", "ui-designer")
-TASK_TYPES = ("type:task", "type:cr")
+TASK_TYPE = "Task"
+AREA_FIELD = "Área"
+AREA_OPTIONS = {"Strategy": "PURPLE", "Engine": "BLUE", "API": "GREEN", "UI": "ORANGE"}
 LABELS = {
-    "type:feature": ("1d76db", "Funcionalidad definida con el product owner"),
-    "type:task": ("5319e7", "Tarea atómica de un ciclo TDD"),
-    "type:cr": ("d93f0b", "Cambio pedido por el reviewer"),
+    "change-request": ("d93f0b", "Cambio pedido por el reviewer"),
     "status:approved": ("0e8a16", "Spec aprobada por el usuario"),
     "status:planned": ("0e8a16", "Plan aprobado por el usuario"),
     "status:in-progress": ("fbca04", "Fase TDD abierta"),
@@ -56,8 +62,9 @@ def issue_number(raw: str) -> int:
 
 def fetch_issue(number: int) -> dict:
     data = json.loads(gh("issue", "view", str(number), "--json",
-                         "number,title,state,labels,body,url"))
+                         "id,number,title,state,labels,body,url,issueType"))
     data["labels"] = [label["name"] for label in data["labels"]]
+    data["type"] = (data.pop("issueType") or {}).get("name")
     return data
 
 
@@ -85,8 +92,8 @@ def load_task(number: int) -> dict:
     issue = fetch_issue(number)
     meta = parse_block(issue["body"])
     errors = []
-    if not any(t in issue["labels"] for t in TASK_TYPES):
-        errors.append("le falta la etiqueta type:task o type:cr")
+    if issue["type"] != TASK_TYPE:
+        errors.append(f"su Type es '{issue['type']}' y debe ser '{TASK_TYPE}'")
     if not meta:
         errors.append("no tiene bloque ```harness")
     owner = meta.get("owner")
@@ -103,6 +110,34 @@ def load_task(number: int) -> dict:
     meta["feature"] = issue_number(meta["feature"])
     meta["depends"] = [issue_number(d) for d in meta.get("depends", [])]
     return {**issue, "meta": meta}
+
+
+def worktree_fingerprint() -> dict:
+    """Huella de los ficheros con cambios sin commitear: detecta escrituras por cualquier vía."""
+    out = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=ROOT,
+                         capture_output=True, text=True).stdout
+    prints = {}
+    for line in out.splitlines():
+        rel = line[3:].split(" -> ")[-1].strip('"')
+        path = ROOT / rel
+        prints[rel] = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else "-"
+    return prints
+
+
+def out_of_scope(state: dict) -> list:
+    if "fingerprint" not in state:
+        return []
+    after = worktree_fingerprint()
+    before = state["fingerprint"]
+    changed = {p for p in set(before) | set(after) if before.get(p) != after.get(p)}
+    ignored = (".claude/harness/state/", "target/", "web/node_modules/", "web/dist/")
+    return sorted(p for p in changed
+                  if not p.startswith(ignored) and not any_match(p, state["allow"]))
+
+
+def any_match(path: str, patterns) -> bool:
+    return any(fnmatch.fnmatch(path, p) or fnmatch.fnmatch(path, p.replace("**/", ""))
+               for p in patterns)
 
 
 def feature_dir(feature: int) -> Path:
@@ -126,10 +161,58 @@ def progress(feature: int, message: str) -> None:
         fh.write(f"{datetime.now().isoformat(timespec='seconds')}\t{message}\n")
 
 
-def cmd_labels() -> None:
+def graphql(query: str, **variables) -> dict:
+    args = ["api", "graphql", "-f", f"query={query}"]
+    for key, value in variables.items():
+        args += ["-F" if isinstance(value, int) else "-f", f"{key}={value}"]
+    return json.loads(gh(*args))["data"]
+
+
+def repo_owner() -> tuple:
+    repo = json.loads(gh("repo", "view", "--json", "owner,name"))
+    return repo["owner"]["login"], repo["name"]
+
+
+def area_field():
+    owner, name = repo_owner()
+    nodes = graphql(
+        "query($o:String!,$n:String!){repository(owner:$o,name:$n){issueFields(first:50){nodes{"
+        "... on IssueFieldSingleSelect{id name options{id name}}}}}}", o=owner, n=name,
+    )["repository"]["issueFields"]["nodes"]
+    return next((f for f in nodes if f and f.get("name") == AREA_FIELD), None)
+
+
+def cmd_setup() -> None:
     for name, (color, description) in LABELS.items():
         gh("label", "create", name, "--color", color, "--description", description, "--force")
-        print(f"ok {name}")
+        print(f"ok etiqueta {name}")
+    if area_field():
+        print(f"ok campo {AREA_FIELD}")
+        return
+    owner, _ = repo_owner()
+    owner_id = graphql("query($l:String!){repositoryOwner(login:$l){id}}", l=owner)[
+        "repositoryOwner"]["id"]
+    options = ",".join(f'{{name:"{o}",color:{c},priority:{i}}}'
+                       for i, (o, c) in enumerate(AREA_OPTIONS.items(), 1))
+    graphql("mutation($owner:ID!){createIssueField(input:{ownerId:$owner,name:\"%s\","
+            "dataType:SINGLE_SELECT,visibility:ALL,options:[%s]}){clientMutationId}}"
+            % (AREA_FIELD, options), owner=owner_id)
+    print(f"ok campo {AREA_FIELD} creado")
+
+
+def cmd_set_area(number: int, option: str) -> None:
+    field = area_field()
+    if field is None:
+        sys.exit(f"No existe el campo {AREA_FIELD}: ejecuta 'task.py setup'.")
+    option_id = next((o["id"] for o in field["options"] if o["name"] == option), None)
+    if option_id is None:
+        sys.exit(f"'{option}' no es una opción de {AREA_FIELD}: "
+                 + ", ".join(o["name"] for o in field["options"]))
+    issue_id = fetch_issue(number)["id"]
+    graphql("mutation($i:ID!,$f:ID!,$o:ID!){setIssueFieldValue(input:{issueId:$i,issueFields:"
+            "[{fieldId:$f,singleSelectOptionId:$o}]}){clientMutationId}}",
+            i=issue_id, f=field["id"], o=option_id)
+    print(f"#{number}: {AREA_FIELD} = {option}")
 
 
 def cmd_show(number: int) -> None:
@@ -139,15 +222,14 @@ def cmd_show(number: int) -> None:
 
 
 def cmd_list(feature: int) -> None:
-    issues = []
-    for label in TASK_TYPES:
-        issues += json.loads(gh("issue", "list", "--state", "all", "--limit", "500", "--label",
-                                label, "--json", "number,title,state,labels,body"))
+    issues = json.loads(gh("issue", "list", "--state", "all", "--limit", "500", "--type",
+                           TASK_TYPE, "--json", "number,title,state,labels,body"))
     for issue in sorted(issues, key=lambda i: i["number"]):
         meta = parse_block(issue["body"])
         if str(meta.get("feature", "")).lstrip("#") != str(feature):
             continue
-        print(f"#{issue['number']}\t{issue['state']}\towner={meta.get('owner')}"
+        kind = "cr" if "change-request" in [l["name"] for l in issue["labels"]] else "task"
+        print(f"#{issue['number']}\t{issue['state']}\t{kind}\towner={meta.get('owner')}"
               f"\tdepends={meta.get('depends', [])}\ttests={len(meta.get('tests', []))}"
               f"\tfiles={len(meta.get('files', []))}\t{issue['title']}")
 
@@ -174,13 +256,15 @@ def cmd_start(number: int, phase: str) -> None:
         "phase": phase,
         "role": "test-designer" if phase == "red" else meta["owner"],
         "allow": allow,
+        "fingerprint": worktree_fingerprint(),
     }
     snapshot(meta["feature"], allow)
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     STATE.write_text(json.dumps(state, indent=2, ensure_ascii=False))
     gh("issue", "edit", str(number), "--add-label", "status:in-progress", check=False)
     progress(meta["feature"], f"start\t#{number}\t{phase}\t{state['role']}")
-    print(json.dumps(state, indent=2, ensure_ascii=False))
+    print(json.dumps({k: v for k, v in state.items() if k != "fingerprint"},
+                     indent=2, ensure_ascii=False))
 
 
 def touched(state: dict) -> list:
@@ -202,13 +286,21 @@ def cmd_stop() -> None:
     state = json.loads(STATE.read_text())
     files = touched(state)
     lines = "\n".join(f"- `{status}` `{path}`" for path, status in files) or "- (ninguno)"
+    outside = out_of_scope(state)
     body = (f"**Arnés** · fase `{state['phase']}` cerrada por `{state['role']}`.\n\n"
             f"Ficheros tocados:\n{lines}")
+    if outside:
+        body += ("\n\n⚠️ **Cambios fuera del alcance de la fase** (detectados con git, sea cual sea "
+                 "la vía de escritura):\n" + "\n".join(f"- `{p}`" for p in outside))
+        progress(state["feature"], f"out-of-scope\t#{state['issue']}\t{','.join(outside)}")
     gh("issue", "comment", str(state["issue"]), "--body", body, check=False)
     gh("issue", "edit", str(state["issue"]), "--remove-label", "status:in-progress", check=False)
     progress(state["feature"], f"stop\t#{state['issue']}\t{state['phase']}\t{state['role']}")
     STATE.unlink()
     print(f"Cerrada #{state['issue']} ({state['phase']}). {len(files)} fichero(s) tocados.")
+    if outside:
+        print("ATENCIÓN: cambios fuera del alcance de la fase: " + ", ".join(outside))
+        sys.exit(3)
 
 
 def cmd_status() -> None:
@@ -233,7 +325,8 @@ def cmd_diff(feature: int) -> None:
 def main() -> None:
     args = sys.argv[1:]
     commands = {
-        ("labels", 0): lambda: cmd_labels(),
+        ("setup", 0): lambda: cmd_setup(),
+        ("set-area", 2): lambda: cmd_set_area(issue_number(args[1]), args[2]),
         ("stop", 0): lambda: cmd_stop(),
         ("status", 0): lambda: cmd_status(),
         ("show", 1): lambda: cmd_show(issue_number(args[1])),
