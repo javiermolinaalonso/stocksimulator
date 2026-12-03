@@ -1,0 +1,271 @@
+package com.simulator.domain.backtest;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.withinPercentage;
+
+import com.simulator.domain.model.Candle;
+import com.simulator.domain.strategy.IndicatorLine;
+import com.simulator.domain.strategy.Signal;
+import com.simulator.support.ScriptedStrategy;
+import com.simulator.support.TestCandles;
+import java.util.Arrays;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class BacktestEngineTest {
+
+  // 1e-9 relativo (feature #1) = 1e-7 %.
+  private static final double REL_PERCENT = 1e-7;
+
+  private static final double CAPITAL = 1000.0;
+
+  // Scripts de ScriptedStrategy: un carácter por vela, 'B' = BUY, 'S' = SELL, '.' = NONE.
+  private static final List<Candle> BASE =
+      TestCandles.of(new double[][] {{10, 10}, {10, 11}, {12, 13}, {13, 14}, {15, 15}, {15, 16}});
+
+  private final BacktestEngine engine = new BacktestEngine();
+
+  private BacktestResult run(String script, double commissionPercent) {
+    return run(BASE, ScriptedStrategy.of(script), commissionPercent);
+  }
+
+  private BacktestResult run(List<Candle> candles, ScriptedStrategy strategy, double commission) {
+    return engine.run(
+        candles, strategy, ScriptedStrategy.PARAMETERS, new BacktestSettings(CAPITAL, commission));
+  }
+
+  private static IndicatorLine line(String label, Double... values) {
+    return new IndicatorLine(label, Arrays.asList(values));
+  }
+
+  @Test
+  void buy_signal_executes_at_next_open() {
+    Trade trade = run(".B....", 0.0).trades().getFirst();
+
+    assertThat(trade.entryDate()).isEqualTo(BASE.get(2).date());
+    assertThat(trade.entryPrice()).isEqualTo(12.0);
+    assertThat(trade.entryCapital()).isEqualTo(CAPITAL);
+    // Todo el capital, con participaciones fraccionarias: 1000 / 12.
+    assertThat(trade.shares()).isCloseTo(83.33333333333333, withinPercentage(REL_PERCENT));
+  }
+
+  @Test
+  void sell_signal_executes_at_next_open() {
+    BacktestResult result = run(".B.S..", 0.0);
+
+    assertThat(result.trades()).hasSize(1);
+    Trade trade = result.trades().getFirst();
+    assertThat(trade.exitDate()).isEqualTo(BASE.get(4).date());
+    assertThat(trade.exitPrice()).isEqualTo(15.0);
+    // (1000 / 12) x 15.
+    assertThat(trade.exitCapital()).isCloseTo(1250.0, withinPercentage(REL_PERCENT));
+    assertThat(trade.profit()).isCloseTo(250.0, withinPercentage(REL_PERCENT));
+    assertThat(trade.closedAtEnd()).isFalse();
+  }
+
+  @Test
+  void commission_is_charged_on_both_executions() {
+    Trade trade = run(".B.S..", 1.0).trades().getFirst();
+
+    // Compra 1000 / (12 x 1.01); venta x 15 x 0.99 = 14850 / 12.12.
+    assertThat(trade.shares()).isCloseTo(1000.0 / 12.12, withinPercentage(REL_PERCENT));
+    assertThat(trade.exitCapital()).isCloseTo(1225.2475247524753, withinPercentage(REL_PERCENT));
+    assertThat(trade.profit()).isCloseTo(225.2475247524753, withinPercentage(REL_PERCENT));
+  }
+
+  @Test
+  void signal_on_last_candle_is_ignored() {
+    BacktestResult result = run(".....B", 0.0);
+
+    assertThat(result.trades()).isEmpty();
+    assertThat(result.metrics().finalCapital()).isEqualTo(CAPITAL);
+  }
+
+  @Test
+  void open_position_is_closed_at_last_close() {
+    BacktestResult result = run(".B....", 0.0);
+
+    assertThat(result.trades()).hasSize(1);
+    Trade trade = result.trades().getFirst();
+    assertThat(trade.exitDate()).isEqualTo(BASE.get(5).date());
+    assertThat(trade.exitPrice()).isEqualTo(16.0);
+    assertThat(trade.closedAtEnd()).isTrue();
+    // (1000 / 12) x 16.
+    assertThat(trade.exitCapital()).isCloseTo(1333.3333333333333, withinPercentage(REL_PERCENT));
+    assertThat(result.metrics().finalCapital())
+        .isCloseTo(1333.3333333333333, withinPercentage(REL_PERCENT));
+  }
+
+  @Test
+  void sell_signal_on_last_candle_does_not_prevent_closing_at_end() {
+    Trade trade = run(".B...S", 0.0).trades().getFirst();
+
+    assertThat(trade.exitDate()).isEqualTo(BASE.get(5).date());
+    assertThat(trade.exitPrice()).isEqualTo(16.0);
+    assertThat(trade.closedAtEnd()).isTrue();
+  }
+
+  @Test
+  void buy_executed_on_last_open_is_closed_the_same_day() {
+    Trade trade = run("....B.", 1.0).trades().getFirst();
+
+    assertThat(trade.entryDate()).isEqualTo(BASE.get(5).date());
+    assertThat(trade.exitDate()).isEqualTo(BASE.get(5).date());
+    assertThat(trade.entryPrice()).isEqualTo(15.0);
+    assertThat(trade.exitPrice()).isEqualTo(16.0);
+    assertThat(trade.closedAtEnd()).isTrue();
+    // 1000 / (15 x 1.01) x 16 x 0.99 = 15840 / 15.15.
+    assertThat(trade.exitCapital()).isCloseTo(15840.0 / 15.15, withinPercentage(REL_PERCENT));
+  }
+
+  @Test
+  void redundant_signals_are_ignored() {
+    BacktestResult result = run(".BBSS.", 0.0);
+
+    assertThat(result.trades()).hasSize(1);
+    Trade trade = result.trades().getFirst();
+    assertThat(trade.entryDate()).isEqualTo(BASE.get(2).date());
+    assertThat(trade.exitDate()).isEqualTo(BASE.get(4).date());
+    assertThat(trade.closedAtEnd()).isFalse();
+  }
+
+  @Test
+  void capital_is_reinvested_between_trades() {
+    BacktestResult result = run(".BSBS.", 0.0);
+
+    assertThat(result.trades()).hasSize(2);
+    Trade first = result.trades().get(0);
+    Trade second = result.trades().get(1);
+    // 1ª: compra d2 a 12, vende d3 a 13 → (1000 / 12) x 13.
+    assertThat(first.exitDate()).isEqualTo(BASE.get(3).date());
+    assertThat(first.exitPrice()).isEqualTo(13.0);
+    assertThat(first.exitCapital()).isCloseTo(1083.3333333333333, withinPercentage(REL_PERCENT));
+    // 2ª: reinvierte todo lo obtenido; compra d4 a 15 y vende d5 a 15.
+    assertThat(second.entryDate()).isEqualTo(BASE.get(4).date());
+    assertThat(second.entryCapital()).isEqualTo(first.exitCapital());
+    assertThat(second.entryPrice()).isEqualTo(15.0);
+    assertThat(second.exitDate()).isEqualTo(BASE.get(5).date());
+    assertThat(second.exitPrice()).isEqualTo(15.0);
+    assertThat(second.closedAtEnd()).isFalse();
+    assertThat(second.profit()).isZero();
+    assertThat(result.metrics().tradeCount()).isEqualTo(2);
+    assertThat(result.metrics().winningTrades()).isEqualTo(1);
+    assertThat(result.metrics().winRate().getAsDouble())
+        .isCloseTo(0.5, withinPercentage(REL_PERCENT));
+  }
+
+  @Test
+  void equity_curve_feeds_metrics() {
+    BacktestMetrics metrics = run(".B.S..", 0.0).metrics();
+
+    assertThat(metrics.initialCapital()).isEqualTo(CAPITAL);
+    assertThat(metrics.finalCapital()).isCloseTo(1250.0, withinPercentage(REL_PERCENT));
+    assertThat(metrics.totalReturn()).isCloseTo(0.25, withinPercentage(REL_PERCENT));
+    // 16 / 10 - 1.
+    assertThat(metrics.buyAndHoldReturn()).isCloseTo(0.6, withinPercentage(REL_PERCENT));
+    assertThat(metrics.excessReturnPoints()).isCloseTo(-35.0, withinPercentage(REL_PERCENT));
+    // Equity [1000, 1000, 1083.3, 1166.7, 1250, 1250]: nunca cae.
+    assertThat(metrics.maxDrawdown()).isZero();
+  }
+
+  @Test
+  void drawdown_is_measured_on_daily_close_equity() {
+    List<Candle> candles =
+        TestCandles.of(new double[][] {{10, 10}, {10, 8}, {8, 12}, {12, 6}, {6, 6}});
+
+    BacktestResult result = run(candles, ScriptedStrategy.of("B...."), 0.0);
+
+    // 100 acciones compradas a 10 en d1 → equity [1000, 800, 1200, 600, 600].
+    // Si se valorase en apertura o solo en las operaciones, el pico 1200 no aparecería.
+    assertThat(result.trades().getFirst().shares()).isCloseTo(100.0, withinPercentage(REL_PERCENT));
+    assertThat(result.metrics().maxDrawdown()).isCloseTo(0.5, withinPercentage(REL_PERCENT));
+    assertThat(result.metrics().finalCapital()).isCloseTo(600.0, withinPercentage(REL_PERCENT));
+  }
+
+  @Test
+  void no_signals_means_no_trades() {
+    BacktestResult result = run("......", 0.0);
+
+    assertThat(result.trades()).isEmpty();
+    assertThat(result.metrics().tradeCount()).isZero();
+    assertThat(result.metrics().finalCapital()).isEqualTo(CAPITAL);
+    assertThat(result.metrics().totalReturn()).isZero();
+    assertThat(result.metrics().winRate()).isEmpty();
+    assertThat(result.metrics().maxDrawdown()).isZero();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {".S....", "S.S.S.", "S....B"})
+  void sell_without_position_is_ignored(String script) {
+    BacktestResult result = run(script, 1.0);
+
+    assertThat(result.trades()).isEmpty();
+    assertThat(result.metrics().finalCapital()).isEqualTo(CAPITAL);
+  }
+
+  @Test
+  void same_inputs_give_identical_result() {
+    List<Signal> signals = ScriptedStrategy.signals(".BSB.S");
+    List<IndicatorLine> indicators = List.of(line("Line", null, 1.0, 2.0, 3.0, 4.0, 5.0));
+
+    BacktestResult first = run(BASE, new ScriptedStrategy(signals, indicators), 1.0);
+    BacktestResult second = run(BASE, new ScriptedStrategy(signals, indicators), 1.0);
+
+    assertThat(first.trades()).isNotEmpty();
+    assertThat(second).isEqualTo(first);
+  }
+
+  @Test
+  void returns_strategy_indicators_untouched() {
+    List<IndicatorLine> indicators =
+        List.of(
+            line("Short", null, 10.5, 12.0, 13.5, 14.5, 15.5),
+            line("Long", null, null, 11.333333333333334, 12.666666666666666, 14.0, 15.0));
+
+    BacktestResult result =
+        run(BASE, new ScriptedStrategy(ScriptedStrategy.signals(".B.S.."), indicators), 0.0);
+
+    assertThat(result.indicators()).isEqualTo(indicators);
+  }
+
+  @Test
+  void passes_candles_and_parameters_to_strategy() {
+    ScriptedStrategy strategy = ScriptedStrategy.of("......");
+
+    run(BASE, strategy, 0.0);
+
+    assertThat(strategy.receivedCandles()).isEqualTo(BASE);
+    assertThat(strategy.receivedParameters()).isSameAs(ScriptedStrategy.PARAMETERS);
+  }
+
+  @Test
+  void result_lists_are_immutable() {
+    BacktestResult result =
+        run(
+            BASE,
+            new ScriptedStrategy(
+                ScriptedStrategy.signals(".B.S.."),
+                List.of(line("Line", 1.0, 1.0, 1.0, 1.0, 1.0, 1.0))),
+            0.0);
+
+    assertThatThrownBy(() -> result.trades().clear())
+        .isInstanceOf(UnsupportedOperationException.class);
+    assertThatThrownBy(() -> result.indicators().clear())
+        .isInstanceOf(UnsupportedOperationException.class);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {".....", ".......", ""})
+  void rejects_signals_with_different_length_than_candles(String script) {
+    assertThatThrownBy(() -> run(script, 0.0)).isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void rejects_empty_candles() {
+    assertThatThrownBy(() -> run(List.of(), ScriptedStrategy.of(""), 0.0))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+}

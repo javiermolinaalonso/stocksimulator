@@ -1,0 +1,38 @@
+package com.simulator.support;
+
+import com.simulator.domain.model.Candle;
+import java.util.ArrayList;
+import java.util.List;
+
+public final class TestCandles {
+
+  public static final long VOLUME = 1000L;
+
+  private TestCandles() {}
+
+  // Cada fila es {open, close}; high/low se ajustan a ellos para cumplir las invariantes.
+  public static List<Candle> of(double[][] openClose) {
+    List<Candle> candles = new ArrayList<>(openClose.length);
+    for (int i = 0; i < openClose.length; i++) {
+      double open = openClose[i][0];
+      double close = openClose[i][1];
+      candles.add(
+          new Candle(
+              TestSimulations.START.plusDays(i),
+              open,
+              Math.max(open, close),
+              Math.min(open, close),
+              close,
+              VOLUME));
+    }
+    return List.copyOf(candles);
+  }
+
+  public static List<Candle> flat(int count, double price) {
+    double[][] openClose = new double[count][];
+    for (int i = 0; i < count; i++) {
+      openClose[i] = new double[] {price, price};
+    }
+    return of(openClose);
+  }
+}
