@@ -1,0 +1,83 @@
+import type { BacktestResponse, Candle } from "../api/client";
+
+type Trade = BacktestResponse["trades"][number];
+
+export type MarkerKind = "buy" | "sell";
+
+export interface TradeMarker {
+  index: number;
+  kind: MarkerKind;
+}
+
+export interface OverlayLine {
+  label: string;
+  values: readonly (number | null)[];
+}
+
+export interface ChartOverlay {
+  lines: OverlayLine[];
+  markers: TradeMarker[];
+}
+
+export interface LinePoint {
+  index: number;
+  value: number;
+}
+
+export const OVERLAY_PALETTE_SIZE = 2;
+
+export function tradeMarkers(candles: readonly Candle[], trades: readonly Trade[]): TradeMarker[] {
+  const indexByDate = new Map(candles.map((candle, index) => [candle.date, index]));
+  const markers: TradeMarker[] = [];
+  for (const trade of trades) {
+    const entry = indexByDate.get(trade.entryDate);
+    const exit = indexByDate.get(trade.exitDate);
+    if (entry !== undefined && exit !== undefined) {
+      markers.push({ index: entry, kind: "buy" }, { index: exit, kind: "sell" });
+    }
+  }
+  return markers;
+}
+
+export function buildOverlay(
+  candles: readonly Candle[],
+  backtest: { trades: readonly Trade[]; indicators: readonly OverlayLine[] } | null | undefined,
+): ChartOverlay {
+  if (backtest === null || backtest === undefined) {
+    return { lines: [], markers: [] };
+  }
+  return {
+    lines: backtest.indicators.map((line) => ({ label: line.label, values: line.values })),
+    markers: tradeMarkers(candles, backtest.trades),
+  };
+}
+
+export function sliceOverlay(overlay: ChartOverlay, start: number): ChartOverlay {
+  return {
+    lines: overlay.lines.map((line) => ({ label: line.label, values: line.values.slice(start) })),
+    markers: overlay.markers
+      .filter((marker) => marker.index >= start)
+      .map((marker) => ({ index: marker.index - start, kind: marker.kind })),
+  };
+}
+
+export function lineSegments(values: readonly (number | null)[]): LinePoint[][] {
+  const segments: LinePoint[][] = [];
+  let current: LinePoint[] | null = null;
+  for (const [index, value] of values.entries()) {
+    if (value === null) {
+      current = null;
+      continue;
+    }
+    if (current === null) {
+      current = [];
+      segments.push(current);
+    }
+    current.push({ index, value });
+  }
+  return segments;
+}
+
+export function overlayColor(lineIndex: number, palette: readonly string[]): string {
+  return palette[lineIndex % palette.length] ?? "";
+}

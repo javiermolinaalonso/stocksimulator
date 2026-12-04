@@ -1,0 +1,102 @@
+import type { BacktestResponse } from "../api/client";
+import { escapeHtml } from "../dom";
+import {
+  NO_TRADES_MESSAGE,
+  hasTrades,
+  metricRows,
+  tradeRows,
+  type TradeRow,
+} from "../backtest/presentation";
+
+export type ResultsState =
+  | { kind: "idle" }
+  | { kind: "loading" }
+  | { kind: "error"; message: string }
+  | { kind: "ready"; response: BacktestResponse };
+
+export interface BacktestResults {
+  element: HTMLElement;
+  render(state: ResultsState): void;
+}
+
+const TRADE_HEADS = [
+  "Entrada",
+  "Precio entrada",
+  "Salida",
+  "Precio salida",
+  "Rentabilidad",
+  "Beneficio",
+  "Observaciones",
+];
+
+export function createBacktestResults(): BacktestResults {
+  const element = document.createElement("section");
+  element.className = "backtest-results";
+  element.setAttribute("aria-label", "Resultados de la estrategia");
+  element.setAttribute("aria-live", "polite");
+  element.hidden = true;
+
+  function render(state: ResultsState): void {
+    element.hidden = state.kind === "idle";
+    element.setAttribute("aria-busy", String(state.kind === "loading"));
+    switch (state.kind) {
+      case "idle":
+        element.innerHTML = "";
+        break;
+      case "loading":
+        element.innerHTML = `<p class="empty-state">Calculando resultados…</p>`;
+        break;
+      case "error":
+        element.innerHTML = `<p class="empty-state results-error" role="alert">${escapeHtml(state.message)}</p>`;
+        break;
+      case "ready":
+        element.innerHTML = readyHtml(state.response);
+        break;
+    }
+  }
+
+  return { element, render };
+}
+
+function readyHtml(response: BacktestResponse): string {
+  const metrics = metricRows(response)
+    .map(
+      (row) =>
+        `<div class="stat"><dt>${escapeHtml(row.label)}</dt><dd>${escapeHtml(row.value)}</dd></div>`,
+    )
+    .join("");
+  const trades = hasTrades(response)
+    ? tradesTable(tradeRows(response))
+    : `<p class="empty-state">${NO_TRADES_MESSAGE}</p>`;
+  return `
+    <h2 class="results-title">Resultados</h2>
+    <dl class="stats-grid results-metrics">${metrics}</dl>
+    ${trades}
+  `;
+}
+
+function tradesTable(rows: TradeRow[]): string {
+  const heads = TRADE_HEADS.map((label) => `<th scope="col">${label}</th>`).join("");
+  const body = rows
+    .map(
+      (row) => `<tr>
+          <td>${row.entryDate}</td>
+          <td>${row.entryPrice}</td>
+          <td>${row.exitDate}</td>
+          <td>${row.exitPrice}</td>
+          <td class="trend ${row.trend}">${row.returnPercent}</td>
+          <td class="trend ${row.trend}">${row.profit}</td>
+          <td class="results-note">${row.closedAtEnd}</td>
+        </tr>`,
+    )
+    .join("");
+  return `
+    <div class="results-scroll">
+      <table class="results-table">
+        <caption>Operaciones</caption>
+        <thead><tr>${heads}</tr></thead>
+        <tbody>${body}</tbody>
+      </table>
+    </div>
+  `;
+}

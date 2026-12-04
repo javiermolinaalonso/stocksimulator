@@ -8,6 +8,12 @@ import {
   formatVolume,
   trendClass,
 } from "../format";
+import {
+  lineSegments,
+  OVERLAY_PALETTE_SIZE,
+  overlayColor,
+  type ChartOverlay,
+} from "../backtest/chart-overlay";
 import { indexToX, priceDomain, priceTicks, priceToY, yToPrice } from "./scale";
 
 const AXIS_WIDTH = 72;
@@ -32,6 +38,9 @@ interface Palette {
   volumeDown: string;
   volatility: string;
   reference: string;
+  overlay: string[];
+  buy: string;
+  sell: string;
 }
 
 interface Layout {
@@ -51,6 +60,7 @@ export interface CandlestickChart {
     candles: Candle[],
     volatilities?: readonly (number | null)[],
     referenceVolatility?: number,
+    overlay?: ChartOverlay,
   ): void;
   redraw(): void;
   destroy(): void;
@@ -74,6 +84,7 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
   let candles: Candle[] = [];
   let volatilities: readonly (number | null)[] = [];
   let referenceVolatility = 0;
+  let overlay: ChartOverlay = { lines: [], markers: [] };
   let hoverIndex: number | null = null;
   let hoverY: number | null = null;
 
@@ -162,6 +173,8 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
     const domain = priceDomain(candles);
     drawGrid(layout, domain, palette);
     drawCandles(layout, domain, palette);
+    drawOverlayLines(layout, domain, palette);
+    drawMarkers(layout, domain, palette);
     drawVolume(layout, palette);
     drawVolatility(layout, palette);
     drawLastPrice(layout, domain, palette);
@@ -216,6 +229,69 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
       const bodyTop = Math.min(open, close);
       const bodyHeight = Math.max(1, Math.abs(close - open));
       context.fillRect(x - bodyWidth / 2, bodyTop, bodyWidth, bodyHeight);
+    }
+  }
+
+  function drawOverlayLines(
+    layout: Layout,
+    domain: { min: number; max: number },
+    palette: Palette,
+  ): void {
+    if (overlay.lines.length === 0) {
+      return;
+    }
+    context.save();
+    // Una línea fuera del dominio de precios no debe invadir los paneles de volumen y volatilidad.
+    context.beginPath();
+    context.rect(layout.left, layout.top, layout.width, layout.priceHeight);
+    context.clip();
+    context.lineWidth = 1.5;
+    for (const [lineIndex, line] of overlay.lines.entries()) {
+      context.strokeStyle = overlayColor(lineIndex, palette.overlay);
+      for (const segment of lineSegments(line.values)) {
+        context.beginPath();
+        for (const [position, point] of segment.entries()) {
+          const x = indexToX(point.index, candles.length, layout.left, layout.width);
+          const y = priceToY(point.value, domain, layout.top, layout.priceHeight);
+          if (position === 0) {
+            context.moveTo(x, y);
+          } else {
+            context.lineTo(x, y);
+          }
+        }
+        context.stroke();
+      }
+    }
+    context.restore();
+  }
+
+  function drawMarkers(
+    layout: Layout,
+    domain: { min: number; max: number },
+    palette: Palette,
+  ): void {
+    if (overlay.markers.length === 0) {
+      return;
+    }
+    context.font = "13px ui-sans-serif, system-ui, sans-serif";
+    context.textAlign = "center";
+    for (const marker of overlay.markers) {
+      const candle = candles[marker.index];
+      if (candle === undefined) {
+        continue;
+      }
+      const x = indexToX(marker.index, candles.length, layout.left, layout.width);
+      if (marker.kind === "buy") {
+        context.fillStyle = palette.buy;
+        context.textBaseline = "top";
+        const low = priceToY(candle.low, domain, layout.top, layout.priceHeight);
+        context.fillText("▲", x, low + 3);
+      } else {
+        context.fillStyle = palette.sell;
+        context.textBaseline = "bottom";
+        const high = priceToY(candle.high, domain, layout.top, layout.priceHeight);
+        context.fillText("▼", x, high - 3);
+      }
     }
   }
 
@@ -434,6 +510,12 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
       volumeDown: read("--chart-volume-down", "rgba(239, 83, 80, 0.35)"),
       volatility: read("--chart-volatility", "#60a5fa"),
       reference: read("--chart-reference", "#f59e0b"),
+      overlay: [read("--chart-overlay-1", "#c084fc"), read("--chart-overlay-2", "#f472b6")].slice(
+        0,
+        OVERLAY_PALETTE_SIZE,
+      ),
+      buy: read("--chart-buy", "#34d399"),
+      sell: read("--chart-sell", "#ff7a76"),
     };
   }
 
@@ -441,7 +523,9 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
     next: Candle[],
     nextVolatilities: readonly (number | null)[] = [],
     nextReferenceVolatility = 0,
+    nextOverlay: ChartOverlay = { lines: [], markers: [] },
   ): void {
+    overlay = nextOverlay;
     candles = next;
     volatilities = nextVolatilities;
     referenceVolatility = nextReferenceVolatility;
