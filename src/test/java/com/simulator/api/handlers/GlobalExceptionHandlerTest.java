@@ -2,8 +2,11 @@ package com.simulator.api.handlers;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.simulator.domain.strategy.InvalidStrategyParameterException;
+import com.simulator.service.exceptions.ScenarioNotFoundException;
 import com.simulator.service.exceptions.SimulationLimitExceededException;
 import com.simulator.service.exceptions.SimulationNotFoundException;
+import com.simulator.service.exceptions.UnknownStrategyException;
 import com.simulator.support.TestSimulations;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -39,5 +42,36 @@ class GlobalExceptionHandlerTest {
     assertThat(problem.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
     assertThat(problem.getTitle()).isEqualTo("Invalid simulation request");
     assertThat(problem.getDetail()).isEqualTo("bad");
+  }
+
+  @Test
+  void maps_invalid_strategy_parameter_to_400_with_parameter() {
+    ProblemDetail problem =
+        handler.handleInvalidStrategyParameter(
+            new InvalidStrategyParameterException(
+                "shortWindow", "La ventana corta debe ser menor que la larga"));
+
+    assertThat(problem.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+    assertThat(problem.getTitle()).isEqualTo("Parámetros de estrategia no válidos");
+    assertThat(problem.getDetail()).isEqualTo("La ventana corta debe ser menor que la larga");
+    assertThat(problem.getProperties()).containsEntry("parameter", "shortWindow");
+  }
+
+  @Test
+  void maps_unknown_strategy_to_400() {
+    ProblemDetail problem = handler.handleUnknownStrategy(new UnknownStrategyException("foo"));
+
+    assertThat(problem.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+    assertThat(problem.getTitle()).isEqualTo("Estrategia desconocida");
+    assertThat(problem.getDetail()).isEqualTo("No existe la estrategia «foo»");
+  }
+
+  @Test
+  void maps_scenario_not_found_to_404() {
+    ProblemDetail problem = handler.handleScenarioNotFound(new ScenarioNotFoundException(2));
+
+    assertThat(problem.getStatus()).isEqualTo(HttpStatus.NOT_FOUND.value());
+    assertThat(problem.getTitle()).isEqualTo("Escenario no encontrado");
+    assertThat(problem.getDetail()).isEqualTo("No existe el escenario 3 de este activo");
   }
 }

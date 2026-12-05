@@ -1,0 +1,104 @@
+package com.simulator.api.controllers;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import com.simulator.domain.strategy.StrategyDescriptor;
+import com.simulator.service.StrategyCatalog;
+import java.util.List;
+import java.util.Map;
+import org.hamcrest.Matchers;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class StrategyControllerTest {
+
+  @Autowired private MockMvc mockMvc;
+
+  @Autowired private StrategyCatalog catalog;
+
+  @Test
+  void lists_moving_average_crossover() throws Exception {
+    mockMvc
+        .perform(get("/api/v1/strategies"))
+        .andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+        .andExpect(jsonPath("$").isArray())
+        .andExpect(jsonPath("$[0].id").value("ma-crossover"))
+        .andExpect(jsonPath("$[0].name").value("Cruce de medias"))
+        .andExpect(jsonPath("$[0].parameters.length()").value(3));
+  }
+
+  @Test
+  void exposes_parameter_types_defaults_and_ranges() throws Exception {
+    mockMvc
+        .perform(get("/api/v1/strategies"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].parameters[0].name").value("maType"))
+        .andExpect(jsonPath("$[0].parameters[0].label").value("Tipo de media"))
+        .andExpect(jsonPath("$[0].parameters[0].type").value("CHOICE"))
+        .andExpect(jsonPath("$[0].parameters[0].defaultValue").value("SMA"))
+        .andExpect(jsonPath("$[0].parameters[0].min").value(Matchers.nullValue()))
+        .andExpect(jsonPath("$[0].parameters[0].max").value(Matchers.nullValue()))
+        .andExpect(jsonPath("$[0].parameters[0].options").value(Matchers.contains("SMA", "EMA")))
+        .andExpect(jsonPath("$[0].parameters[1].name").value("shortWindow"))
+        .andExpect(jsonPath("$[0].parameters[1].label").value("Ventana corta"))
+        .andExpect(jsonPath("$[0].parameters[1].type").value("INTEGER"))
+        .andExpect(jsonPath("$[0].parameters[1].defaultValue").value("7"))
+        .andExpect(jsonPath("$[0].parameters[1].min").value(2))
+        .andExpect(jsonPath("$[0].parameters[1].max").value(200))
+        .andExpect(jsonPath("$[0].parameters[1].options").isEmpty())
+        .andExpect(jsonPath("$[0].parameters[2].name").value("longWindow"))
+        .andExpect(jsonPath("$[0].parameters[2].label").value("Ventana larga"))
+        .andExpect(jsonPath("$[0].parameters[2].type").value("INTEGER"))
+        .andExpect(jsonPath("$[0].parameters[2].defaultValue").value("21"))
+        .andExpect(jsonPath("$[0].parameters[2].min").value(3))
+        .andExpect(jsonPath("$[0].parameters[2].max").value(400))
+        .andExpect(jsonPath("$[0].parameters[2].options").isEmpty());
+  }
+
+  @Test
+  void serializes_null_range_explicitly_for_choice_parameters() throws Exception {
+    // El front distingue «sin rango» por la presencia de la clave con null (contrato del plan).
+    String body =
+        mockMvc
+            .perform(get("/api/v1/strategies"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    Map<String, Object> choice = JsonPath.read(body, "$[0].parameters[0]");
+    assertThat(choice)
+        .containsOnlyKeys("name", "label", "type", "defaultValue", "min", "max", "options")
+        .containsEntry("min", null)
+        .containsEntry("max", null);
+  }
+
+  @Test
+  void lists_every_strategy_registered_in_the_catalog_in_order() throws Exception {
+    List<String> registeredIds =
+        catalog.descriptors().stream().map(StrategyDescriptor::id).toList();
+
+    String body =
+        mockMvc
+            .perform(get("/api/v1/strategies"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    List<String> listedIds = JsonPath.read(body, "$[*].id");
+    assertThat(listedIds).isNotEmpty().containsExactlyElementsOf(registeredIds);
+  }
+}

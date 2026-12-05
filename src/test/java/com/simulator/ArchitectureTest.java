@@ -31,7 +31,22 @@ class ArchitectureTest {
                 "jakarta.persistence..",
                 "org.hibernate..",
                 "com.fasterxml.jackson..",
-                "tools.jackson..");
+                "tools.jackson..",
+                "org.ta4j..");
+
+    rule.check(CLASSES);
+  }
+
+  // ADR 0004: TA4j queda aislada tras el puerto del dominio.
+  @Test
+  void only_indicator_adapter_depends_on_ta4j() {
+    ArchRule rule =
+        noClasses()
+            .that()
+            .resideOutsideOfPackage("com.simulator.service.indicators..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAPackage("org.ta4j..");
 
     rule.check(CLASSES);
   }
