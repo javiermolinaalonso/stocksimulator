@@ -38,13 +38,24 @@ public final class SimulationEngine {
   public SimulationResult simulate(UUID id, SimulationConfig config) {
     Objects.requireNonNull(id, "id");
     Objects.requireNonNull(config, "config");
-    PriceProcess process =
-        new GeometricBrownianMotion(config.annualDrift(), config.annualVolatility());
+    PriceProcess process = processFor(config);
     List<SimulatedPath> paths =
         IntStream.range(0, config.paths())
             .mapToObj(index -> simulatePath(index, config, process))
             .toList();
     return new SimulationResult(id, config, paths);
+  }
+
+  public SimulatedPath simulatePath(SimulationConfig config, int index) {
+    Objects.requireNonNull(config, "config");
+    if (index < 0 || index >= config.paths()) {
+      throw new IllegalArgumentException("index must be >= 0 and < paths");
+    }
+    return simulatePath(index, config, processFor(config));
+  }
+
+  private static PriceProcess processFor(SimulationConfig config) {
+    return new GeometricBrownianMotion(config.annualDrift(), config.annualVolatility());
   }
 
   private SimulatedPath simulatePath(int index, SimulationConfig config, PriceProcess process) {
