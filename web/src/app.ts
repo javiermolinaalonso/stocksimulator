@@ -1,19 +1,38 @@
 import {
+  ApiError,
   createSimulation,
   getSimulation,
   listSimulations,
+  listStrategies,
+  runBacktest,
+  type BacktestRequest,
   type SimulationRequest,
   type SimulationResponse,
   type SimulationSummary,
 } from "./api/client";
+import { buildOverlay, type ChartOverlay } from "./backtest/chart-overlay";
+import { backtestErrorMessage } from "./backtest/presentation";
+import {
+  type BacktestRun,
+  type BacktestSession,
+  changeAsset,
+  changeScenario,
+  emptySession,
+  resultFailed,
+  resultShown,
+} from "./backtest/session";
+import { createBacktestResults } from "./components/backtest-results";
 import { createChartPanel } from "./components/chart-panel";
 import { createCreateForm } from "./components/create-form";
 import { createStatsPanel } from "./components/stats";
+import { createStrategyDialog } from "./components/strategy-dialog";
 import { createWatchlist } from "./components/watchlist";
 import { DESIGNS, loadDesign, saveDesign, type DesignId } from "./designs";
 import { query } from "./dom";
 import { formatDate, formatPercent, formatPrice, trendClass } from "./format";
 import { candlesAt, seriesStats } from "./series";
+
+const NO_OVERLAY: ChartOverlay = { lines: [], markers: [] };
 
 export function mountApp(root: HTMLElement): void {
   root.innerHTML = `
@@ -83,11 +102,16 @@ export function mountApp(root: HTMLElement): void {
   let currentDetail: SimulationResponse | null = null;
   let activePath = 0;
   let toastTimer: number | undefined;
+  let session: BacktestSession = emptySession();
+  let runCounter = 0;
 
+  const results = createBacktestResults();
   const chartPanel = createChartPanel((index) => {
     activePath = index;
+    followScenario(index);
     renderActive();
   });
+  chartPanel.element.append(results.element);
   const stats = createStatsPanel();
   const watchlist = createWatchlist((id) => {
     void selectStock(id);
@@ -95,6 +119,27 @@ export function mountApp(root: HTMLElement): void {
   const form = createCreateForm((request) => {
     void submit(request);
   });
+
+  const strategyDialog = createStrategyDialog({
+    onRun: (request) => {
+      void applyStrategy(request);
+    },
+    onRetry: () => {
+      void loadCatalog();
+    },
+  });
+  const strategyButton = document.createElement("button");
+  strategyButton.type = "button";
+  strategyButton.className = "strategy-button";
+  strategyButton.textContent = "Aplicar estrategia";
+  strategyButton.disabled = true;
+  strategyButton.setAttribute("aria-haspopup", "dialog");
+  strategyButton.addEventListener("click", () => {
+    const ticker = currentDetail?.ticker ?? "";
+    strategyDialog.open(`${ticker} · escenario ${activePath + 1}`);
+  });
+  query<HTMLElement>(chartPanel.element, ".chart-controls").prepend(strategyButton);
+  document.body.append(strategyDialog.element);
 
   workspace.insertBefore(chartPanel.element, sidePanel);
   watchlistSlot.append(watchlist.element);
@@ -157,13 +202,84 @@ export function mountApp(root: HTMLElement): void {
     }
   }
 
+  async function loadCatalog(): Promise<void> {
+    strategyDialog.setCatalog({ kind: "loading" });
+    try {
+      strategyDialog.setCatalog({ kind: "ready", strategies: await listStrategies() });
+    } catch (error) {
+      strategyDialog.setCatalog({ kind: "error", message: messageOf(error) });
+    }
+  }
+
+  async function applyStrategy(request: BacktestRequest): Promise<void> {
+    if (currentDetail === null) {
+      strategyDialog.finish(new ApiError("Selecciona una acción primero.", 0));
+      return;
+    }
+    const failure = await executeRun({
+      simulationId: currentDetail.id,
+      pathIndex: activePath,
+      request,
+    });
+    strategyDialog.finish(
+      failure === null
+        ? null
+        : failure instanceof ApiError
+          ? failure
+          : new ApiError(failure.message, 0),
+    );
+  }
+
+  async function executeRun(run: BacktestRun): Promise<Error | null> {
+    const token = ++runCounter;
+    results.render({ kind: "loading" });
+    chartPanel.setOverlay(NO_OVERLAY);
+    try {
+      const response = await runBacktest(run.simulationId, run.pathIndex, run.request);
+      if (token === runCounter) {
+        session = resultShown(run);
+        results.render({ kind: "ready", response });
+        const paths = currentDetail?.paths ?? [];
+        chartPanel.setOverlay(buildOverlay(candlesAt(paths, run.pathIndex), response));
+      }
+      return null;
+    } catch (error) {
+      const failure = error instanceof Error ? error : new Error(messageOf(error));
+      if (token === runCounter) {
+        session = resultFailed(session);
+        results.render({ kind: "error", message: backtestErrorMessage(failure) });
+        chartPanel.setOverlay(NO_OVERLAY);
+      }
+      return failure;
+    }
+  }
+
+  function followScenario(pathIndex: number): void {
+    const change = changeScenario(session, pathIndex);
+    session = change.session;
+    if (change.rerun !== null) {
+      void executeRun(change.rerun);
+    }
+  }
+
   function renderDetail(detail: SimulationResponse): void {
+    const sameAsset = currentDetail?.id === detail.id;
+    if (!sameAsset) {
+      runCounter++;
+      session = changeAsset(session);
+      results.render({ kind: "idle" });
+      chartPanel.setOverlay(NO_OVERLAY);
+    }
     currentDetail = detail;
     activePath = 0;
+    if (sameAsset) {
+      followScenario(0);
+    }
     renderActive();
   }
 
   function renderActive(): void {
+    strategyButton.disabled = currentDetail === null;
     renderHero(currentDetail, activePath);
     chartPanel.render(currentDetail, activePath);
     stats.render(currentDetail, activePath);
@@ -216,6 +332,7 @@ export function mountApp(root: HTMLElement): void {
 
   async function init(): Promise<void> {
     applyDesign(loadDesign());
+    void loadCatalog();
     try {
       await refreshList();
       const first = stocks.at(0);

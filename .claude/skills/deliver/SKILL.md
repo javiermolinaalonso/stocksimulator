@@ -15,6 +15,9 @@ Atajo: `T="python3 .claude/harness/task.py"`.
 ## 0. Precondiciones
 - `gh issue view F`: abierto, Type `Feature` y etiqueta `status:approved`. Si no, sugiere `/feature` y para.
 - `$T status` sin fase activa (si la hay, pregunta al usuario antes de cerrarla).
+- Rama de trabajo: nunca se trabaja ni se comitea en `main`. Si no estás ya en ella, crea
+  `git switch -c feature/F-<slug>` desde `main` actualizado; todo el trabajo y los commits de F
+  van ahí.
 
 ## 1. Desglose
 - Si `$T list F` está vacío: lanza **feature-analyst** con "Desglosa la feature #F".
@@ -33,6 +36,8 @@ Atajo: `T="python3 .claude/harness/task.py"`.
 3. **VERIFY**: **verifier** con "Verifica el issue #N: <comando>". Si sale ROJO, reabre GREEN con
    el owner pasándole el resumen. Máximo 2 reintentos; después para y pregunta.
 4. `gh issue close N --comment "<evidencia de RED, GREEN y VERIFY>"`.
+5. Commit en la rama de F solo con los ficheros de la tarea (`tests:` y `files:`), en
+   Conventional Commits con `Refs #F, closes #N`.
 
 Si un subagente dice que necesita tocar algo fuera de su alcance o que un test está mal, **no
 amplíes el alcance tú ni crees issues**: anótalo y sigue; lo resolverá el reviewer.
@@ -47,5 +52,5 @@ amplíes el alcance tú ni crees issues**: anótalo y sigue; lo resolverá el re
 ## 4. Cierre
 - **verifier** con `./scripts/verify.sh` en verde.
 - Resume al usuario: criterios cubiertos, issues cerrados, ficheros nuevos y existentes
-  modificados (`.claude/harness/state/features/F/changes.log`) y propuesta de commit en
-  Conventional Commits con `Closes #F`. No hagas commit ni cierres F sin que te lo pida.
+  modificados (`.claude/harness/state/features/F/changes.log`) y los commits de la rama.
+  No hagas push, PR ni cierres F sin que te lo pida.

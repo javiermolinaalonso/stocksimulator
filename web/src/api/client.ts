@@ -13,29 +13,46 @@ export type SimulationResponse = DeepRequired<Schemas["SimulationResponseDto"]>;
 export type SimulationSummary = DeepRequired<Schemas["SimulationSummaryDto"]>;
 export type Candle = DeepRequired<Schemas["CandleDto"]>;
 
+export type StrategyParameter = Omit<
+  DeepRequired<Schemas["StrategyParameterDto"]>,
+  "min" | "max"
+> & { min: number | null; max: number | null };
+export type StrategyDescriptor = Omit<DeepRequired<Schemas["StrategyDto"]>, "parameters"> & {
+  parameters: StrategyParameter[];
+};
+export type BacktestRequest = Schemas["BacktestRequestDto"];
+export type BacktestResponse = DeepRequired<Schemas["BacktestResponseDto"]>;
+
 export class ApiError extends Error {
   readonly status: number;
+  readonly parameter?: string;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, parameter?: string) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    if (parameter !== undefined) {
+      this.parameter = parameter;
+    }
   }
 }
+
+type Problem = Schemas["ProblemDetail"] & { parameter?: unknown };
 
 async function request<T>(input: string, init?: RequestInit): Promise<T> {
   const response = await fetch(input, init);
   if (!response.ok) {
     const problem = await readProblem(response);
     const message = problem.detail ?? problem.title ?? `HTTP ${response.status}`;
-    throw new ApiError(message, response.status);
+    const parameter = typeof problem.parameter === "string" ? problem.parameter : undefined;
+    throw new ApiError(message, response.status, parameter);
   }
   return (await response.json()) as T;
 }
 
-async function readProblem(response: Response): Promise<Schemas["ProblemDetail"]> {
+async function readProblem(response: Response): Promise<Problem> {
   try {
-    return (await response.json()) as Schemas["ProblemDetail"];
+    return (await response.json()) as Problem;
   } catch {
     return {};
   }
@@ -47,6 +64,23 @@ export function listSimulations(): Promise<SimulationSummary[]> {
 
 export function getSimulation(id: string): Promise<SimulationResponse> {
   return request<SimulationResponse>(`/api/v1/simulations/${encodeURIComponent(id)}`);
+}
+
+export function listStrategies(): Promise<StrategyDescriptor[]> {
+  return request<StrategyDescriptor[]>("/api/v1/strategies");
+}
+
+export function runBacktest(
+  simulationId: string,
+  pathIndex: number,
+  body: BacktestRequest,
+): Promise<BacktestResponse> {
+  const path = `/api/v1/simulations/${encodeURIComponent(simulationId)}/paths/${pathIndex}/backtests`;
+  return request<BacktestResponse>(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
 }
 
 export function createSimulation(body: SimulationRequest): Promise<SimulationResponse> {

@@ -64,6 +64,81 @@
         }
       }
     },
+    "/api/v1/simulations/{simulationId}/paths/{pathIndex}/backtests": {
+      "post": {
+        "tags": ["Backtests"],
+        "summary": "Run a strategy backtest on one scenario; computed on demand, not stored",
+        "operationId": "run",
+        "parameters": [
+          {
+            "name": "simulationId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "pathIndex",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer", "format": "int32" }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/BacktestRequestDto" }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Backtest result",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BacktestResponseDto" }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, unknown strategy or invalid strategy parameters",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          },
+          "404": {
+            "description": "Simulation or scenario not found",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/strategies": {
+      "get": {
+        "tags": ["Strategies"],
+        "summary": "List available trading strategies with their parameters",
+        "operationId": "listStrategies",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/StrategyDto" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/simulations/{id}": {
       "get": {
         "tags": ["Simulations"],
@@ -198,6 +273,136 @@
             "type": "array",
             "items": { "$ref": "#/components/schemas/PathDto" }
           }
+        }
+      },
+      "BacktestRequestDto": {
+        "type": "object",
+        "properties": {
+          "strategyId": {
+            "type": "string",
+            "description": "Strategy id from the catalog",
+            "example": "ma-crossover",
+            "minLength": 1
+          },
+          "parameters": {
+            "type": "object",
+            "additionalProperties": { "type": "string" },
+            "description": "Strategy parameters by name; missing ones use the strategy default",
+            "example": { "shortWindow": "7", "longWindow": "21" }
+          },
+          "initialCapital": {
+            "type": "number",
+            "format": "double",
+            "description": "Starting cash in account currency",
+            "example": 10000,
+            "exclusiveMinimum": 0
+          },
+          "commissionPercent": {
+            "type": "number",
+            "format": "double",
+            "description": "Commission as percent of the traded amount, 0 to 5",
+            "example": 0.1,
+            "maximum": 5,
+            "minimum": 0
+          }
+        },
+        "required": ["commissionPercent", "initialCapital", "strategyId"]
+      },
+      "BacktestMetricsDto": {
+        "type": "object",
+        "properties": {
+          "initialCapital": { "type": "number", "format": "double" },
+          "finalCapital": { "type": "number", "format": "double" },
+          "totalReturnPercent": { "type": "number", "format": "double" },
+          "buyAndHoldReturnPercent": { "type": "number", "format": "double" },
+          "excessReturnPoints": {
+            "type": "number",
+            "format": "double",
+            "description": "Strategy return minus buy and hold return, in percentage points"
+          },
+          "tradeCount": { "type": "integer", "format": "int32" },
+          "winningTrades": { "type": "integer", "format": "int32" },
+          "winRatePercent": {
+            "type": ["number", "null"],
+            "format": "double",
+            "description": "Null when there are no trades"
+          },
+          "maxDrawdownPercent": {
+            "type": "number",
+            "format": "double",
+            "description": "Maximum drawdown as a positive percentage"
+          }
+        }
+      },
+      "BacktestResponseDto": {
+        "type": "object",
+        "properties": {
+          "simulationId": { "type": "string", "format": "uuid" },
+          "pathIndex": { "type": "integer", "format": "int32" },
+          "strategyId": { "type": "string" },
+          "metrics": { "$ref": "#/components/schemas/BacktestMetricsDto" },
+          "trades": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/TradeDto" }
+          },
+          "indicators": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/IndicatorLineDto" }
+          }
+        }
+      },
+      "IndicatorLineDto": {
+        "type": "object",
+        "properties": {
+          "label": { "type": "string", "example": "SMA 7" },
+          "values": {
+            "type": "array",
+            "description": "One value per candle; null where the indicator does not exist yet",
+            "items": { "type": ["number", "null"], "format": "double" }
+          }
+        }
+      },
+      "TradeDto": {
+        "type": "object",
+        "properties": {
+          "entryDate": { "type": "string", "format": "date" },
+          "entryPrice": { "type": "number", "format": "double" },
+          "exitDate": { "type": "string", "format": "date" },
+          "exitPrice": { "type": "number", "format": "double" },
+          "shares": { "type": "number", "format": "double" },
+          "profit": { "type": "number", "format": "double" },
+          "returnPercent": {
+            "type": "number",
+            "format": "double",
+            "description": "Trade return in percent"
+          },
+          "closedAtEnd": {
+            "type": "boolean",
+            "description": "True when the position was force-closed at the last candle"
+          }
+        }
+      },
+      "StrategyDto": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "parameters": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/StrategyParameterDto" }
+          }
+        }
+      },
+      "StrategyParameterDto": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "label": { "type": "string" },
+          "type": { "type": "string" },
+          "defaultValue": { "type": "string" },
+          "min": { "type": ["integer", "null"], "format": "int32" },
+          "max": { "type": ["integer", "null"], "format": "int32" },
+          "options": { "type": "array", "items": { "type": "string" } }
         }
       },
       "SimulationSummaryDto": {

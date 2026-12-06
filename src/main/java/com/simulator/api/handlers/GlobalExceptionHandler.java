@@ -1,7 +1,10 @@
 package com.simulator.api.handlers;
 
+import com.simulator.domain.strategy.InvalidStrategyParameterException;
+import com.simulator.service.exceptions.ScenarioNotFoundException;
 import com.simulator.service.exceptions.SimulationLimitExceededException;
 import com.simulator.service.exceptions.SimulationNotFoundException;
+import com.simulator.service.exceptions.UnknownStrategyException;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -43,6 +46,25 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(HttpMessageNotReadableException.class)
   ProblemDetail handleUnreadable(HttpMessageNotReadableException exception) {
     return problem(HttpStatus.BAD_REQUEST, "Malformed request body", "Request body is unreadable");
+  }
+
+  @ExceptionHandler(InvalidStrategyParameterException.class)
+  ProblemDetail handleInvalidStrategyParameter(InvalidStrategyParameterException exception) {
+    ProblemDetail problem =
+        problem(
+            HttpStatus.BAD_REQUEST, "Parámetros de estrategia no válidos", exception.getMessage());
+    problem.setProperty("parameter", exception.parameter());
+    return problem;
+  }
+
+  @ExceptionHandler(UnknownStrategyException.class)
+  ProblemDetail handleUnknownStrategy(UnknownStrategyException exception) {
+    return problem(HttpStatus.BAD_REQUEST, "Estrategia desconocida", exception.getMessage());
+  }
+
+  @ExceptionHandler(ScenarioNotFoundException.class)
+  ProblemDetail handleScenarioNotFound(ScenarioNotFoundException exception) {
+    return problem(HttpStatus.NOT_FOUND, "Escenario no encontrado", exception.getMessage());
   }
 
   private static ProblemDetail problem(HttpStatus status, String title, String detail) {

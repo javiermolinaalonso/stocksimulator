@@ -1,0 +1,308 @@
+package com.simulator.api.controllers;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import java.util.List;
+import java.util.Map;
+import org.hamcrest.Matchers;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class BacktestControllerTest {
+
+  private static final int DAYS = 60;
+
+  private static final String SIMULATION_REQUEST =
+      """
+      {
+        "ticker": "BTST",
+        "startDate": "2026-01-02",
+        "days": 60,
+        "paths": 2,
+        "seed": 42,
+        "initialPrice": 100.0,
+        "annualDrift": 0.08,
+        "annualVolatility": 0.25
+      }
+      """;
+
+  private static final String BASE_REQUEST =
+      """
+      {"strategyId":"ma-crossover","parameters":{},"initialCapital":10000,"commissionPercent":0}
+      """;
+
+  private static final String BACKTESTS = "/api/v1/simulations/{id}/paths/{pathIndex}/backtests";
+  private static final String INVALID_PARAMETERS = "Parámetros de estrategia no válidos";
+  private static final String CAPITAL_ERROR =
+      "initialCapital El capital inicial debe ser mayor que 0";
+  private static final String COMMISSION_ERROR =
+      "commissionPercent La comisión debe estar entre 0 y 5 %";
+
+  @Autowired private MockMvc mockMvc;
+
+  private String simulationId;
+
+  @BeforeEach
+  void createSimulation() throws Exception {
+    String body =
+        mockMvc
+            .perform(
+                post("/api/v1/simulations")
+                    .contentType(APPLICATION_JSON)
+                    .content(SIMULATION_REQUEST))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    simulationId = JsonPath.read(body, "$.id");
+  }
+
+  private ResultActions backtest(Object pathIndex, String request) throws Exception {
+    return mockMvc.perform(
+        post(BACKTESTS, simulationId, pathIndex).contentType(APPLICATION_JSON).content(request));
+  }
+
+  private ResultActions backtest(String request) throws Exception {
+    return backtest(0, request);
+  }
+
+  private static String withParameters(String parameters) {
+    return BASE_REQUEST.replace("\"parameters\":{}", "\"parameters\":" + parameters);
+  }
+
+  private static String withMoney(String initialCapital, String commissionPercent) {
+    return BASE_REQUEST
+        .replace("\"initialCapital\":10000", "\"initialCapital\":" + initialCapital)
+        .replace("\"commissionPercent\":0", "\"commissionPercent\":" + commissionPercent);
+  }
+
+  private String bodyOf(ResultActions result) throws Exception {
+    return result.andReturn().getResponse().getContentAsString();
+  }
+
+  @Test
+  void runs_backtest_with_defaults() throws Exception {
+    backtest(BASE_REQUEST)
+        .andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith(APPLICATION_JSON))
+        .andExpect(jsonPath("$.simulationId").value(simulationId))
+        .andExpect(jsonPath("$.strategyId").value("ma-crossover"))
+        .andExpect(jsonPath("$.pathIndex").value(0))
+        .andExpect(jsonPath("$.metrics.initialCapital").value(10000.0))
+        .andExpect(jsonPath("$.indicators.length()").value(2))
+        .andExpect(jsonPath("$.indicators[0].label").value("SMA 7"))
+        .andExpect(jsonPath("$.indicators[1].label").value("SMA 21"))
+        .andExpect(jsonPath("$.indicators[0].values.length()").value(DAYS))
+        .andExpect(jsonPath("$.indicators[1].values.length()").value(DAYS))
+        .andExpect(jsonPath("$.indicators[0].values[5]").value(Matchers.nullValue()))
+        .andExpect(jsonPath("$.indicators[0].values[6]").isNumber())
+        .andExpect(jsonPath("$.indicators[1].values[19]").value(Matchers.nullValue()))
+        .andExpect(jsonPath("$.indicators[1].values[20]").isNumber());
+  }
+
+  @Test
+  void trade_count_matches_listed_trades() throws Exception {
+    String body = bodyOf(backtest(BASE_REQUEST).andExpect(status().isOk()));
+
+    int tradeCount = JsonPath.read(body, "$.metrics.tradeCount");
+    List<Object> trades = JsonPath.read(body, "$.trades");
+    assertThat(trades).hasSize(tradeCount);
+  }
+
+  @Test
+  void runs_backtest_on_another_scenario() throws Exception {
+    backtest(1, BASE_REQUEST)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.pathIndex").value(1));
+  }
+
+  @Test
+  void omitted_parameters_use_strategy_defaults() throws Exception {
+    String request =
+        """
+        {"strategyId":"ma-crossover","initialCapital":10000,"commissionPercent":0}
+        """;
+
+    backtest(request)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.indicators[0].label").value("SMA 7"))
+        .andExpect(jsonPath("$.indicators[1].label").value("SMA 21"));
+  }
+
+  @Test
+  void applies_given_parameters() throws Exception {
+    backtest(withParameters("{\"maType\":\"EMA\",\"shortWindow\":\"5\",\"longWindow\":\"10\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.indicators[0].label").value("EMA 5"))
+        .andExpect(jsonPath("$.indicators[1].label").value("EMA 10"));
+  }
+
+  @Test
+  void exposes_every_metric() throws Exception {
+    String body = bodyOf(backtest(BASE_REQUEST).andExpect(status().isOk()));
+
+    Map<String, Object> metrics = JsonPath.read(body, "$.metrics");
+    assertThat(metrics)
+        .containsOnlyKeys(
+            "initialCapital",
+            "finalCapital",
+            "totalReturnPercent",
+            "buyAndHoldReturnPercent",
+            "excessReturnPoints",
+            "tradeCount",
+            "winningTrades",
+            "winRatePercent",
+            "maxDrawdownPercent");
+  }
+
+  @Test
+  void exposes_every_trade_field() throws Exception {
+    // Ventanas cortas sobre 60 sesiones para forzar al menos un cruce y, por tanto, una operación.
+    String body =
+        bodyOf(
+            backtest(withParameters("{\"shortWindow\":\"2\",\"longWindow\":\"3\"}"))
+                .andExpect(status().isOk()));
+
+    List<Map<String, Object>> trades = JsonPath.read(body, "$.trades");
+    assertThat(trades).isNotEmpty();
+    assertThat(trades)
+        .allSatisfy(trade ->
+            assertThat(trade)
+                .containsOnlyKeys(
+                    "entryDate",
+                    "entryPrice",
+                    "exitDate",
+                    "exitPrice",
+                    "shares",
+                    "profit",
+                    "returnPercent",
+                    "closedAtEnd"));
+    assertThat((String) trades.getFirst().get("entryDate")).matches("\\d{4}-\\d{2}-\\d{2}");
+  }
+
+  @Test
+  void same_request_returns_identical_body() throws Exception {
+    String first = bodyOf(backtest(BASE_REQUEST).andExpect(status().isOk()));
+    String second = bodyOf(backtest(BASE_REQUEST).andExpect(status().isOk()));
+
+    assertThat(second).isEqualTo(first);
+  }
+
+  @Test
+  void rejects_short_window_not_lower_than_long() throws Exception {
+    backtest(withParameters("{\"shortWindow\":\"21\",\"longWindow\":\"21\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value(INVALID_PARAMETERS))
+        .andExpect(jsonPath("$.parameter").value("shortWindow"))
+        .andExpect(jsonPath("$.detail").value("La ventana corta debe ser menor que la larga"));
+  }
+
+  @Test
+  void rejects_long_window_without_enough_sessions() throws Exception {
+    backtest(withParameters("{\"longWindow\":\"60\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value(INVALID_PARAMETERS))
+        .andExpect(jsonPath("$.parameter").value("longWindow"))
+        .andExpect(jsonPath("$.detail").value("No hay suficientes sesiones para esta ventana"));
+  }
+
+  @Test
+  void rejects_non_integer_parameter() throws Exception {
+    backtest(withParameters("{\"shortWindow\":\"abc\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.title").value(INVALID_PARAMETERS))
+        .andExpect(jsonPath("$.parameter").value("shortWindow"));
+  }
+
+  @Test
+  void rejects_unknown_parameter() throws Exception {
+    backtest(withParameters("{\"foo\":\"1\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.title").value(INVALID_PARAMETERS))
+        .andExpect(jsonPath("$.parameter").value("foo"))
+        .andExpect(jsonPath("$.detail").value("Parámetro desconocido"));
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "0     | 0    | " + CAPITAL_ERROR,
+        "-5    | 0    | " + CAPITAL_ERROR,
+        "10000 | -0.1 | " + COMMISSION_ERROR,
+        "10000 | 5.1  | " + COMMISSION_ERROR
+      })
+  void rejects_invalid_capital_or_commission(
+      String initialCapital, String commissionPercent, String expectedError) throws Exception {
+    backtest(withMoney(initialCapital, commissionPercent))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value("Validation failed"))
+        .andExpect(jsonPath("$.errors").value(Matchers.hasItem(expectedError)));
+  }
+
+  @Test
+  void accepts_maximum_commission() throws Exception {
+    backtest(withMoney("10000", "5")).andExpect(status().isOk());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"initialCapital", "commissionPercent", "strategyId"})
+  void rejects_missing_required_field(String field) throws Exception {
+    String request = BASE_REQUEST.replaceAll(",?\"" + field + "\":[^,}]+", "").replace("{,", "{");
+
+    backtest(request)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.title").value("Validation failed"))
+        .andExpect(jsonPath("$.errors").value(Matchers.hasItem(Matchers.startsWith(field + " "))));
+  }
+
+  @Test
+  void unknown_strategy_is_400() throws Exception {
+    backtest(BASE_REQUEST.replace("\"ma-crossover\"", "\"foo\""))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value("Estrategia desconocida"))
+        .andExpect(jsonPath("$.detail").value("No existe la estrategia «foo»"));
+  }
+
+  @Test
+  void unknown_simulation_is_404() throws Exception {
+    mockMvc
+        .perform(
+            post(BACKTESTS, "00000000-0000-0000-0000-000000000099", 0)
+                .contentType(APPLICATION_JSON)
+                .content(BASE_REQUEST))
+        .andExpect(status().isNotFound())
+        .andExpect(content().contentTypeCompatibleWith(APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value("Simulation not found"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {2, -1})
+  void unknown_scenario_is_404(int pathIndex) throws Exception {
+    backtest(pathIndex, BASE_REQUEST)
+        .andExpect(status().isNotFound())
+        .andExpect(content().contentTypeCompatibleWith(APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value("Escenario no encontrado"));
+  }
+}
