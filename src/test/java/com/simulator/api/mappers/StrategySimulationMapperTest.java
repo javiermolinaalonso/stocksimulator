@@ -1,0 +1,163 @@
+package com.simulator.api.mappers;
+
+import static com.simulator.support.TestScenarioMetrics.FOUR;
+import static com.simulator.support.TestScenarioMetrics.M1;
+import static com.simulator.support.TestScenarioMetrics.M3;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.simulator.api.request.BacktestRequestDto;
+import com.simulator.api.request.StrategySimulationRequestDto;
+import com.simulator.api.response.BacktestMetricsDto;
+import com.simulator.api.response.DistributionDto;
+import com.simulator.api.response.HistogramBinDto;
+import com.simulator.api.response.StrategyScenarioDto;
+import com.simulator.api.response.StrategySimulationResponseDto;
+import com.simulator.api.response.StrategySimulationSummaryDto;
+import com.simulator.domain.backtest.BacktestMetrics;
+import com.simulator.domain.backtest.BacktestResult;
+import com.simulator.domain.backtest.ScenarioOutcome;
+import com.simulator.domain.backtest.StrategySimulationResult;
+import com.simulator.domain.backtest.StrategySimulationSummary;
+import com.simulator.domain.model.SimulationConfig;
+import com.simulator.support.TestSimulations;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.Test;
+
+class StrategySimulationMapperTest {
+
+  private static final double FINAL_PRICE = 100.0;
+
+  // Resultado con una fila por métrica, en orden, con semilla SEED + índice como el servicio.
+  private static StrategySimulationResponseDto map(List<BacktestMetrics> metrics) {
+    List<ScenarioOutcome> scenarios =
+        IntStream.range(0, metrics.size())
+            .mapToObj(
+                i -> new ScenarioOutcome(i, TestSimulations.SEED + i, FINAL_PRICE, metrics.get(i)))
+            .toList();
+    return map(scenarios, metrics);
+  }
+
+  private static StrategySimulationResponseDto map(
+      List<ScenarioOutcome> scenarios, List<BacktestMetrics> summarized) {
+    return StrategySimulationMapper.toResponse(
+        new StrategySimulationResult(scenarios, StrategySimulationSummary.of(summarized)));
+  }
+
+  private static BacktestMetricsDto backtestMetricsOf(BacktestMetrics metrics) {
+    return BacktestMapper.toResponse(
+            TestSimulations.ID,
+            0,
+            "ma-crossover",
+            new BacktestResult(List.of(), metrics, List.of()))
+        .metrics();
+  }
+
+  @Test
+  void maps_summary_to_rounded_percentages() {
+    StrategySimulationResponseDto dto = map(FOUR);
+    StrategySimulationSummaryDto summary = dto.summary();
+
+    assertThat(dto.scenarioCount()).isEqualTo(4);
+    assertThat(summary.totalReturnPercent())
+        .isEqualTo(new DistributionDto(6.25, 5.0, -4.25, 18.5, -5.0, 20.0));
+    assertThat(summary.buyAndHoldReturnPercent())
+        .isEqualTo(new DistributionDto(6.0, 3.5, -2.25, 17.75, -3.0, 20.0));
+    assertThat(summary.excessReturnPoints())
+        .isEqualTo(new DistributionDto(0.25, 1.5, -5.95, 4.7, -7.0, 5.0));
+    assertThat(summary.maxDrawdownPercent())
+        .isEqualTo(new DistributionDto(6.25, 6.5, 0.75, 11.4, 12.0, 0.0));
+    assertThat(summary.tradeCount()).isEqualTo(new DistributionDto(1.5, 1.5, 0.15, 2.85, 0.0, 3.0));
+    assertThat(summary.winRatePercent())
+        .isEqualTo(new DistributionDto(50.0, 50.0, 5.0, 95.0, 0.0, 100.0));
+    assertThat(summary.profitablePercent()).isEqualTo(50.0);
+    assertThat(summary.beatBuyAndHoldPercent()).isEqualTo(50.0);
+  }
+
+  @Test
+  void single_scenario_statistics_equal_its_value() {
+    StrategySimulationSummaryDto summary = map(List.of(M1)).summary();
+
+    assertThat(summary.totalReturnPercent())
+        .isEqualTo(new DistributionDto(10.0, 10.0, 10.0, 10.0, 10.0, 10.0));
+    assertThat(summary.winRatePercent())
+        .isEqualTo(new DistributionDto(50.0, 50.0, 50.0, 50.0, 50.0, 50.0));
+    assertThat(summary.profitablePercent()).isEqualTo(100.0);
+    assertThat(summary.beatBuyAndHoldPercent()).isEqualTo(100.0);
+  }
+
+  @Test
+  void maps_histogram_edges_to_percent() {
+    List<HistogramBinDto> histogram = map(FOUR).histogram();
+
+    assertThat(histogram)
+        .containsExactly(
+            new HistogramBinDto(-5.0, 7.5, 2, 0), new HistogramBinDto(7.5, 20.0, 2, 2));
+  }
+
+  @Test
+  void win_rate_is_null_without_trades() {
+    StrategySimulationSummaryDto summary = map(List.of(M3)).summary();
+
+    assertThat(summary.winRatePercent()).isNull();
+    assertThat(summary.tradeCount()).isEqualTo(new DistributionDto(0.0, 0.0, 0.0, 0.0, 0.0, 0.0));
+    assertThat(summary.profitablePercent()).isZero();
+  }
+
+  @Test
+  void maps_scenario_rows() {
+    ScenarioOutcome withTrades = new ScenarioOutcome(2, 44L, 123.456789, M1);
+    ScenarioOutcome withoutTrades = new ScenarioOutcome(3, 45L, 99.99995, M3);
+
+    List<StrategyScenarioDto> rows =
+        map(List.of(withTrades, withoutTrades), List.of(M1, M3)).scenarios();
+
+    assertThat(rows).hasSize(2);
+    StrategyScenarioDto first = rows.getFirst();
+    assertThat(first.index()).isEqualTo(2);
+    assertThat(first.seed()).isEqualTo(44L);
+    assertThat(first.finalPrice()).isEqualTo(123.4568);
+    assertThat(first.metrics()).isEqualTo(backtestMetricsOf(M1));
+    assertThat(first.metrics().totalReturnPercent()).isEqualTo(10.0);
+    assertThat(first.metrics().winRatePercent()).isEqualTo(50.0);
+    StrategyScenarioDto second = rows.get(1);
+    assertThat(second.index()).isEqualTo(3);
+    assertThat(second.seed()).isEqualTo(45L);
+    assertThat(second.finalPrice()).isEqualTo(100.0);
+    assertThat(second.metrics()).isEqualTo(backtestMetricsOf(M3));
+    assertThat(second.metrics().winRatePercent()).isNull();
+  }
+
+  @Test
+  void keeps_scenario_order() {
+    List<StrategyScenarioDto> rows = map(FOUR).scenarios();
+
+    assertThat(rows).extracting(StrategyScenarioDto::index).containsExactly(0, 1, 2, 3);
+    assertThat(rows).extracting(StrategyScenarioDto::seed).containsExactly(42L, 43L, 44L, 45L);
+  }
+
+  @Test
+  void builds_config_from_request() {
+    StrategySimulationRequestDto request =
+        new StrategySimulationRequestDto(
+            TestSimulations.START,
+            60,
+            5,
+            7L,
+            100.0,
+            0.08,
+            0.25,
+            new BacktestRequestDto("ma-crossover", Map.of(), 10_000.0, 0.0));
+
+    SimulationConfig config = StrategySimulationMapper.toConfig(request);
+
+    assertThat(config.startDate()).isEqualTo(TestSimulations.START);
+    assertThat(config.days()).isEqualTo(60);
+    assertThat(config.paths()).isEqualTo(5);
+    assertThat(config.seed()).isEqualTo(7L);
+    assertThat(config.initialPrice()).isEqualTo(100.0);
+    assertThat(config.annualDrift()).isEqualTo(0.08);
+    assertThat(config.annualVolatility()).isEqualTo(0.25);
+  }
+}

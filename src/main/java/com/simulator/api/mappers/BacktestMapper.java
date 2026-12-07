@@ -17,7 +17,7 @@ public final class BacktestMapper {
   private static final int PRICE_SCALE = 4;
   private static final int MONEY_SCALE = 2;
   private static final int SHARES_SCALE = 6;
-  private static final int PERCENT_SCALE = 2;
+  static final int PERCENT_SCALE = 2;
   private static final double PERCENT = 100.0;
 
   private BacktestMapper() {}
@@ -33,7 +33,7 @@ public final class BacktestMapper {
         result.indicators().stream().map(BacktestMapper::toLine).toList());
   }
 
-  private static BacktestMetricsDto toMetrics(BacktestMetrics metrics) {
+  static BacktestMetricsDto toMetrics(BacktestMetrics metrics) {
     return new BacktestMetricsDto(
         round(metrics.initialCapital(), MONEY_SCALE),
         round(metrics.finalCapital(), MONEY_SCALE),
@@ -66,11 +66,11 @@ public final class BacktestMapper {
             .toList());
   }
 
-  private static double percent(double fraction) {
+  static double percent(double fraction) {
     return round(fraction * PERCENT, PERCENT_SCALE);
   }
 
-  private static double round(double value, int scale) {
+  static double round(double value, int scale) {
     return BigDecimal.valueOf(value).setScale(scale, RoundingMode.HALF_UP).doubleValue();
   }
 }
