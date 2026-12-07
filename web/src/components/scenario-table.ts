@@ -18,6 +18,8 @@ export interface ScenarioTable {
   element: HTMLElement;
   // El índice es el del escenario en la respuesta, no la posición en pantalla.
   onSelect(listener: ScenarioSelectListener): void;
+  // Marca la fila y avisa a los oyentes sin mover el foco.
+  select(index: number): void;
 }
 
 const INDICATORS = { asc: "▲", desc: "▼" } as const;
@@ -88,9 +90,13 @@ export function createScenarioTable(scenarios: readonly Scenario[]): ScenarioTab
   });
 
   function select(index: number, row: HTMLElement): void {
+    focusRow(row);
+    choose(index);
+  }
+
+  function choose(index: number): void {
     selected = index;
     markSelected();
-    focusRow(row);
     for (const listener of listeners) {
       listener(index);
     }
@@ -151,5 +157,6 @@ export function createScenarioTable(scenarios: readonly Scenario[]): ScenarioTab
     onSelect: (listener) => {
       listeners.push(listener);
     },
+    select: choose,
   };
 }

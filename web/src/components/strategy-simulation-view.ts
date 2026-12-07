@@ -20,22 +20,14 @@ import {
 } from "../strategy-simulation/config";
 import { assetFieldsMarkup } from "./asset-fields";
 import { createBacktestResults } from "./backtest-results";
-import { createChartPanel } from "./chart-panel";
-import { createScenarioTable } from "./scenario-table";
+import { createChartPanel, type ChartPanel } from "./chart-panel";
+import { createScenarioTable, type ScenarioTable } from "./scenario-table";
 import { createStrategyFields } from "./strategy-fields";
 import { createStrategySummary } from "./strategy-summary";
 
-export type SimulationResultListener = (
-  response: StrategySimulationResponse,
-  request: StrategySimulationRequest,
-) => void;
-
 export interface StrategySimulationView {
   element: HTMLElement;
-  configSlot: HTMLElement;
-  resultsSlot: HTMLElement;
-  // #30-#32 pintan los resultados en resultsSlot al recibir la respuesta.
-  onResult(listener: SimulationResultListener): void;
+  redraw(): void;
 }
 
 const ID_PREFIX = "strategy-";
@@ -69,7 +61,7 @@ export function createStrategySimulationView(): StrategySimulationView {
   const resultsSlot = query<HTMLElement>(element, "[data-role='strategy-results']");
   const summary = query<HTMLElement>(element, "[data-role='summary']");
   const collapse = query<HTMLButtonElement>(element, "[data-role='collapse']");
-  const listeners: SimulationResultListener[] = [];
+  let scenarioChart: ChartPanel | null = null;
 
   const form = document.createElement("form");
   form.className = "create-form strategy-form";
@@ -102,9 +94,16 @@ export function createStrategySimulationView(): StrategySimulationView {
     seedInput.value = String(differentSeed(Number(seedInput.value)));
   });
   pathsInput.addEventListener("input", updateButtonLabel);
-  collapse.addEventListener("click", () =>
-    setCollapsed(!element.classList.contains("is-collapsed")),
-  );
+  collapse.addEventListener("click", () => {
+    const collapsing = !element.classList.contains("is-collapsed");
+    if (collapsing) {
+      const current = currentRequest();
+      if (current !== null) {
+        renderSummary(current);
+      }
+    }
+    setCollapsed(collapsing);
+  });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     void submit();
@@ -126,21 +125,19 @@ export function createStrategySimulationView(): StrategySimulationView {
     if (request === null) {
       return;
     }
+    // El fieldset deshabilitado le quita el foco al botón, así que se anota antes.
+    const hadFocus = configSlot.contains(document.activeElement);
     setBusy(true, request.paths);
     try {
       const response = await runStrategySimulation(request);
-      resultsSlot.replaceChildren(
-        createStrategySummary(response),
-        createDetailSlot(response, request),
-      );
-      // Tras cada simulación correcta se muestra el escenario 1, como si se pulsara su fila.
-      resultsSlot.querySelector<HTMLElement>("tr[data-index='0']")?.click();
+      const detail = createDetailSlot(response, request);
+      scenarioChart = detail.chartPanel;
+      resultsSlot.replaceChildren(createStrategySummary(response), detail.slot);
+      detail.table.select(0);
       renderSummary(request);
-      setCollapsed(true);
-      for (const listener of listeners) {
-        listener(response, request);
-      }
+      setCollapsed(true, hadFocus);
     } catch (failure) {
+      scenarioChart = null;
       resultsSlot.replaceChildren(emptyNote());
       showFailure(failure);
     } finally {
@@ -175,6 +172,21 @@ export function createStrategySimulationView(): StrategySimulationView {
     const firstInvalid = Object.keys(strategyErrors).at(0);
     if (firstInvalid !== undefined) {
       fields.focusField(firstInvalid);
+      return null;
+    }
+    return toSimulationRequest(parsed.value, strategy.id, values);
+  }
+
+  function currentRequest(): StrategySimulationRequest | null {
+    const parsed = parseAssetParameters(
+      (name) => query<HTMLInputElement>(form, `[name='${name}']`).value,
+    );
+    const strategy = fields.selected();
+    const values = fields.read();
+    if (!parsed.ok || strategy === null || values === null) {
+      return null;
+    }
+    if (Object.keys(validateForm(strategy, values)).length > 0) {
       return null;
     }
     return toSimulationRequest(parsed.value, strategy.id, values);
@@ -222,7 +234,7 @@ export function createStrategySimulationView(): StrategySimulationView {
     button.disabled = busy;
     form.setAttribute("aria-busy", String(busy));
     if (busy) {
-      button.textContent = "Simulando…";
+      button.textContent = loadingMessage(paths);
       resultsSlot.replaceChildren(resultsNote(loadingMessage(paths), "status"));
     } else {
       updateButtonLabel();
@@ -254,8 +266,10 @@ export function createStrategySimulationView(): StrategySimulationView {
     );
   }
 
-  function setCollapsed(collapsed: boolean): void {
-    const hadFocus = configSlot.contains(document.activeElement);
+  function setCollapsed(
+    collapsed: boolean,
+    hadFocus = configSlot.contains(document.activeElement),
+  ): void {
     element.classList.toggle("is-collapsed", collapsed);
     configSlot.hidden = collapsed;
     summary.hidden = !collapsed || summary.childElementCount === 0;
@@ -271,20 +285,13 @@ export function createStrategySimulationView(): StrategySimulationView {
 
   void loadCatalog();
 
-  return {
-    element,
-    configSlot,
-    resultsSlot,
-    onResult: (listener) => {
-      listeners.push(listener);
-    },
-  };
+  return { element, redraw: () => scenarioChart?.redraw() };
 }
 
 function createDetailSlot(
   response: StrategySimulationResponse,
   request: StrategySimulationRequest,
-): HTMLElement {
+): { slot: HTMLElement; table: ScenarioTable; chartPanel: ChartPanel } {
   const slot = document.createElement("div");
   slot.className = "strategy-detail";
   slot.dataset["role"] = "strategy-detail";
@@ -354,7 +361,7 @@ function createDetailSlot(
   }
 
   table.onSelect((index) => void select(index));
-  return slot;
+  return { slot, table, chartPanel };
 }
 
 function resultsNote(text: string, role?: string): HTMLParagraphElement {

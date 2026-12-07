@@ -195,6 +195,7 @@ export function mountApp(root: HTMLElement): void {
       button.setAttribute("aria-pressed", String(active));
     }
     chartPanel.redraw();
+    strategyView.redraw();
   }
 
   async function refreshList(): Promise<void> {
