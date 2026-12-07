@@ -1668,3 +1668,104 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Scenario table ---------- */
+
+.strategy-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  padding: 0 16px 16px;
+}
+
+.scenario-table {
+  min-width: 0;
+}
+
+.scenario-scroll {
+  max-height: 420px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.scenario-grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0;
+  background: var(--panel-2);
+  border-top: 0;
+  text-align: right;
+}
+
+.scenario-grid td {
+  text-align: right;
+}
+
+.scenario-grid tbody tr:first-child td {
+  border-top: 0;
+}
+
+.sort-button {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.sort-button:hover,
+th[aria-sort="ascending"] .sort-button,
+th[aria-sort="descending"] .sort-button {
+  color: var(--text);
+}
+
+.sort-button:focus-visible,
+.scenario-grid tbody tr:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.sort-indicator {
+  display: inline-block;
+  min-width: 1em;
+  text-align: left;
+}
+
+.scenario-grid tbody tr {
+  cursor: pointer;
+}
+
+.scenario-grid tbody tr:hover,
+.scenario-grid tbody tr.is-selected {
+  background: var(--panel-2);
+}
+
+.scenario-grid tbody tr.is-selected {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.scenario-detail {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 240px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+}
+
+@media (max-width: 1180px) {
+  .strategy-detail {
+    grid-template-columns: 1fr;
+  }
+}

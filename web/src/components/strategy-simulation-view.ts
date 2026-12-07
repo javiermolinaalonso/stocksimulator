@@ -16,6 +16,7 @@ import {
   toSimulationRequest,
 } from "../strategy-simulation/config";
 import { assetFieldsMarkup } from "./asset-fields";
+import { createScenarioTable } from "./scenario-table";
 import { createStrategyFields } from "./strategy-fields";
 import { createStrategySummary } from "./strategy-summary";
 
@@ -123,7 +124,7 @@ export function createStrategySimulationView(): StrategySimulationView {
     setBusy(true, request.paths);
     try {
       const response = await runStrategySimulation(request);
-      resultsSlot.replaceChildren(createStrategySummary(response), createDetailSlot());
+      resultsSlot.replaceChildren(createStrategySummary(response), createDetailSlot(response));
       renderSummary(request);
       setCollapsed(true);
       for (const listener of listeners) {
@@ -270,11 +271,18 @@ export function createStrategySimulationView(): StrategySimulationView {
   };
 }
 
-// Hueco para la tabla de escenarios y el detalle (#31, #32).
-function createDetailSlot(): HTMLElement {
+// El detalle (gráfico del escenario elegido) llega en #32.
+function createDetailSlot(response: StrategySimulationResponse): HTMLElement {
   const slot = document.createElement("div");
   slot.className = "strategy-detail";
   slot.dataset["role"] = "strategy-detail";
+  const table = createScenarioTable(response.scenarios);
+  const detail = document.createElement("section");
+  detail.className = "scenario-detail";
+  detail.dataset["role"] = "scenario-detail";
+  detail.setAttribute("aria-label", "Detalle del escenario");
+  detail.innerHTML = `<p class="empty-state">Selecciona un escenario para ver su gráfico</p>`;
+  slot.append(table.element, detail);
   return slot;
 }
 
