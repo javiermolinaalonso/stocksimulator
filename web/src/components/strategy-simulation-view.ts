@@ -17,6 +17,7 @@ import {
 } from "../strategy-simulation/config";
 import { assetFieldsMarkup } from "./asset-fields";
 import { createStrategyFields } from "./strategy-fields";
+import { createStrategySummary } from "./strategy-summary";
 
 export type SimulationResultListener = (
   response: StrategySimulationResponse,
@@ -122,7 +123,7 @@ export function createStrategySimulationView(): StrategySimulationView {
     setBusy(true, request.paths);
     try {
       const response = await runStrategySimulation(request);
-      resultsSlot.replaceChildren(resultsNote(`${response.scenarioCount} escenarios simulados.`));
+      resultsSlot.replaceChildren(createStrategySummary(response), createDetailSlot());
       renderSummary(request);
       setCollapsed(true);
       for (const listener of listeners) {
@@ -267,6 +268,14 @@ export function createStrategySimulationView(): StrategySimulationView {
       listeners.push(listener);
     },
   };
+}
+
+// Hueco para la tabla de escenarios y el detalle (#31, #32).
+function createDetailSlot(): HTMLElement {
+  const slot = document.createElement("div");
+  slot.className = "strategy-detail";
+  slot.dataset["role"] = "strategy-detail";
+  return slot;
 }
 
 function resultsNote(text: string, role?: string): HTMLParagraphElement {

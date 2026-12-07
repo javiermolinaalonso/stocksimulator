@@ -62,10 +62,10 @@ export function backtestErrorMessage(error: Error): string {
   return error.message;
 }
 
-function formatPoints(value: number): string {
+export function formatPoints(value: number): string {
   return formatPercent(value).replace(/ %$/, " p. p.");
 }
 
-function formatMagnitude(value: number): string {
+export function formatMagnitude(value: number): string {
   return `${value.toFixed(2)} %`;
 }
