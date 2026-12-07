@@ -1382,7 +1382,124 @@ body {
   min-height: 120px;
 }
 
+.strategy-view.is-collapsed {
+  grid-template-columns: 64px minmax(0, 1fr);
+}
+
+.strategy-config-body {
+  padding: 14px;
+}
+
+.strategy-form,
+.strategy-fieldset {
+  gap: 12px;
+}
+
+.strategy-fieldset {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.strategy-fieldset:disabled {
+  opacity: 0.7;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.collapse-button {
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.collapse-button:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.collapse-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.strategy-view.is-collapsed .strategy-config .panel-head {
+  flex-direction: column;
+  padding: 12px 6px;
+  border-bottom: 0;
+}
+
+.strategy-view.is-collapsed .strategy-config .panel-head h2 {
+  display: none;
+}
+
+.config-summary {
+  display: flex;
+  flex-direction: row;
+  gap: 14px;
+  margin: 0;
+  padding: 8px 6px 14px;
+  writing-mode: vertical-rl;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.config-summary[hidden] {
+  display: none;
+}
+
+.config-summary div {
+  display: flex;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.config-summary dt {
+  color: var(--muted);
+}
+
+.config-summary dd {
+  margin: 0;
+  font-weight: 600;
+}
+
 @media (max-width: 860px) {
+  .strategy-view.is-collapsed {
+    grid-template-columns: 1fr;
+  }
+
+  .strategy-view.is-collapsed .strategy-config .panel-head {
+    flex-direction: row;
+    padding: 12px 14px;
+  }
+
+  .strategy-view.is-collapsed .strategy-config .panel-head h2 {
+    display: block;
+  }
+
+  .config-summary {
+    writing-mode: horizontal-tb;
+    flex-flow: row wrap;
+    gap: 6px 14px;
+    padding: 0 14px 12px;
+  }
+
   .topbar {
     flex-wrap: wrap;
   }

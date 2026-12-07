@@ -23,6 +23,18 @@ export type StrategyDescriptor = Omit<DeepRequired<Schemas["StrategyDto"]>, "par
 export type BacktestRequest = Schemas["BacktestRequestDto"];
 export type BacktestResponse = DeepRequired<Schemas["BacktestResponseDto"]>;
 
+export type StrategySimulationRequest = Schemas["StrategySimulationRequestDto"];
+export type DistributionDto = DeepRequired<Schemas["DistributionDto"]>;
+// springdoc no marca winRatePercent como nullable aunque el backend lo devuelve null sin operaciones.
+export type StrategySimulationSummary = Omit<
+  DeepRequired<Schemas["StrategySimulationSummaryDto"]>,
+  "winRatePercent"
+> & { winRatePercent: DistributionDto | null };
+export type StrategySimulationResponse = Omit<
+  DeepRequired<Schemas["StrategySimulationResponseDto"]>,
+  "summary"
+> & { summary: StrategySimulationSummary };
+
 export class ApiError extends Error {
   readonly status: number;
   readonly parameter?: string;
@@ -77,6 +89,16 @@ export function runBacktest(
 ): Promise<BacktestResponse> {
   const path = `/api/v1/simulations/${encodeURIComponent(simulationId)}/paths/${pathIndex}/backtests`;
   return request<BacktestResponse>(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function runStrategySimulation(
+  body: StrategySimulationRequest,
+): Promise<StrategySimulationResponse> {
+  return request<StrategySimulationResponse>("/api/v1/strategy-simulations", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
