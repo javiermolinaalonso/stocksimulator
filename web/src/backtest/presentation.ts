@@ -5,7 +5,7 @@ export const NO_TRADES_MESSAGE = "La estrategia no generó operaciones en este e
 
 const NOT_AVAILABLE = "—";
 
-type ResultsData = Pick<BacktestResponse, "metrics" | "trades">;
+export type ResultsData = Pick<BacktestResponse, "metrics" | "trades">;
 
 export interface MetricRow {
   label: string;

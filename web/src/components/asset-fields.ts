@@ -1,4 +1,5 @@
 import { ASSET_DEFAULTS, type AssetDefaults, MAX_DAYS, MAX_PATHS } from "../asset/params";
+import { query } from "../dom";
 
 // La semilla no lleva valor: la pantalla que monta los campos decide cómo inicializarla.
 export function assetFieldsMarkup(
@@ -67,6 +68,25 @@ export function assetFieldsMarkup(
         ${errorSlot("startDate")}
       </div>
   `;
+}
+
+export function bindSeedField(root: HTMLElement): void {
+  const seedInput = query<HTMLInputElement>(root, "input[name='seed']");
+  const dice = query<HTMLButtonElement>(root, "[data-role='random-seed']");
+
+  seedInput.value = String(randomSeed());
+  dice.addEventListener("click", () => {
+    seedInput.value = String(differentSeed(Number(seedInput.value)));
+  });
+}
+
+function randomSeed(): number {
+  return Math.floor(Math.random() * 1_000_000);
+}
+
+function differentSeed(current: number): number {
+  const next = randomSeed();
+  return next === current ? (next + 1) % 1_000_000 : next;
 }
 
 function todayIso(): string {

@@ -1,14 +1,12 @@
-import type { BacktestResponse } from "../api/client";
 import { escapeHtml } from "../dom";
 import {
   NO_TRADES_MESSAGE,
   hasTrades,
   metricRows,
   tradeRows,
+  type ResultsData,
   type TradeRow,
 } from "../backtest/presentation";
-
-type ResultsData = Pick<BacktestResponse, "metrics" | "trades">;
 
 export type ResultsState =
   | { kind: "idle" }

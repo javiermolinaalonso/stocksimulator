@@ -18,7 +18,7 @@ import {
   simulationErrorMessage,
   toSimulationRequest,
 } from "../strategy-simulation/config";
-import { assetFieldsMarkup } from "./asset-fields";
+import { assetFieldsMarkup, bindSeedField } from "./asset-fields";
 import { createBacktestResults } from "./backtest-results";
 import { createChartPanel, type ChartPanel } from "./chart-panel";
 import { createScenarioTable, type ScenarioTable } from "./scenario-table";
@@ -80,19 +80,14 @@ export function createStrategySimulationView(): StrategySimulationView {
   const fieldset = query<HTMLFieldSetElement>(form, "[data-role='fieldset']");
   const error = query<HTMLParagraphElement>(form, ".form-error");
   const button = query<HTMLButtonElement>(form, "button[type='submit']");
-  const seedInput = query<HTMLInputElement>(form, "input[name='seed']");
   const pathsInput = query<HTMLInputElement>(form, "input[name='paths']");
-  const dice = query<HTMLButtonElement>(form, "[data-role='random-seed']");
 
   const fields = createStrategyFields({ idPrefix: ID_PREFIX, onRetry: () => void loadCatalog() });
   query<HTMLElement>(form, "[data-role='strategy-fields']").append(fields.element);
 
-  seedInput.value = String(randomSeed());
+  bindSeedField(form);
   updateButtonLabel();
 
-  dice.addEventListener("click", () => {
-    seedInput.value = String(differentSeed(Number(seedInput.value)));
-  });
   pathsInput.addEventListener("input", updateButtonLabel);
   collapse.addEventListener("click", () => {
     const collapsing = !element.classList.contains("is-collapsed");
@@ -376,13 +371,4 @@ function resultsNote(text: string, role?: string): HTMLParagraphElement {
 
 function emptyNote(): HTMLParagraphElement {
   return resultsNote("Aún no hay resultados. Configura y pulsa «Simular».");
-}
-
-function randomSeed(): number {
-  return Math.floor(Math.random() * 1_000_000);
-}
-
-function differentSeed(current: number): number {
-  const next = randomSeed();
-  return next === current ? (next + 1) % 1_000_000 : next;
 }

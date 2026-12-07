@@ -1,7 +1,7 @@
 import type { SimulationRequest } from "../api/client";
 import { DEFAULT_DAYS, parseAssetParameters } from "../asset/params";
 import { query } from "../dom";
-import { assetFieldsMarkup } from "./asset-fields";
+import { assetFieldsMarkup, bindSeedField } from "./asset-fields";
 
 export interface CreateForm {
   element: HTMLFormElement;
@@ -32,15 +32,9 @@ export function createCreateForm(onSubmit: (request: SimulationRequest) => void)
 
   const error = query<HTMLParagraphElement>(form, ".form-error");
   const button = query<HTMLButtonElement>(form, "button[type='submit']");
-  const seedInput = query<HTMLInputElement>(form, "input[name='seed']");
-  const dice = query<HTMLButtonElement>(form, "[data-role='random-seed']");
   const idleLabel = button.textContent ?? "Generar acción";
 
-  seedInput.value = String(randomSeed());
-
-  dice.addEventListener("click", () => {
-    seedInput.value = String(differentSeed(Number(seedInput.value)));
-  });
+  bindSeedField(form);
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -85,13 +79,4 @@ function readRequest(form: HTMLFormElement): SimulationRequest | string {
     return parsed.message;
   }
   return { ticker, ...parsed.value };
-}
-
-function randomSeed(): number {
-  return Math.floor(Math.random() * 1_000_000);
-}
-
-function differentSeed(current: number): number {
-  const next = randomSeed();
-  return next === current ? (next + 1) % 1_000_000 : next;
 }
