@@ -34,6 +34,7 @@ export type StrategySimulationResponse = Omit<
   DeepRequired<Schemas["StrategySimulationResponseDto"]>,
   "summary"
 > & { summary: StrategySimulationSummary };
+export type StrategyScenarioDetail = DeepRequired<Schemas["StrategyScenarioDetailDto"]>;
 
 export class ApiError extends Error {
   readonly status: number;
@@ -99,6 +100,17 @@ export function runStrategySimulation(
   body: StrategySimulationRequest,
 ): Promise<StrategySimulationResponse> {
   return request<StrategySimulationResponse>("/api/v1/strategy-simulations", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function runStrategyScenario(
+  index: number,
+  body: StrategySimulationRequest,
+): Promise<StrategyScenarioDetail> {
+  return request<StrategyScenarioDetail>(`/api/v1/strategy-simulations/scenarios/${index}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
