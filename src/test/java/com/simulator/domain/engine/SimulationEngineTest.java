@@ -15,6 +15,7 @@ import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class SimulationEngineTest {
@@ -240,15 +241,7 @@ class SimulationEngineTest {
   void simulate_path_uses_seed_plus_index() {
     SimulationConfig config = TestSimulations.config(3, 30);
     SimulationConfig shifted =
-        new SimulationConfig(
-            config.ticker(),
-            config.startDate(),
-            config.days(),
-            1,
-            config.seed() + 2,
-            config.initialPrice(),
-            config.annualDrift(),
-            config.annualVolatility());
+        singlePathWithSeed(config, SimulationEngine.scenarioSeed(config.seed(), 2));
 
     SimulatedPath third = TestSimulations.engine().simulatePath(config, 2);
     SimulatedPath first = TestSimulations.engine().simulatePath(shifted, 0);
@@ -256,6 +249,40 @@ class SimulationEngineTest {
     assertThat(shifted.seed()).isEqualTo(44L);
     assertThat(third.index()).isEqualTo(2);
     assertThat(third.candles()).isEqualTo(first.candles());
+  }
+
+  @ParameterizedTest
+  @CsvSource({"42, 0, 42", "42, 2, 44", "0, 5, 5", "-3, 1, -2"})
+  void scenario_seed_is_base_seed_plus_index(long seed, int index, long expected) {
+    assertThat(SimulationEngine.scenarioSeed(seed, index)).isEqualTo(expected);
+  }
+
+  // La semilla publicada solo es útil si regenera el escenario: se comprueba contra simulate.
+  @ParameterizedTest
+  @ValueSource(ints = {0, 1, 2})
+  void simulate_generates_each_path_with_its_scenario_seed(int index) {
+    SimulationConfig config = TestSimulations.config(3, 30);
+    SimulationConfig single =
+        singlePathWithSeed(config, SimulationEngine.scenarioSeed(config.seed(), index));
+
+    List<Candle> fromFull =
+        TestSimulations.engine().simulate(TestSimulations.ID, config).paths().get(index).candles();
+    List<Candle> fromSeed =
+        TestSimulations.engine().simulate(TestSimulations.ID, single).paths().getFirst().candles();
+
+    assertThat(fromSeed).isEqualTo(fromFull);
+  }
+
+  private static SimulationConfig singlePathWithSeed(SimulationConfig config, long seed) {
+    return new SimulationConfig(
+        config.ticker(),
+        config.startDate(),
+        config.days(),
+        1,
+        seed,
+        config.initialPrice(),
+        config.annualDrift(),
+        config.annualVolatility());
   }
 
   @Test

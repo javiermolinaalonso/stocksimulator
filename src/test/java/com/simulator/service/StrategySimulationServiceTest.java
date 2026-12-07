@@ -9,6 +9,7 @@ import com.simulator.domain.backtest.ScenarioBacktest;
 import com.simulator.domain.backtest.ScenarioOutcome;
 import com.simulator.domain.backtest.StrategySimulationResult;
 import com.simulator.domain.backtest.StrategySimulationSummary;
+import com.simulator.domain.engine.SimulationEngine;
 import com.simulator.domain.model.Candle;
 import com.simulator.domain.model.SimulationConfig;
 import com.simulator.domain.model.SimulationResult;
@@ -76,6 +77,12 @@ class StrategySimulationServiceTest {
         .extracting(ScenarioOutcome::seed)
         .containsExactly(TestSimulations.SEED, TestSimulations.SEED + 1, TestSimulations.SEED + 2);
     assertThat(scenarios)
+        .extracting(ScenarioOutcome::seed)
+        .containsExactlyElementsOf(
+            IntStream.range(0, PATHS)
+                .mapToObj(i -> SimulationEngine.scenarioSeed(CONFIG.seed(), i))
+                .toList());
+    assertThat(scenarios)
         .extracting(ScenarioOutcome::finalPrice)
         .containsExactlyElementsOf(
             IntStream.range(0, PATHS)
@@ -139,6 +146,7 @@ class StrategySimulationServiceTest {
 
     assertThat(detail.index()).isEqualTo(1);
     assertThat(detail.seed()).isEqualTo(TestSimulations.SEED + 1);
+    assertThat(detail.seed()).isEqualTo(SimulationEngine.scenarioSeed(CONFIG.seed(), 1));
     assertThat(detail.candles()).isEqualTo(referenceCandles(1));
     assertThat(detail.backtest().metrics())
         .isEqualTo(run(CONFIG, DEFAULTS).scenarios().get(1).metrics());

@@ -54,12 +54,16 @@ public final class SimulationEngine {
     return simulatePath(index, config, processFor(config));
   }
 
+  public static long scenarioSeed(long seed, int index) {
+    return seed + index;
+  }
+
   private static PriceProcess processFor(SimulationConfig config) {
     return new GeometricBrownianMotion(config.annualDrift(), config.annualVolatility());
   }
 
   private SimulatedPath simulatePath(int index, SimulationConfig config, PriceProcess process) {
-    RandomProvider random = randomFactory.apply(config.seed() + index);
+    RandomProvider random = randomFactory.apply(scenarioSeed(config.seed(), index));
     double dailyLogVolatility =
         config.annualVolatility()
             / Math.sqrt(GeometricBrownianMotion.DEFAULT_TRADING_DAYS_PER_YEAR);

@@ -63,7 +63,11 @@ public class StrategySimulationService {
     }
     Function<List<Candle>, BacktestResult> backtest = backtest(strategyId, parameters, settings);
     List<Candle> candles = engine.simulatePath(asset, index).candles();
-    return new ScenarioBacktest(index, seedOf(asset, index), candles, backtest.apply(candles));
+    return new ScenarioBacktest(
+        index,
+        SimulationEngine.scenarioSeed(asset.seed(), index),
+        candles,
+        backtest.apply(candles));
   }
 
   private Function<List<Candle>, BacktestResult> backtest(
@@ -79,11 +83,9 @@ public class StrategySimulationService {
       SimulationConfig asset, int index, Function<List<Candle>, BacktestResult> backtest) {
     List<Candle> candles = engine.simulatePath(asset, index).candles();
     return new ScenarioOutcome(
-        index, seedOf(asset, index), candles.getLast().close(), backtest.apply(candles).metrics());
-  }
-
-  // Misma derivación que usa SimulationEngine (seed + pathIndex); el motor no la expone.
-  private static long seedOf(SimulationConfig asset, int index) {
-    return asset.seed() + index;
+        index,
+        SimulationEngine.scenarioSeed(asset.seed(), index),
+        candles.getLast().close(),
+        backtest.apply(candles).metrics());
   }
 }
