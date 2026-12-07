@@ -14,6 +14,9 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class SimulationEngineTest {
 
@@ -221,5 +224,106 @@ class SimulationEngineTest {
             .toList();
 
     assertThat(candles.get(0)).isNotEqualTo(candles.get(1));
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {0, 1, 2})
+  void simulate_path_matches_the_same_path_of_a_full_simulation(int index) {
+    SimulationConfig config = TestSimulations.config(3, 30);
+    SimulationEngine engine = TestSimulations.engine();
+
+    SimulatedPath single = engine.simulatePath(config, index);
+
+    assertThat(single).isEqualTo(engine.simulate(TestSimulations.ID, config).paths().get(index));
+  }
+
+  @Test
+  void simulate_path_uses_seed_plus_index() {
+    SimulationConfig config = TestSimulations.config(3, 30);
+    SimulationConfig shifted =
+        singlePathWithSeed(config, SimulationEngine.scenarioSeed(config.seed(), 2));
+
+    SimulatedPath third = TestSimulations.engine().simulatePath(config, 2);
+    SimulatedPath first = TestSimulations.engine().simulatePath(shifted, 0);
+
+    assertThat(shifted.seed()).isEqualTo(44L);
+    assertThat(third.index()).isEqualTo(2);
+    assertThat(third.candles()).isEqualTo(first.candles());
+  }
+
+  @ParameterizedTest
+  @CsvSource({"42, 0, 42", "42, 2, 44", "0, 5, 5", "-3, 1, -2"})
+  void scenario_seed_is_base_seed_plus_index(long seed, int index, long expected) {
+    assertThat(SimulationEngine.scenarioSeed(seed, index)).isEqualTo(expected);
+  }
+
+  // La semilla publicada solo es útil si regenera el escenario: se comprueba contra simulate.
+  @ParameterizedTest
+  @ValueSource(ints = {0, 1, 2})
+  void simulate_generates_each_path_with_its_scenario_seed(int index) {
+    SimulationConfig config = TestSimulations.config(3, 30);
+    SimulationConfig single =
+        singlePathWithSeed(config, SimulationEngine.scenarioSeed(config.seed(), index));
+
+    List<Candle> fromFull =
+        TestSimulations.engine().simulate(TestSimulations.ID, config).paths().get(index).candles();
+    List<Candle> fromSeed =
+        TestSimulations.engine().simulate(TestSimulations.ID, single).paths().getFirst().candles();
+
+    assertThat(fromSeed).isEqualTo(fromFull);
+  }
+
+  private static SimulationConfig singlePathWithSeed(SimulationConfig config, long seed) {
+    return new SimulationConfig(
+        config.ticker(),
+        config.startDate(),
+        config.days(),
+        1,
+        seed,
+        config.initialPrice(),
+        config.annualDrift(),
+        config.annualVolatility());
+  }
+
+  @Test
+  void simulate_path_is_deterministic() {
+    SimulationConfig config = TestSimulations.config(3, 30);
+
+    SimulatedPath first = TestSimulations.engine().simulatePath(config, 1);
+    SimulatedPath second = TestSimulations.engine().simulatePath(config, 1);
+
+    assertThat(first).isEqualTo(second);
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {-1, 3})
+  void simulate_path_rejects_index_out_of_range(int index) {
+    SimulationConfig config = TestSimulations.config(3, 30);
+
+    assertThatThrownBy(() -> TestSimulations.engine().simulatePath(config, index))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void simulate_path_rejects_null_config() {
+    assertThatThrownBy(() -> TestSimulations.engine().simulatePath(null, 0))
+        .isInstanceOf(NullPointerException.class)
+        .hasMessageContaining("config");
+  }
+
+  @Test
+  void simulate_path_keeps_ohlc_invariants() {
+    List<Candle> candles =
+        TestSimulations.engine().simulatePath(TestSimulations.config(3, 30), 1).candles();
+
+    assertThat(candles).hasSize(30);
+    for (Candle candle : candles) {
+      double bodyLow = Math.min(candle.open(), candle.close());
+      double bodyHigh = Math.max(candle.open(), candle.close());
+      assertThat(candle.low()).isLessThanOrEqualTo(bodyLow);
+      assertThat(bodyLow).isLessThanOrEqualTo(bodyHigh);
+      assertThat(bodyHigh).isLessThanOrEqualTo(candle.high());
+      assertThat(candle.volume()).isNotNegative();
+    }
   }
 }

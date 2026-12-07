@@ -1,10 +1,10 @@
-import type { BacktestResponse } from "../api/client";
 import { escapeHtml } from "../dom";
 import {
   NO_TRADES_MESSAGE,
   hasTrades,
   metricRows,
   tradeRows,
+  type ResultsData,
   type TradeRow,
 } from "../backtest/presentation";
 
@@ -12,7 +12,7 @@ export type ResultsState =
   | { kind: "idle" }
   | { kind: "loading" }
   | { kind: "error"; message: string }
-  | { kind: "ready"; response: BacktestResponse };
+  | { kind: "ready"; response: ResultsData };
 
 export interface BacktestResults {
   element: HTMLElement;
@@ -58,7 +58,7 @@ export function createBacktestResults(): BacktestResults {
   return { element, render };
 }
 
-function readyHtml(response: BacktestResponse): string {
+function readyHtml(response: ResultsData): string {
   const metrics = metricRows(response)
     .map(
       (row) =>

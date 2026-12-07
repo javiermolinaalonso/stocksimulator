@@ -4,7 +4,6 @@ import com.simulator.domain.engine.SimulationEngine;
 import com.simulator.domain.model.SimulationConfig;
 import com.simulator.domain.model.SimulationResult;
 import com.simulator.domain.port.SimulationRepository;
-import com.simulator.service.exceptions.SimulationLimitExceededException;
 import com.simulator.service.exceptions.SimulationNotFoundException;
 import com.simulator.service.properties.SimulationProperties;
 import java.util.ArrayList;
@@ -38,14 +37,7 @@ public class SimulationService {
   }
 
   public SimulationResult simulate(SimulationConfig config) {
-    if (config.paths() > properties.maxPaths()) {
-      throw new SimulationLimitExceededException(
-          "paths must be <= %d".formatted(properties.maxPaths()));
-    }
-    if (config.days() > properties.maxDays()) {
-      throw new SimulationLimitExceededException(
-          "days must be <= %d".formatted(properties.maxDays()));
-    }
+    properties.requireWithinLimits(config.paths(), config.days());
     SimulationResult simulated = engine.simulate(idGenerator.generate(), config);
     synchronized (tickerLock) {
       String ticker = nextAvailableTicker(config.ticker());

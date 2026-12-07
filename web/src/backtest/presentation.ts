@@ -5,6 +5,8 @@ export const NO_TRADES_MESSAGE = "La estrategia no generó operaciones en este e
 
 const NOT_AVAILABLE = "—";
 
+export type ResultsData = Pick<BacktestResponse, "metrics" | "trades">;
+
 export interface MetricRow {
   label: string;
   value: string;
@@ -21,7 +23,7 @@ export interface TradeRow {
   trend: "up" | "down" | "flat";
 }
 
-export function metricRows(response: BacktestResponse): MetricRow[] {
+export function metricRows(response: ResultsData): MetricRow[] {
   const { metrics } = response;
   return [
     { label: "Capital final", value: formatPrice(metrics.finalCapital) },
@@ -38,7 +40,7 @@ export function metricRows(response: BacktestResponse): MetricRow[] {
   ];
 }
 
-export function tradeRows(response: BacktestResponse): TradeRow[] {
+export function tradeRows(response: ResultsData): TradeRow[] {
   return response.trades.map((trade) => ({
     entryDate: formatDate(trade.entryDate),
     entryPrice: formatPrice(trade.entryPrice),
@@ -51,7 +53,7 @@ export function tradeRows(response: BacktestResponse): TradeRow[] {
   }));
 }
 
-export function hasTrades(response: BacktestResponse): boolean {
+export function hasTrades(response: ResultsData): boolean {
   return response.trades.length > 0;
 }
 
@@ -62,10 +64,10 @@ export function backtestErrorMessage(error: Error): string {
   return error.message;
 }
 
-function formatPoints(value: number): string {
+export function formatPoints(value: number): string {
   return formatPercent(value).replace(/ %$/, " p. p.");
 }
 
-function formatMagnitude(value: number): string {
+export function formatMagnitude(value: number): string {
   return `${value.toFixed(2)} %`;
 }

@@ -9,6 +9,96 @@
     { "url": "http://localhost", "description": "Generated server url" }
   ],
   "paths": {
+    "/api/v1/strategy-simulations": {
+      "post": {
+        "tags": ["Strategy simulations"],
+        "summary": "Run a strategy over N simulated scenarios; computed on demand, not stored",
+        "operationId": "runStrategySimulation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StrategySimulationRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Summary, histogram and one row per scenario",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrategySimulationResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, limits exceeded, unknown strategy or invalid strategy parameters",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/strategy-simulations/scenarios/{index}": {
+      "post": {
+        "tags": ["Strategy simulations"],
+        "summary": "Re-run one scenario with its candles, trades and indicators; not stored",
+        "operationId": "runStrategyScenario",
+        "parameters": [
+          {
+            "name": "index",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer", "format": "int32" }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StrategySimulationRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Candles, metrics, trades and indicators of the scenario",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrategyScenarioDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, limits exceeded, unknown strategy or invalid strategy parameters",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          },
+          "404": {
+            "description": "Scenario index outside the simulated range",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/simulations": {
       "get": {
         "tags": ["Simulations"],
@@ -167,6 +257,310 @@
   },
   "components": {
     "schemas": {
+      "BacktestRequestDto": {
+        "type": "object",
+        "properties": {
+          "strategyId": {
+            "type": "string",
+            "description": "Strategy id from the catalog",
+            "example": "ma-crossover",
+            "minLength": 1
+          },
+          "parameters": {
+            "type": "object",
+            "additionalProperties": { "type": "string" },
+            "description": "Strategy parameters by name; missing ones use the strategy default",
+            "example": { "shortWindow": "7", "longWindow": "21" }
+          },
+          "initialCapital": {
+            "type": "number",
+            "format": "double",
+            "description": "Starting cash in account currency",
+            "example": 10000,
+            "exclusiveMinimum": 0
+          },
+          "commissionPercent": {
+            "type": "number",
+            "format": "double",
+            "description": "Commission as percent of the traded amount, 0 to 5",
+            "example": 0.1,
+            "maximum": 5,
+            "minimum": 0
+          }
+        },
+        "required": ["commissionPercent", "initialCapital", "strategyId"]
+      },
+      "StrategySimulationRequestDto": {
+        "type": "object",
+        "properties": {
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "description": "First calendar date; candles start on the next trading day",
+            "example": "2026-12-05"
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Number of trading days per scenario, 1 to 5040",
+            "example": 252,
+            "minimum": 1
+          },
+          "paths": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Independent scenarios, 1 to 100; scenario i uses seed + i",
+            "example": 50,
+            "minimum": 1
+          },
+          "seed": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Base seed; scenario i uses seed + i",
+            "example": 42
+          },
+          "initialPrice": {
+            "type": "number",
+            "format": "double",
+            "description": "Initial price in account currency",
+            "example": 100.0,
+            "exclusiveMinimum": 0
+          },
+          "annualDrift": {
+            "type": "number",
+            "format": "double",
+            "description": "Expected annual log drift (0.08 means 8%)",
+            "example": 0.08
+          },
+          "annualVolatility": {
+            "type": "number",
+            "format": "double",
+            "description": "Annualized volatility (0.25 means 25%)",
+            "example": 0.25,
+            "minimum": 0
+          },
+          "strategy": { "$ref": "#/components/schemas/BacktestRequestDto" }
+        },
+        "required": [
+          "annualDrift",
+          "annualVolatility",
+          "days",
+          "initialPrice",
+          "paths",
+          "seed",
+          "startDate",
+          "strategy"
+        ]
+      },
+      "BacktestMetricsDto": {
+        "type": "object",
+        "properties": {
+          "initialCapital": { "type": "number", "format": "double" },
+          "finalCapital": { "type": "number", "format": "double" },
+          "totalReturnPercent": { "type": "number", "format": "double" },
+          "buyAndHoldReturnPercent": { "type": "number", "format": "double" },
+          "excessReturnPoints": {
+            "type": "number",
+            "format": "double",
+            "description": "Strategy return minus buy and hold return, in percentage points"
+          },
+          "tradeCount": { "type": "integer", "format": "int32" },
+          "winningTrades": { "type": "integer", "format": "int32" },
+          "winRatePercent": {
+            "type": ["number", "null"],
+            "format": "double",
+            "description": "Null when there are no trades"
+          },
+          "maxDrawdownPercent": {
+            "type": "number",
+            "format": "double",
+            "description": "Maximum drawdown as a positive percentage"
+          }
+        }
+      },
+      "DistributionDto": {
+        "type": "object",
+        "description": "Statistics of one metric across scenarios; worst and best follow the metric",
+        "properties": {
+          "mean": { "type": "number", "format": "double" },
+          "median": { "type": "number", "format": "double" },
+          "p5": { "type": "number", "format": "double" },
+          "p95": { "type": "number", "format": "double" },
+          "worst": { "type": "number", "format": "double" },
+          "best": { "type": "number", "format": "double" }
+        }
+      },
+      "HistogramBinDto": {
+        "type": "object",
+        "description": "Equal-width return range; the last one includes its upper edge",
+        "properties": {
+          "lowerPercent": { "type": "number", "format": "double" },
+          "upperPercent": { "type": "number", "format": "double" },
+          "count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Scenarios in the range"
+          },
+          "profitableCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Scenarios in the range with a positive return"
+          }
+        }
+      },
+      "StrategyScenarioDto": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Zero-based scenario index"
+          },
+          "seed": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seed of the scenario (base seed + index)"
+          },
+          "finalPrice": {
+            "type": "number",
+            "format": "double",
+            "description": "Close of the last candle"
+          },
+          "metrics": { "$ref": "#/components/schemas/BacktestMetricsDto" }
+        }
+      },
+      "StrategySimulationResponseDto": {
+        "type": "object",
+        "properties": {
+          "scenarioCount": { "type": "integer", "format": "int32" },
+          "summary": {
+            "$ref": "#/components/schemas/StrategySimulationSummaryDto"
+          },
+          "histogram": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/HistogramBinDto" }
+          },
+          "scenarios": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/StrategyScenarioDto" }
+          }
+        }
+      },
+      "StrategySimulationSummaryDto": {
+        "type": "object",
+        "properties": {
+          "totalReturnPercent": {
+            "$ref": "#/components/schemas/DistributionDto"
+          },
+          "buyAndHoldReturnPercent": {
+            "$ref": "#/components/schemas/DistributionDto"
+          },
+          "excessReturnPoints": {
+            "$ref": "#/components/schemas/DistributionDto",
+            "description": "Strategy minus buy and hold return, in percentage points"
+          },
+          "maxDrawdownPercent": {
+            "$ref": "#/components/schemas/DistributionDto"
+          },
+          "tradeCount": { "$ref": "#/components/schemas/DistributionDto" },
+          "winRatePercent": {
+            "type": ["object", "null"],
+            "$ref": "#/components/schemas/DistributionDto",
+            "description": "Null when no scenario has trades"
+          },
+          "profitablePercent": {
+            "type": "number",
+            "format": "double",
+            "description": "Percent of scenarios with a positive return"
+          },
+          "beatBuyAndHoldPercent": {
+            "type": "number",
+            "format": "double",
+            "description": "Percent of scenarios beating buy and hold"
+          }
+        }
+      },
+      "ProblemDetail": {
+        "type": "object",
+        "properties": {
+          "type": { "type": "string", "format": "uri" },
+          "title": { "type": "string" },
+          "status": { "type": "integer", "format": "int32" },
+          "detail": { "type": "string" },
+          "instance": { "type": "string", "format": "uri" },
+          "properties": { "type": "object", "additionalProperties": {} }
+        }
+      },
+      "CandleDto": {
+        "type": "object",
+        "properties": {
+          "date": { "type": "string", "format": "date" },
+          "open": { "type": "number", "format": "double" },
+          "high": { "type": "number", "format": "double" },
+          "low": { "type": "number", "format": "double" },
+          "close": { "type": "number", "format": "double" },
+          "volume": { "type": "integer", "format": "int64" }
+        }
+      },
+      "IndicatorLineDto": {
+        "type": "object",
+        "properties": {
+          "label": { "type": "string", "example": "SMA 7" },
+          "values": {
+            "type": "array",
+            "description": "One value per candle; null where the indicator does not exist yet",
+            "items": { "type": ["number", "null"], "format": "double" }
+          }
+        }
+      },
+      "StrategyScenarioDetailDto": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Zero-based scenario index"
+          },
+          "seed": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seed of the scenario (base seed + index)"
+          },
+          "candles": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CandleDto" }
+          },
+          "metrics": { "$ref": "#/components/schemas/BacktestMetricsDto" },
+          "trades": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/TradeDto" }
+          },
+          "indicators": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/IndicatorLineDto" }
+          }
+        }
+      },
+      "TradeDto": {
+        "type": "object",
+        "properties": {
+          "entryDate": { "type": "string", "format": "date" },
+          "entryPrice": { "type": "number", "format": "double" },
+          "exitDate": { "type": "string", "format": "date" },
+          "exitPrice": { "type": "number", "format": "double" },
+          "shares": { "type": "number", "format": "double" },
+          "profit": { "type": "number", "format": "double" },
+          "returnPercent": {
+            "type": "number",
+            "format": "double",
+            "description": "Trade return in percent"
+          },
+          "closedAtEnd": {
+            "type": "boolean",
+            "description": "True when the position was force-closed at the last candle"
+          }
+        }
+      },
       "SimulationRequestDto": {
         "type": "object",
         "properties": {
@@ -225,28 +619,6 @@
         },
         "required": ["startDate", "ticker"]
       },
-      "ProblemDetail": {
-        "type": "object",
-        "properties": {
-          "type": { "type": "string", "format": "uri" },
-          "title": { "type": "string" },
-          "status": { "type": "integer", "format": "int32" },
-          "detail": { "type": "string" },
-          "instance": { "type": "string", "format": "uri" },
-          "properties": { "type": "object", "additionalProperties": {} }
-        }
-      },
-      "CandleDto": {
-        "type": "object",
-        "properties": {
-          "date": { "type": "string", "format": "date" },
-          "open": { "type": "number", "format": "double" },
-          "high": { "type": "number", "format": "double" },
-          "low": { "type": "number", "format": "double" },
-          "close": { "type": "number", "format": "double" },
-          "volume": { "type": "integer", "format": "int64" }
-        }
-      },
       "PathDto": {
         "type": "object",
         "properties": {
@@ -275,65 +647,6 @@
           }
         }
       },
-      "BacktestRequestDto": {
-        "type": "object",
-        "properties": {
-          "strategyId": {
-            "type": "string",
-            "description": "Strategy id from the catalog",
-            "example": "ma-crossover",
-            "minLength": 1
-          },
-          "parameters": {
-            "type": "object",
-            "additionalProperties": { "type": "string" },
-            "description": "Strategy parameters by name; missing ones use the strategy default",
-            "example": { "shortWindow": "7", "longWindow": "21" }
-          },
-          "initialCapital": {
-            "type": "number",
-            "format": "double",
-            "description": "Starting cash in account currency",
-            "example": 10000,
-            "exclusiveMinimum": 0
-          },
-          "commissionPercent": {
-            "type": "number",
-            "format": "double",
-            "description": "Commission as percent of the traded amount, 0 to 5",
-            "example": 0.1,
-            "maximum": 5,
-            "minimum": 0
-          }
-        },
-        "required": ["commissionPercent", "initialCapital", "strategyId"]
-      },
-      "BacktestMetricsDto": {
-        "type": "object",
-        "properties": {
-          "initialCapital": { "type": "number", "format": "double" },
-          "finalCapital": { "type": "number", "format": "double" },
-          "totalReturnPercent": { "type": "number", "format": "double" },
-          "buyAndHoldReturnPercent": { "type": "number", "format": "double" },
-          "excessReturnPoints": {
-            "type": "number",
-            "format": "double",
-            "description": "Strategy return minus buy and hold return, in percentage points"
-          },
-          "tradeCount": { "type": "integer", "format": "int32" },
-          "winningTrades": { "type": "integer", "format": "int32" },
-          "winRatePercent": {
-            "type": ["number", "null"],
-            "format": "double",
-            "description": "Null when there are no trades"
-          },
-          "maxDrawdownPercent": {
-            "type": "number",
-            "format": "double",
-            "description": "Maximum drawdown as a positive percentage"
-          }
-        }
-      },
       "BacktestResponseDto": {
         "type": "object",
         "properties": {
@@ -348,37 +661,6 @@
           "indicators": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/IndicatorLineDto" }
-          }
-        }
-      },
-      "IndicatorLineDto": {
-        "type": "object",
-        "properties": {
-          "label": { "type": "string", "example": "SMA 7" },
-          "values": {
-            "type": "array",
-            "description": "One value per candle; null where the indicator does not exist yet",
-            "items": { "type": ["number", "null"], "format": "double" }
-          }
-        }
-      },
-      "TradeDto": {
-        "type": "object",
-        "properties": {
-          "entryDate": { "type": "string", "format": "date" },
-          "entryPrice": { "type": "number", "format": "double" },
-          "exitDate": { "type": "string", "format": "date" },
-          "exitPrice": { "type": "number", "format": "double" },
-          "shares": { "type": "number", "format": "double" },
-          "profit": { "type": "number", "format": "double" },
-          "returnPercent": {
-            "type": "number",
-            "format": "double",
-            "description": "Trade return in percent"
-          },
-          "closedAtEnd": {
-            "type": "boolean",
-            "description": "True when the position was force-closed at the last candle"
           }
         }
       },

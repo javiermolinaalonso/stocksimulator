@@ -1325,3 +1325,499 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- View tabs ---------- */
+
+.view-tabs {
+  display: flex;
+  gap: 4px;
+  margin-right: auto;
+  margin-left: 24px;
+}
+
+.view-tab {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  transition:
+    background 160ms ease,
+    color 160ms ease;
+}
+
+.view-tab:hover {
+  color: var(--text);
+}
+
+.view-tab[aria-current="page"] {
+  color: var(--accent-contrast);
+  background: var(--accent);
+}
+
+.view-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.view-tab[aria-current="page"]:focus-visible {
+  outline-color: var(--text);
+}
+
+/* ---------- Strategy simulation view ---------- */
+
+.strategy-view {
+  display: grid;
+  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+  align-items: stretch;
+  flex: 1;
+}
+
+.strategy-results-body,
+.strategy-config-body {
+  min-height: 120px;
+}
+
+.strategy-view.is-collapsed {
+  grid-template-columns: 64px minmax(0, 1fr);
+}
+
+.strategy-config-body {
+  padding: 14px;
+}
+
+.strategy-form,
+.strategy-fieldset {
+  gap: 12px;
+}
+
+.strategy-fieldset {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.strategy-fieldset:disabled {
+  opacity: 0.7;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.collapse-button {
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.collapse-button:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.collapse-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.strategy-view.is-collapsed .strategy-config .panel-head {
+  flex-direction: column;
+  padding: 12px 6px;
+  border-bottom: 0;
+}
+
+.strategy-view.is-collapsed .strategy-config .panel-head h2 {
+  display: none;
+}
+
+.config-summary {
+  display: flex;
+  flex-direction: row;
+  gap: 14px;
+  margin: 0;
+  padding: 8px 6px 14px;
+  writing-mode: vertical-rl;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.config-summary[hidden] {
+  display: none;
+}
+
+.config-summary div {
+  display: flex;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.config-summary dt {
+  color: var(--muted);
+}
+
+.config-summary dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+@media (max-width: 860px) {
+  .strategy-view.is-collapsed {
+    grid-template-columns: 1fr;
+  }
+
+  .strategy-view.is-collapsed .strategy-config .panel-head {
+    flex-direction: row;
+    padding: 12px 14px;
+  }
+
+  .strategy-view.is-collapsed .strategy-config .panel-head h2 {
+    display: block;
+  }
+
+  .config-summary {
+    writing-mode: horizontal-tb;
+    flex-flow: row wrap;
+    gap: 6px 14px;
+    padding: 0 14px 12px;
+  }
+
+  .topbar {
+    flex-wrap: wrap;
+  }
+
+  .view-tabs {
+    order: 3;
+    width: 100%;
+    margin: 0;
+  }
+
+  .strategy-view {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Strategy summary ---------- */
+
+.strategy-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 14px 16px;
+}
+
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.kpi {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+}
+
+.kpi dt {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+
+.kpi dd {
+  margin: 4px 0 0;
+  font-family: var(--font-mono);
+  font-size: 22px;
+}
+
+.summary-columns {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) minmax(0, 1.4fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.summary-block {
+  min-width: 0;
+}
+
+.histogram-bars,
+.histogram-labels {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.histogram-bars {
+  height: 180px;
+  align-items: flex-end;
+  border-bottom: 1px solid var(--border);
+}
+
+.histogram-column,
+.histogram-label {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.histogram-column {
+  display: flex;
+  align-items: flex-end;
+  height: 100%;
+}
+
+.histogram-bar {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+}
+
+.histogram-bar:hover {
+  filter: brightness(1.15);
+}
+
+.histogram-gain {
+  background: var(--chart-up);
+}
+
+.histogram-loss {
+  background: var(--chart-down);
+}
+
+.histogram-labels {
+  margin-top: 6px;
+}
+
+.histogram-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.3;
+  text-align: center;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.histogram-legend {
+  display: flex;
+  gap: 14px;
+  margin: 10px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.legend-key::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 2px;
+  background: var(--chart-down);
+}
+
+.legend-key.gain::before {
+  background: var(--chart-up);
+}
+
+.summary-table th,
+.summary-table td {
+  padding: 6px 10px;
+  text-align: right;
+  border-bottom: 1px solid var(--border);
+}
+
+.summary-table thead th {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.summary-table tbody th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--text);
+}
+
+@media (max-width: 1180px) {
+  .summary-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Scenario table ---------- */
+
+.strategy-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  padding: 0 16px 16px;
+}
+
+.scenario-table {
+  min-width: 0;
+}
+
+.scenario-scroll {
+  max-height: 420px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.scenario-grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0;
+  background: var(--panel-2);
+  border-top: 0;
+  text-align: right;
+}
+
+.scenario-grid td {
+  text-align: right;
+}
+
+.scenario-grid tbody tr:first-child td {
+  border-top: 0;
+}
+
+.sort-button {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.sort-button:hover,
+th[aria-sort="ascending"] .sort-button,
+th[aria-sort="descending"] .sort-button {
+  color: var(--text);
+}
+
+.sort-button:focus-visible,
+.scenario-grid tbody tr:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.sort-indicator {
+  display: inline-block;
+  min-width: 1em;
+  text-align: left;
+}
+
+.scenario-grid tbody tr {
+  cursor: pointer;
+}
+
+.scenario-grid tbody tr:hover,
+.scenario-grid tbody tr.is-selected {
+  background: var(--panel-2);
+}
+
+.scenario-grid tbody tr.is-selected {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.scenario-detail {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 240px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+}
+
+@media (max-width: 1180px) {
+  .strategy-detail {
+    grid-template-columns: 1fr;
+  }
+}
+
+.scenario-detail {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  min-width: 0;
+  padding: 12px;
+}
+
+.scenario-detail:has(.scenario-detail-body:not([hidden])) {
+  border-style: solid;
+}
+
+.scenario-detail-title {
+  margin-bottom: 8px;
+}
+
+.scenario-detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.scenario-detail .chart-panel {
+  min-height: 360px;
+}
+
+.scenario-detail .backtest-results {
+  max-height: none;
+  padding: 0;
+  border-top: 0;
+}
+
+.retry-button {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.retry-button:hover {
+  border-color: var(--accent);
+}
+
+.retry-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

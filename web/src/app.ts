@@ -27,9 +27,11 @@ import { createCreateForm } from "./components/create-form";
 import { createStatsPanel } from "./components/stats";
 import { createStrategyDialog } from "./components/strategy-dialog";
 import { createWatchlist } from "./components/watchlist";
+import { createStrategySimulationView } from "./components/strategy-simulation-view";
 import { DESIGNS, loadDesign, saveDesign, type DesignId } from "./designs";
 import { query } from "./dom";
 import { formatDate, formatPercent, formatPrice, trendClass } from "./format";
+import { hashFor, viewFromHash, type ViewId } from "./router";
 import { candlesAt, seriesStats } from "./series";
 
 const NO_OVERLAY: ChartOverlay = { lines: [], markers: [] };
@@ -43,6 +45,10 @@ export function mountApp(root: HTMLElement): void {
           <span class="brand-name">Stock Simulator</span>
           <span class="brand-tag">Monte Carlo</span>
         </div>
+        <nav class="view-tabs" data-role="views" aria-label="Vistas">
+          <a class="view-tab" data-view="acciones" href="${hashFor("acciones")}">Acciones</a>
+          <a class="view-tab" data-view="estrategias" href="${hashFor("estrategias")}">Estrategias</a>
+        </nav>
         <nav class="design-switcher" data-role="designs" aria-label="Elegir diseño"></nav>
       </header>
 
@@ -141,6 +147,29 @@ export function mountApp(root: HTMLElement): void {
   query<HTMLElement>(chartPanel.element, ".chart-controls").prepend(strategyButton);
   document.body.append(strategyDialog.element);
 
+  const hero = query<HTMLElement>(root, ".hero");
+  const strategyView = createStrategySimulationView();
+  strategyView.element.hidden = true;
+  workspace.after(strategyView.element);
+
+  function applyView(view: ViewId): void {
+    hero.hidden = view !== "acciones";
+    workspace.hidden = view !== "acciones";
+    strategyView.element.hidden = view !== "estrategias";
+    for (const tab of root.querySelectorAll<HTMLElement>("[data-view]")) {
+      if (tab.dataset.view === view) {
+        tab.setAttribute("aria-current", "page");
+      } else {
+        tab.removeAttribute("aria-current");
+      }
+    }
+    if (view === "acciones") {
+      chartPanel.redraw();
+    }
+  }
+  window.addEventListener("hashchange", () => applyView(viewFromHash(window.location.hash)));
+  applyView(viewFromHash(window.location.hash));
+
   workspace.insertBefore(chartPanel.element, sidePanel);
   watchlistSlot.append(watchlist.element);
   formSlot.append(form.element);
@@ -166,6 +195,7 @@ export function mountApp(root: HTMLElement): void {
       button.setAttribute("aria-pressed", String(active));
     }
     chartPanel.redraw();
+    strategyView.redraw();
   }
 
   async function refreshList(): Promise<void> {
