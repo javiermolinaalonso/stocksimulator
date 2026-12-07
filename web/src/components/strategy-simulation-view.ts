@@ -1,13 +1,16 @@
 import {
   ApiError,
   listStrategies,
+  runStrategyScenario,
   runStrategySimulation,
   type StrategySimulationRequest,
   type StrategySimulationResponse,
 } from "../api/client";
 import { type AssetFieldName, MAX_PATHS, parseAssetParameters } from "../asset/params";
 import { fieldErrorsFromProblem, validateForm } from "../backtest/form";
+import { buildOverlay } from "../backtest/chart-overlay";
 import { query } from "../dom";
+import { scenarioTitle, toChartDetail } from "../strategy-simulation/scenario-chart";
 import {
   STRATEGY_SIMULATION_DEFAULTS,
   configSummary,
@@ -16,6 +19,8 @@ import {
   toSimulationRequest,
 } from "../strategy-simulation/config";
 import { assetFieldsMarkup } from "./asset-fields";
+import { createBacktestResults } from "./backtest-results";
+import { createChartPanel } from "./chart-panel";
 import { createScenarioTable } from "./scenario-table";
 import { createStrategyFields } from "./strategy-fields";
 import { createStrategySummary } from "./strategy-summary";
@@ -124,7 +129,12 @@ export function createStrategySimulationView(): StrategySimulationView {
     setBusy(true, request.paths);
     try {
       const response = await runStrategySimulation(request);
-      resultsSlot.replaceChildren(createStrategySummary(response), createDetailSlot(response));
+      resultsSlot.replaceChildren(
+        createStrategySummary(response),
+        createDetailSlot(response, request),
+      );
+      // Tras cada simulación correcta se muestra el escenario 1, como si se pulsara su fila.
+      resultsSlot.querySelector<HTMLElement>("tr[data-index='0']")?.click();
       renderSummary(request);
       setCollapsed(true);
       for (const listener of listeners) {
@@ -271,8 +281,10 @@ export function createStrategySimulationView(): StrategySimulationView {
   };
 }
 
-// El detalle (gráfico del escenario elegido) llega en #32.
-function createDetailSlot(response: StrategySimulationResponse): HTMLElement {
+function createDetailSlot(
+  response: StrategySimulationResponse,
+  request: StrategySimulationRequest,
+): HTMLElement {
   const slot = document.createElement("div");
   slot.className = "strategy-detail";
   slot.dataset["role"] = "strategy-detail";
@@ -281,8 +293,67 @@ function createDetailSlot(response: StrategySimulationResponse): HTMLElement {
   detail.className = "scenario-detail";
   detail.dataset["role"] = "scenario-detail";
   detail.setAttribute("aria-label", "Detalle del escenario");
-  detail.innerHTML = `<p class="empty-state">Selecciona un escenario para ver su gráfico</p>`;
+  detail.innerHTML = `
+    <h3 class="results-title scenario-detail-title" data-role="detail-title" hidden></h3>
+    <p class="empty-state" data-role="detail-status">Selecciona un escenario para ver su gráfico</p>
+    <div class="scenario-detail-body" data-role="detail-body" hidden></div>
+  `;
+  const title = query<HTMLElement>(detail, "[data-role='detail-title']");
+  const status = query<HTMLElement>(detail, "[data-role='detail-status']");
+  const body = query<HTMLElement>(detail, "[data-role='detail-body']");
+  const chartPanel = createChartPanel(() => {});
+  const results = createBacktestResults();
+  body.append(chartPanel.element, results.element);
   slot.append(table.element, detail);
+
+  // Descarta las respuestas de escenarios que ya no son el seleccionado.
+  let latest = 0;
+
+  function showStatus(text: string, kind: "status" | "alert"): void {
+    status.hidden = false;
+    status.className = kind === "alert" ? "empty-state results-error" : "empty-state";
+    status.setAttribute("role", kind);
+    status.textContent = text;
+    body.hidden = true;
+  }
+
+  async function select(index: number): Promise<void> {
+    const ticket = ++latest;
+    title.hidden = false;
+    title.textContent = `Escenario ${index + 1}`;
+    detail.setAttribute("aria-busy", "true");
+    chartPanel.setOverlay({ lines: [], markers: [] });
+    showStatus("Cargando escenario…", "status");
+    try {
+      const scenario = await runStrategyScenario(index, request);
+      if (ticket !== latest) {
+        return;
+      }
+      title.textContent = scenarioTitle(scenario);
+      chartPanel.render(toChartDetail(request, scenario), 0);
+      chartPanel.setOverlay(buildOverlay(scenario.candles, scenario));
+      results.render({ kind: "ready", response: scenario });
+      status.hidden = true;
+      body.hidden = false;
+    } catch {
+      if (ticket !== latest) {
+        return;
+      }
+      showStatus("No se pudo cargar el escenario.", "alert");
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "retry-button";
+      retry.textContent = "Reintentar";
+      retry.addEventListener("click", () => void select(index));
+      status.append(" ", retry);
+    } finally {
+      if (ticket === latest) {
+        detail.setAttribute("aria-busy", "false");
+      }
+    }
+  }
+
+  table.onSelect((index) => void select(index));
   return slot;
 }
 

@@ -8,11 +8,13 @@ import {
   type TradeRow,
 } from "../backtest/presentation";
 
+type ResultsData = Pick<BacktestResponse, "metrics" | "trades">;
+
 export type ResultsState =
   | { kind: "idle" }
   | { kind: "loading" }
   | { kind: "error"; message: string }
-  | { kind: "ready"; response: BacktestResponse };
+  | { kind: "ready"; response: ResultsData };
 
 export interface BacktestResults {
   element: HTMLElement;
@@ -58,7 +60,7 @@ export function createBacktestResults(): BacktestResults {
   return { element, render };
 }
 
-function readyHtml(response: BacktestResponse): string {
+function readyHtml(response: ResultsData): string {
   const metrics = metricRows(response)
     .map(
       (row) =>
