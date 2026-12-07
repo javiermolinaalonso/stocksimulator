@@ -1,0 +1,208 @@
+import { describe, expect, it } from "vitest";
+import { assetFieldsMarkup } from "../components/asset-fields";
+import {
+  ASSET_DEFAULTS,
+  type AssetDefaults,
+  type AssetFieldName,
+  DEFAULT_DAYS,
+  MAX_DAYS,
+  MAX_PATHS,
+  parseAssetParameters,
+} from "./params";
+
+type FormValues = Record<AssetFieldName, string>;
+
+// Valores que hoy envía «Nueva acción» con sus valores por defecto y una semilla fija.
+const VALID: FormValues = {
+  startDate: "2026-12-05",
+  initialPrice: "100",
+  drift: "8",
+  volatility: "25",
+  days: "252",
+  paths: "1",
+  seed: "42",
+};
+
+const FIELDS: readonly AssetFieldName[] = [
+  "startDate",
+  "initialPrice",
+  "drift",
+  "volatility",
+  "days",
+  "paths",
+  "seed",
+];
+
+function parse(overrides: Partial<FormValues> = {}) {
+  const values: FormValues = { ...VALID, ...overrides };
+  return parseAssetParameters((name) => values[name]);
+}
+
+function inputTag(markup: string, name: string): string {
+  const tag = new RegExp(`<input\\b[^>]*\\bname="${name}"[^>]*>`).exec(markup);
+  expect(tag, `input ${name}`).not.toBeNull();
+  return tag?.[0] ?? "";
+}
+
+describe("asset defaults", () => {
+  it("keeps the defaults of the new stock form", () => {
+    expect(ASSET_DEFAULTS).toEqual({
+      initialPrice: 100,
+      drift: 8,
+      volatility: 25,
+      days: 252,
+      paths: 1,
+    });
+  });
+
+  it("keeps the current limits", () => {
+    expect(DEFAULT_DAYS).toBe(252);
+    expect(MAX_DAYS).toBe(5040);
+    expect(MAX_PATHS).toBe(100);
+  });
+});
+
+describe("parseAssetParameters", () => {
+  it("parses valid defaults", () => {
+    expect(parse()).toEqual({
+      ok: true,
+      value: {
+        startDate: "2026-12-05",
+        days: 252,
+        paths: 1,
+        seed: 42,
+        initialPrice: 100,
+        annualDrift: 0.08,
+        annualVolatility: 0.25,
+      },
+    });
+  });
+
+  it("accepts limits", () => {
+    expect(parse({ days: "5040", paths: "100", volatility: "0", drift: "-5" })).toEqual({
+      ok: true,
+      value: {
+        startDate: "2026-12-05",
+        days: 5040,
+        paths: 100,
+        seed: 42,
+        initialPrice: 100,
+        annualDrift: -0.05,
+        annualVolatility: 0,
+      },
+    });
+  });
+
+  it("accepts the lower bound of sessions and scenarios", () => {
+    const result = parse({ days: "1", paths: "1" });
+    expect(result.ok).toBe(true);
+  });
+
+  it.each<[AssetFieldName, string, string]>([
+    ["startDate", "", "La fecha de inicio no es válida."],
+    ["startDate", "2026-13", "La fecha de inicio no es válida."],
+    ["initialPrice", "0", "El precio inicial debe ser mayor que cero."],
+    ["initialPrice", "", "El precio inicial debe ser mayor que cero."],
+    ["drift", "abc", "La deriva debe ser un número."],
+    ["volatility", "-1", "La volatilidad no puede ser negativa."],
+    ["days", "0", "Las sesiones deben estar entre 1 y 5040."],
+    ["days", "5041", "Las sesiones deben estar entre 1 y 5040."],
+    ["days", "2.5", "Las sesiones deben estar entre 1 y 5040."],
+    ["paths", "0", "Los escenarios deben estar entre 1 y 100."],
+    ["paths", "101", "Los escenarios deben estar entre 1 y 100."],
+    ["seed", "1.5", "La semilla debe ser un número entero."],
+    ["seed", "", "La semilla debe ser un número entero."],
+  ])("rejects invalid field %s = %j", (field, raw, message) => {
+    expect(parse({ [field]: raw })).toEqual({ ok: false, field, message });
+  });
+
+  it("reports the first invalid field in form order", () => {
+    expect(parse({ initialPrice: "0", days: "0" })).toEqual({
+      ok: false,
+      field: "initialPrice",
+      message: "El precio inicial debe ser mayor que cero.",
+    });
+  });
+
+  it("reports the start date before any numeric field", () => {
+    const allInvalid: FormValues = {
+      startDate: "",
+      initialPrice: "0",
+      drift: "abc",
+      volatility: "-1",
+      days: "0",
+      paths: "0",
+      seed: "1.5",
+    };
+    expect(parse(allInvalid)).toMatchObject({ ok: false, field: "startDate" });
+  });
+});
+
+describe("assetFieldsMarkup", () => {
+  it("prefixes every id and label target", () => {
+    const markup = assetFieldsMarkup("create-");
+    const ids = [...markup.matchAll(/\bid="([^"]*)"/g)].map((match) => match[1]);
+    const targets = [...markup.matchAll(/\bfor="([^"]*)"/g)].map((match) => match[1]);
+
+    expect(ids.length).toBeGreaterThan(0);
+    for (const value of [...ids, ...targets]) {
+      expect(value).toMatch(/^create-/);
+    }
+    expect(ids).toEqual(expect.arrayContaining(targets));
+  });
+
+  it("does not repeat ids between two prefixes", () => {
+    const ids = (prefix: string) =>
+      [...assetFieldsMarkup(prefix).matchAll(/\bid="([^"]*)"/g)].map((match) => match[1]);
+    const first = ids("create-");
+    const second = ids("strategy-");
+
+    expect(first.filter((id) => second.includes(id))).toEqual([]);
+  });
+
+  it("uses the asset defaults when none are given", () => {
+    const markup = assetFieldsMarkup("create-");
+
+    expect(inputTag(markup, "initialPrice")).toContain('value="100"');
+    expect(inputTag(markup, "drift")).toContain('value="8"');
+    expect(inputTag(markup, "volatility")).toContain('value="25"');
+    expect(inputTag(markup, "days")).toContain('value="252"');
+    expect(inputTag(markup, "paths")).toContain('value="1"');
+  });
+
+  it("uses the defaults it receives", () => {
+    const defaults: AssetDefaults = {
+      initialPrice: 50,
+      drift: -3,
+      volatility: 40,
+      days: 504,
+      paths: 50,
+    };
+    const markup = assetFieldsMarkup("strategy-", defaults);
+
+    expect(inputTag(markup, "initialPrice")).toContain('value="50"');
+    expect(inputTag(markup, "drift")).toContain('value="-3"');
+    expect(inputTag(markup, "volatility")).toContain('value="40"');
+    expect(inputTag(markup, "days")).toContain('value="504"');
+    expect(inputTag(markup, "paths")).toContain('value="50"');
+  });
+
+  it("keeps the current limits on sessions and scenarios", () => {
+    const markup = assetFieldsMarkup("create-");
+
+    expect(inputTag(markup, "days")).toContain('max="5040"');
+    expect(inputTag(markup, "paths")).toContain('max="100"');
+  });
+
+  it("renders every asset field with its error slot and no ticker", () => {
+    const markup = assetFieldsMarkup("create-");
+
+    for (const field of FIELDS) {
+      inputTag(markup, field);
+      expect(markup).toMatch(
+        new RegExp(`<p\\b[^>]*class="field-error"[^>]*data-field-error="${field}"[^>]*hidden`),
+      );
+    }
+    expect(markup).not.toContain('name="ticker"');
+  });
+});
