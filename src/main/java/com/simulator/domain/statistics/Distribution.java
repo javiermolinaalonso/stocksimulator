@@ -9,9 +9,7 @@ public record Distribution(
 
   public static Distribution of(List<Double> values, Orientation orientation) {
     Objects.requireNonNull(orientation, "orientation");
-    if (values.isEmpty()) {
-      throw new IllegalArgumentException("values must not be empty");
-    }
+    requireNonEmpty(values.size());
     double[] sorted = values.stream().mapToDouble(Double::doubleValue).sorted().toArray();
     if (!Arrays.stream(sorted).allMatch(Double::isFinite)) {
       throw new IllegalArgumentException("values must be finite");
@@ -29,6 +27,7 @@ public record Distribution(
 
   // Interpolación lineal en la posición (n − 1)·p: equivale a PERCENTIL.INC.
   public static double percentile(double[] sortedAscending, double p) {
+    requireNonEmpty(sortedAscending.length);
     // Negado para que NaN también se rechace.
     if (!(p >= 0 && p <= 1)) {
       throw new IllegalArgumentException("p must be within [0, 1]");
@@ -38,6 +37,12 @@ public record Distribution(
     int lo = (int) Math.floor(position);
     int hi = Math.min(lo + 1, last);
     return sortedAscending[lo] + (position - lo) * (sortedAscending[hi] - sortedAscending[lo]);
+  }
+
+  private static void requireNonEmpty(int size) {
+    if (size == 0) {
+      throw new IllegalArgumentException("values must not be empty");
+    }
   }
 
   // Sumar las desviaciones respecto al mínimo en orden ascendente (el orden total de

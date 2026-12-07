@@ -127,6 +127,22 @@ class DistributionTest {
         .isInstanceOf(IllegalArgumentException.class);
   }
 
+  // Mismo contrato que Distribution.of: entrada vacía → IllegalArgumentException con su mensaje.
+  @ParameterizedTest
+  @ValueSource(doubles = {0.0, 0.5, 1.0})
+  void percentile_rejects_empty_values(double p) {
+    assertThatThrownBy(() -> Distribution.percentile(new double[0], p))
+        .isExactlyInstanceOf(IllegalArgumentException.class)
+        .hasMessage("values must not be empty");
+  }
+
+  // Con n = 1 la posición es 0·p = 0 y no hay interpolación: igualdad exacta, sin tolerancia.
+  @ParameterizedTest
+  @ValueSource(doubles = {0.0, 0.05, 0.5, 0.95, 1.0})
+  void percentile_of_single_value_is_that_value(double p) {
+    assertThat(Distribution.percentile(new double[] {7}, p)).isEqualTo(7.0);
+  }
+
   @Test
   void statistics_are_ordered_for_seeded_gaussian_sample() {
     SeededRandomProvider random = new SeededRandomProvider(7);
