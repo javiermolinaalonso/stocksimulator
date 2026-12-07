@@ -3,9 +3,12 @@ package com.simulator.api.mappers;
 import com.simulator.api.request.StrategySimulationRequestDto;
 import com.simulator.api.response.DistributionDto;
 import com.simulator.api.response.HistogramBinDto;
+import com.simulator.api.response.StrategyScenarioDetailDto;
 import com.simulator.api.response.StrategyScenarioDto;
 import com.simulator.api.response.StrategySimulationResponseDto;
 import com.simulator.api.response.StrategySimulationSummaryDto;
+import com.simulator.domain.backtest.BacktestResult;
+import com.simulator.domain.backtest.ScenarioBacktest;
 import com.simulator.domain.backtest.ScenarioOutcome;
 import com.simulator.domain.backtest.StrategySimulationResult;
 import com.simulator.domain.backtest.StrategySimulationSummary;
@@ -41,6 +44,17 @@ public final class StrategySimulationMapper {
         toSummary(summary),
         summary.returnHistogram().bins().stream().map(StrategySimulationMapper::toBin).toList(),
         result.scenarios().stream().map(StrategySimulationMapper::toScenario).toList());
+  }
+
+  public static StrategyScenarioDetailDto toDetail(ScenarioBacktest scenario) {
+    BacktestResult backtest = scenario.backtest();
+    return new StrategyScenarioDetailDto(
+        scenario.index(),
+        scenario.seed(),
+        scenario.candles().stream().map(SimulationMapper::toCandle).toList(),
+        BacktestMapper.toMetrics(backtest.metrics()),
+        backtest.trades().stream().map(BacktestMapper::toTrade).toList(),
+        backtest.indicators().stream().map(BacktestMapper::toLine).toList());
   }
 
   private static StrategySimulationSummaryDto toSummary(StrategySimulationSummary summary) {

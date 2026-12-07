@@ -46,6 +46,59 @@
         }
       }
     },
+    "/api/v1/strategy-simulations/scenarios/{index}": {
+      "post": {
+        "tags": ["Strategy simulations"],
+        "summary": "Re-run one scenario with its candles, trades and indicators; not stored",
+        "operationId": "runStrategyScenario",
+        "parameters": [
+          {
+            "name": "index",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer", "format": "int32" }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StrategySimulationRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Candles, metrics, trades and indicators of the scenario",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrategyScenarioDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, limits exceeded, unknown strategy or invalid strategy parameters",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          },
+          "404": {
+            "description": "Scenario index outside the simulated range",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/simulations": {
       "get": {
         "tags": ["Simulations"],
@@ -438,6 +491,76 @@
           "properties": { "type": "object", "additionalProperties": {} }
         }
       },
+      "CandleDto": {
+        "type": "object",
+        "properties": {
+          "date": { "type": "string", "format": "date" },
+          "open": { "type": "number", "format": "double" },
+          "high": { "type": "number", "format": "double" },
+          "low": { "type": "number", "format": "double" },
+          "close": { "type": "number", "format": "double" },
+          "volume": { "type": "integer", "format": "int64" }
+        }
+      },
+      "IndicatorLineDto": {
+        "type": "object",
+        "properties": {
+          "label": { "type": "string", "example": "SMA 7" },
+          "values": {
+            "type": "array",
+            "description": "One value per candle; null where the indicator does not exist yet",
+            "items": { "type": ["number", "null"], "format": "double" }
+          }
+        }
+      },
+      "StrategyScenarioDetailDto": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Zero-based scenario index"
+          },
+          "seed": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seed of the scenario (base seed + index)"
+          },
+          "candles": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CandleDto" }
+          },
+          "metrics": { "$ref": "#/components/schemas/BacktestMetricsDto" },
+          "trades": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/TradeDto" }
+          },
+          "indicators": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/IndicatorLineDto" }
+          }
+        }
+      },
+      "TradeDto": {
+        "type": "object",
+        "properties": {
+          "entryDate": { "type": "string", "format": "date" },
+          "entryPrice": { "type": "number", "format": "double" },
+          "exitDate": { "type": "string", "format": "date" },
+          "exitPrice": { "type": "number", "format": "double" },
+          "shares": { "type": "number", "format": "double" },
+          "profit": { "type": "number", "format": "double" },
+          "returnPercent": {
+            "type": "number",
+            "format": "double",
+            "description": "Trade return in percent"
+          },
+          "closedAtEnd": {
+            "type": "boolean",
+            "description": "True when the position was force-closed at the last candle"
+          }
+        }
+      },
       "SimulationRequestDto": {
         "type": "object",
         "properties": {
@@ -496,17 +619,6 @@
         },
         "required": ["startDate", "ticker"]
       },
-      "CandleDto": {
-        "type": "object",
-        "properties": {
-          "date": { "type": "string", "format": "date" },
-          "open": { "type": "number", "format": "double" },
-          "high": { "type": "number", "format": "double" },
-          "low": { "type": "number", "format": "double" },
-          "close": { "type": "number", "format": "double" },
-          "volume": { "type": "integer", "format": "int64" }
-        }
-      },
       "PathDto": {
         "type": "object",
         "properties": {
@@ -549,37 +661,6 @@
           "indicators": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/IndicatorLineDto" }
-          }
-        }
-      },
-      "IndicatorLineDto": {
-        "type": "object",
-        "properties": {
-          "label": { "type": "string", "example": "SMA 7" },
-          "values": {
-            "type": "array",
-            "description": "One value per candle; null where the indicator does not exist yet",
-            "items": { "type": ["number", "null"], "format": "double" }
-          }
-        }
-      },
-      "TradeDto": {
-        "type": "object",
-        "properties": {
-          "entryDate": { "type": "string", "format": "date" },
-          "entryPrice": { "type": "number", "format": "double" },
-          "exitDate": { "type": "string", "format": "date" },
-          "exitPrice": { "type": "number", "format": "double" },
-          "shares": { "type": "number", "format": "double" },
-          "profit": { "type": "number", "format": "double" },
-          "returnPercent": {
-            "type": "number",
-            "format": "double",
-            "description": "Trade return in percent"
-          },
-          "closedAtEnd": {
-            "type": "boolean",
-            "description": "True when the position was force-closed at the last candle"
           }
         }
       },

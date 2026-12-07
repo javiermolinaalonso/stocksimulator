@@ -46,7 +46,7 @@ public final class BacktestMapper {
         percent(metrics.maxDrawdown()));
   }
 
-  private static TradeDto toTrade(Trade trade) {
+  static TradeDto toTrade(Trade trade) {
     return new TradeDto(
         trade.entryDate(),
         round(trade.entryPrice(), PRICE_SCALE),
@@ -58,7 +58,7 @@ public final class BacktestMapper {
         trade.closedAtEnd());
   }
 
-  private static IndicatorLineDto toLine(IndicatorLine line) {
+  static IndicatorLineDto toLine(IndicatorLine line) {
     return new IndicatorLineDto(
         line.label(),
         line.values().stream()

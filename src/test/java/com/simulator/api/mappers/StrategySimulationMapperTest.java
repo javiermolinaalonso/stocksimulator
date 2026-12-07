@@ -8,18 +8,28 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.simulator.api.request.BacktestRequestDto;
 import com.simulator.api.request.StrategySimulationRequestDto;
 import com.simulator.api.response.BacktestMetricsDto;
+import com.simulator.api.response.BacktestResponseDto;
+import com.simulator.api.response.CandleDto;
 import com.simulator.api.response.DistributionDto;
 import com.simulator.api.response.HistogramBinDto;
+import com.simulator.api.response.IndicatorLineDto;
+import com.simulator.api.response.StrategyScenarioDetailDto;
 import com.simulator.api.response.StrategyScenarioDto;
 import com.simulator.api.response.StrategySimulationResponseDto;
 import com.simulator.api.response.StrategySimulationSummaryDto;
 import com.simulator.domain.backtest.BacktestMetrics;
 import com.simulator.domain.backtest.BacktestResult;
+import com.simulator.domain.backtest.ScenarioBacktest;
 import com.simulator.domain.backtest.ScenarioOutcome;
 import com.simulator.domain.backtest.StrategySimulationResult;
 import com.simulator.domain.backtest.StrategySimulationSummary;
+import com.simulator.domain.backtest.Trade;
+import com.simulator.domain.model.Candle;
 import com.simulator.domain.model.SimulationConfig;
+import com.simulator.domain.strategy.IndicatorLine;
+import com.simulator.support.TestCandles;
 import com.simulator.support.TestSimulations;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
@@ -135,6 +145,55 @@ class StrategySimulationMapperTest {
 
     assertThat(rows).extracting(StrategyScenarioDto::index).containsExactly(0, 1, 2, 3);
     assertThat(rows).extracting(StrategyScenarioDto::seed).containsExactly(42L, 43L, 44L, 45L);
+  }
+
+  @Test
+  void maps_scenario_detail() {
+    Candle candle =
+        new Candle(TestSimulations.START, 100.123456, 101.987654, 99.111111, 100.555555, 1_000L);
+    Trade trade =
+        new Trade(
+            TestSimulations.START,
+            100.123456,
+            TestSimulations.START.plusDays(1),
+            110.98766,
+            99.87654321,
+            10_000.0,
+            11_084.444,
+            true);
+    IndicatorLine line = new IndicatorLine("SMA 7", Arrays.asList(null, 101.123456));
+    BacktestResult backtest = new BacktestResult(List.of(trade), M1, List.of(line));
+
+    StrategyScenarioDetailDto dto =
+        StrategySimulationMapper.toDetail(new ScenarioBacktest(2, 44L, List.of(candle), backtest));
+
+    BacktestResponseDto expected =
+        BacktestMapper.toResponse(TestSimulations.ID, 2, "ma-crossover", backtest);
+    assertThat(dto.index()).isEqualTo(2);
+    assertThat(dto.seed()).isEqualTo(44L);
+    assertThat(dto.candles())
+        .containsExactly(
+            new CandleDto(TestSimulations.START, 100.1235, 101.9877, 99.1111, 100.5556, 1_000L));
+    assertThat(dto.metrics()).isEqualTo(expected.metrics());
+    assertThat(dto.trades()).isEqualTo(expected.trades()).hasSize(1);
+    assertThat(dto.indicators())
+        .isEqualTo(expected.indicators())
+        .containsExactly(new IndicatorLineDto("SMA 7", Arrays.asList(null, 101.1235)));
+  }
+
+  @Test
+  void maps_scenario_detail_without_trades() {
+    List<Candle> candles = TestCandles.flat(3, 100.0);
+
+    StrategyScenarioDetailDto dto =
+        StrategySimulationMapper.toDetail(
+            new ScenarioBacktest(0, 42L, candles, new BacktestResult(List.of(), M3, List.of())));
+
+    assertThat(dto.candles()).hasSize(3);
+    assertThat(dto.metrics()).isEqualTo(backtestMetricsOf(M3));
+    assertThat(dto.metrics().winRatePercent()).isNull();
+    assertThat(dto.trades()).isEmpty();
+    assertThat(dto.indicators()).isEmpty();
   }
 
   @Test

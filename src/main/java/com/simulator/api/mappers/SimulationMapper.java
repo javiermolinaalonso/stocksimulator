@@ -71,7 +71,7 @@ public final class SimulationMapper {
         path.index(), path.candles().stream().map(SimulationMapper::toCandle).toList());
   }
 
-  private static CandleDto toCandle(Candle candle) {
+  static CandleDto toCandle(Candle candle) {
     return new CandleDto(
         candle.date(),
         round(candle.open(), PRICE_SCALE),

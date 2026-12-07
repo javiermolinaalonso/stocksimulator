@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -36,6 +37,8 @@ class StrategySimulationControllerTest {
   private static final String STRATEGY_SIMULATIONS = "/api/v1/strategy-simulations";
   private static final int PATHS = 5;
   private static final long SEED = 42L;
+  private static final int DAYS = 60;
+  private static final int SCENARIO = 3;
 
   private static final String STRATEGY =
       """
@@ -59,6 +62,41 @@ class StrategySimulationControllerTest {
   private ResultActions simulate(String request) throws Exception {
     return mockMvc.perform(
         post(STRATEGY_SIMULATIONS).contentType(APPLICATION_JSON).content(request));
+  }
+
+  private ResultActions scenario(int index, String request) throws Exception {
+    return mockMvc.perform(
+        post(STRATEGY_SIMULATIONS + "/scenarios/{index}", index)
+            .contentType(APPLICATION_JSON)
+            .content(request));
+  }
+
+  private String scenarioOk(int index) throws Exception {
+    return bodyOf(scenario(index, BASE_REQUEST).andExpect(status().isOk()));
+  }
+
+  private String storeSimulation() throws Exception {
+    return bodyOf(
+        mockMvc
+            .perform(
+                post("/api/v1/simulations")
+                    .contentType(APPLICATION_JSON)
+                    .content("{\"ticker\":\"CAFIVE\"," + ASSET + "}"))
+            .andExpect(status().isCreated()));
+  }
+
+  private String backtestOf(String simulation, int pathIndex) throws Exception {
+    String simulationId = JsonPath.read(simulation, "$.id");
+    return bodyOf(
+        mockMvc
+            .perform(
+                post(
+                        "/api/v1/simulations/{id}/paths/{pathIndex}/backtests",
+                        simulationId,
+                        pathIndex)
+                    .contentType(APPLICATION_JSON)
+                    .content(STRATEGY))
+            .andExpect(status().isOk()));
   }
 
   private static String bodyOf(ResultActions result) throws Exception {
@@ -351,5 +389,112 @@ class StrategySimulationControllerTest {
     simulate(replacing("\"parameters\":{},", ""))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.scenarioCount").value(PATHS));
+  }
+
+  @Test
+  void scenario_detail_matches_its_summary_row() throws Exception {
+    String detail =
+        bodyOf(
+            scenario(SCENARIO, BASE_REQUEST)
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(APPLICATION_JSON))
+                .andExpect(jsonPath("$.index").value(SCENARIO))
+                .andExpect(jsonPath("$.seed").value(SEED + SCENARIO))
+                .andExpect(jsonPath("$.candles.length()").value(DAYS))
+                .andExpect(jsonPath("$.indicators.length()").value(2))
+                .andExpect(jsonPath("$.indicators[0].values.length()").value(DAYS))
+                .andExpect(jsonPath("$.indicators[1].values.length()").value(DAYS)));
+    String summary = simulateOk(BASE_REQUEST);
+
+    Map<String, Object> response = JsonPath.read(detail, "$");
+    assertThat(response)
+        .containsOnlyKeys("index", "seed", "candles", "metrics", "trades", "indicators");
+    Map<String, Object> metrics = JsonPath.read(detail, "$.metrics");
+    Map<String, Object> row = JsonPath.read(summary, "$.scenarios[%d].metrics".formatted(SCENARIO));
+    assertThat(metrics).isEqualTo(row);
+    Object lastClose = JsonPath.read(detail, "$.candles[-1].close");
+    Object finalPrice = JsonPath.read(summary, "$.scenarios[%d].finalPrice".formatted(SCENARIO));
+    assertThat(lastClose).isEqualTo(finalPrice);
+    List<Object> trades = JsonPath.read(detail, "$.trades");
+    assertThat(trades).hasSize((Integer) JsonPath.read(detail, "$.metrics.tradeCount"));
+  }
+
+  @Test
+  void scenario_candles_match_a_stored_simulation() throws Exception {
+    String simulation = storeSimulation();
+    String backtest = backtestOf(simulation, SCENARIO);
+    String detail = scenarioOk(SCENARIO);
+
+    List<Object> expectedCandles =
+        JsonPath.read(simulation, "$.paths[%d].candles".formatted(SCENARIO));
+    List<Object> candles = JsonPath.read(detail, "$.candles");
+    assertThat(candles).isEqualTo(expectedCandles);
+    for (String field : List.of("metrics", "trades", "indicators")) {
+      Object expected = JsonPath.read(backtest, "$." + field);
+      Object actual = JsonPath.read(detail, "$." + field);
+      assertThat(actual).as(field).isEqualTo(expected);
+    }
+  }
+
+  @Test
+  void same_scenario_request_returns_identical_body() throws Exception {
+    String first = scenarioOk(SCENARIO);
+    String second = scenarioOk(SCENARIO);
+
+    assertThat(second).isEqualTo(first);
+  }
+
+  @ParameterizedTest(name = "index {0}")
+  @ValueSource(ints = {PATHS, -1})
+  void unknown_scenario_is_404(int index) throws Exception {
+    scenario(index, BASE_REQUEST)
+        .andExpect(status().isNotFound())
+        .andExpect(content().contentTypeCompatibleWith(APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value("Escenario no encontrado"));
+  }
+
+  static Stream<Arguments> invalidScenarioRequests() {
+    return Stream.concat(
+        invalidRequests(),
+        Stream.of(
+            Arguments.of(
+                "short window not lower than long",
+                withParameters("{\"shortWindow\":\"21\",\"longWindow\":\"21\"}"),
+                INVALID_PARAMETERS,
+                "$.parameter",
+                equalTo("shortWindow")),
+            Arguments.of(
+                "long window without enough sessions",
+                withParameters("{\"longWindow\":\"60\"}"),
+                INVALID_PARAMETERS,
+                "$.parameter",
+                equalTo("longWindow")),
+            Arguments.of(
+                "unknown strategy",
+                replacing("\"ma-crossover\"", "\"foo\""),
+                "Estrategia desconocida",
+                "$.status",
+                equalTo(400))));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("invalidScenarioRequests")
+  void scenario_rejects_invalid_request(
+      String name, String request, String title, String path, Matcher<?> expected)
+      throws Exception {
+    scenario(0, request)
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value(title))
+        .andExpect(jsonPath(path).value(expected));
+  }
+
+  @Test
+  void scenario_does_not_store_assets() throws Exception {
+    int before = storedSimulations();
+
+    scenarioOk(SCENARIO);
+
+    assertThat(storedSimulations()).isEqualTo(before);
   }
 }
