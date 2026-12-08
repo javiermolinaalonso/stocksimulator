@@ -130,7 +130,8 @@ class DonchianBreakoutStrategyTest {
     defineWorkedExample();
 
     StrategySignals result =
-        strategy.evaluate(candlesClosingAt(WORKED_CLOSES), parameters(WORKED_ENTRY, WORKED_EXIT));
+        strategy.evaluate(
+            TestCandles.closingAt(WORKED_CLOSES), parameters(WORKED_ENTRY, WORKED_EXIT));
 
     // t4: 13 > 12 compra; t5: 12 no baja de 11; t6: 10 < 12 vende; t9: 14 > 11 vuelve a comprar.
     assertThat(result.signals()).isEqualTo(ScriptedStrategy.signals("....B.S..B"));
@@ -142,7 +143,7 @@ class DonchianBreakoutStrategyTest {
     calculator.define(ChannelBound.LOWER, 2, series(null, 9.0, 9.0, 9.0));
 
     StrategySignals result =
-        strategy.evaluate(candlesClosingAt(new double[] {10, 10, 11, 9}), parameters(2, 2));
+        strategy.evaluate(TestCandles.closingAt(new double[] {10, 10, 11, 9}), parameters(2, 2));
 
     // t1: 10 no supera 10; t3: 9 no cae por debajo de 9.
     assertThat(result.signals()).isEqualTo(ScriptedStrategy.signals("..B."));
@@ -154,7 +155,7 @@ class DonchianBreakoutStrategyTest {
     calculator.define(ChannelBound.LOWER, 2, series(null, 9.0, 9.0, 9.0));
 
     StrategySignals result =
-        strategy.evaluate(candlesClosingAt(new double[] {10, 8, 7, 6}), parameters(2, 2));
+        strategy.evaluate(TestCandles.closingAt(new double[] {10, 8, 7, 6}), parameters(2, 2));
 
     assertThat(result.signals()).containsOnly(Signal.NONE);
   }
@@ -165,7 +166,7 @@ class DonchianBreakoutStrategyTest {
     calculator.define(ChannelBound.LOWER, 2, series(null, 5.0, 5.0, 5.0));
 
     StrategySignals result =
-        strategy.evaluate(candlesClosingAt(new double[] {10, 11, 12, 13}), parameters(2, 2));
+        strategy.evaluate(TestCandles.closingAt(new double[] {10, 11, 12, 13}), parameters(2, 2));
 
     assertThat(result.signals()).isEqualTo(ScriptedStrategy.signals(".B.."));
   }
@@ -176,7 +177,8 @@ class DonchianBreakoutStrategyTest {
     calculator.define(ChannelBound.LOWER, 4, series(null, null, null, null, 9.0, 9.0));
 
     StrategySignals result =
-        strategy.evaluate(candlesClosingAt(new double[] {50, 50, 11, 5, 5, 5}), parameters(2, 4));
+        strategy.evaluate(
+            TestCandles.closingAt(new double[] {50, 50, 11, 5, 5, 5}), parameters(2, 4));
 
     // t0–t1: sin canal superior aunque el cierre sea alto; t3: sin canal inferior aunque caiga.
     assertThat(result.signals()).isEqualTo(ScriptedStrategy.signals("..B.S."));
@@ -246,7 +248,7 @@ class DonchianBreakoutStrategyTest {
   @Test
   void same_inputs_give_identical_signals() {
     defineWorkedExample();
-    List<Candle> candles = candlesClosingAt(WORKED_CLOSES);
+    List<Candle> candles = TestCandles.closingAt(WORKED_CLOSES);
     StrategyParameters parameters = parameters(WORKED_ENTRY, WORKED_EXIT);
 
     StrategySignals first = strategy.evaluate(candles, parameters);
@@ -264,7 +266,7 @@ class DonchianBreakoutStrategyTest {
     BacktestResult result =
         new BacktestEngine()
             .run(
-                candlesClosingAt(WORKED_CLOSES),
+                TestCandles.closingAt(WORKED_CLOSES),
                 strategy,
                 parameters(WORKED_ENTRY, WORKED_EXIT),
                 new BacktestSettings(10_000.0, 0.0));
@@ -296,14 +298,6 @@ class DonchianBreakoutStrategyTest {
     return StrategyParameters.resolve(strategy.descriptor(), Map.of());
   }
 
-  private static List<Candle> candlesClosingAt(double[] closes) {
-    double[][] openClose = new double[closes.length][];
-    for (int i = 0; i < closes.length; i++) {
-      openClose[i] = new double[] {closes[i], closes[i]};
-    }
-    return TestCandles.of(openClose);
-  }
-
   private static List<Candle> randomWalk(int count, long seed) {
     SeededRandomProvider random = new SeededRandomProvider(seed);
     double[] closes = new double[count];
@@ -311,7 +305,7 @@ class DonchianBreakoutStrategyTest {
     for (int t = 1; t < count; t++) {
       closes[t] = closes[t - 1] * Math.exp(0.02 * random.nextGaussian());
     }
-    return candlesClosingAt(closes);
+    return TestCandles.closingAt(closes);
   }
 
   private static List<Double> series(Double... values) {

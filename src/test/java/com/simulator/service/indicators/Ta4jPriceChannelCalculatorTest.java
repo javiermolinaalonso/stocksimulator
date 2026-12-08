@@ -131,7 +131,7 @@ class Ta4jPriceChannelCalculatorTest {
             strategy.descriptor(), Map.of("entryWindow", "3", "exitWindow", "2"));
 
     StrategySignals result =
-        strategy.evaluate(candlesClosingAt(10, 11, 12, 11, 13, 12, 10, 9, 11, 14), parameters);
+        strategy.evaluate(TestCandles.closingAt(10, 11, 12, 11, 13, 12, 10, 9, 11, 14), parameters);
 
     assertThat(result.signals()).isEqualTo(ScriptedStrategy.signals("....B.S..B"));
     assertThat(result.indicators())
@@ -144,14 +144,6 @@ class Ta4jPriceChannelCalculatorTest {
 
   private static List<Candle> candles() {
     return TestCandles.ohlc(ROWS);
-  }
-
-  private static List<Candle> candlesClosingAt(double... closes) {
-    double[][] openClose = new double[closes.length][];
-    for (int i = 0; i < closes.length; i++) {
-      openClose[i] = new double[] {closes[i], closes[i]};
-    }
-    return TestCandles.of(openClose);
   }
 
   private static List<Double> series(Double... values) {

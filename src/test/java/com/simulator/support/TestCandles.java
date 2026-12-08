@@ -39,6 +39,15 @@ public final class TestCandles {
     return List.copyOf(candles);
   }
 
+  // Una vela por cierre con apertura = cierre, para estrategias que solo miran cierres.
+  public static List<Candle> closingAt(double... closes) {
+    double[][] openClose = new double[closes.length][];
+    for (int i = 0; i < closes.length; i++) {
+      openClose[i] = new double[] {closes[i], closes[i]};
+    }
+    return of(openClose);
+  }
+
   public static List<Candle> flat(int count, double price) {
     double[][] openClose = new double[count][];
     for (int i = 0; i < count; i++) {
