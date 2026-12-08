@@ -28,6 +28,26 @@ public final class TestCandles {
     return List.copyOf(candles);
   }
 
+  // Cada fila es {open, high, low, close}; el llamador garantiza las invariantes de vela.
+  public static List<Candle> ohlc(double[][] rows) {
+    List<Candle> candles = new ArrayList<>(rows.length);
+    for (int i = 0; i < rows.length; i++) {
+      double[] row = rows[i];
+      candles.add(
+          new Candle(TestSimulations.START.plusDays(i), row[0], row[1], row[2], row[3], VOLUME));
+    }
+    return List.copyOf(candles);
+  }
+
+  // Una vela por cierre con apertura = cierre, para estrategias que solo miran cierres.
+  public static List<Candle> closingAt(double... closes) {
+    double[][] openClose = new double[closes.length][];
+    for (int i = 0; i < closes.length; i++) {
+      openClose[i] = new double[] {closes[i], closes[i]};
+    }
+    return of(openClose);
+  }
+
   public static List<Candle> flat(int count, double price) {
     double[][] openClose = new double[count][];
     for (int i = 0; i < count; i++) {

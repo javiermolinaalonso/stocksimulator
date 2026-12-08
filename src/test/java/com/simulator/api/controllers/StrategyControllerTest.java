@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Map;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -100,5 +102,34 @@ class StrategyControllerTest {
 
     List<String> listedIds = JsonPath.read(body, "$[*].id");
     assertThat(listedIds).isNotEmpty().containsExactlyElementsOf(registeredIds);
+  }
+
+  @Test
+  void lists_donchian_breakout_after_moving_average_crossover() throws Exception {
+    mockMvc
+        .perform(get("/api/v1/strategies"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(2))
+        .andExpect(jsonPath("$[0].id").value("ma-crossover"))
+        .andExpect(jsonPath("$[1].id").value("donchian-breakout"))
+        .andExpect(jsonPath("$[1].name").value("Ruptura de canal Donchian"))
+        .andExpect(jsonPath("$[1].parameters.length()").value(2));
+  }
+
+  @ParameterizedTest(name = "{1}")
+  @CsvSource({"0, entryWindow, Entrada, 20", "1, exitWindow, Salida, 10"})
+  void exposes_donchian_window_parameters(int index, String name, String label, String defaultValue)
+      throws Exception {
+    String parameter = "$[1].parameters[" + index + "]";
+    mockMvc
+        .perform(get("/api/v1/strategies"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(parameter + ".name").value(name))
+        .andExpect(jsonPath(parameter + ".label").value(label))
+        .andExpect(jsonPath(parameter + ".type").value("INTEGER"))
+        .andExpect(jsonPath(parameter + ".defaultValue").value(defaultValue))
+        .andExpect(jsonPath(parameter + ".min").value(2))
+        .andExpect(jsonPath(parameter + ".max").value(250))
+        .andExpect(jsonPath(parameter + ".options").isEmpty());
   }
 }

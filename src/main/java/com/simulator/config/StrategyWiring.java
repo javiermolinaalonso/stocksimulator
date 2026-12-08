@@ -1,12 +1,15 @@
 package com.simulator.config;
 
 import com.simulator.domain.indicator.MovingAverageCalculator;
+import com.simulator.domain.indicator.PriceChannelCalculator;
 import com.simulator.domain.strategy.TradingStrategy;
+import com.simulator.domain.strategy.donchian.DonchianBreakoutStrategy;
 import com.simulator.domain.strategy.movingaverage.MovingAverageCrossoverStrategy;
 import com.simulator.service.BacktestService;
 import com.simulator.service.SimulationService;
 import com.simulator.service.StrategyCatalog;
 import com.simulator.service.indicators.Ta4jMovingAverageCalculator;
+import com.simulator.service.indicators.Ta4jPriceChannelCalculator;
 import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -23,6 +26,16 @@ public class StrategyWiring {
   MovingAverageCrossoverStrategy movingAverageCrossoverStrategy(
       MovingAverageCalculator calculator) {
     return new MovingAverageCrossoverStrategy(calculator);
+  }
+
+  @Bean
+  PriceChannelCalculator priceChannelCalculator() {
+    return new Ta4jPriceChannelCalculator();
+  }
+
+  @Bean
+  DonchianBreakoutStrategy donchianBreakoutStrategy(PriceChannelCalculator calculator) {
+    return new DonchianBreakoutStrategy(calculator);
   }
 
   @Bean

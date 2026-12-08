@@ -497,4 +497,43 @@ class StrategySimulationControllerTest {
 
     assertThat(storedSimulations()).isEqualTo(before);
   }
+
+  private static String donchian(String parameters) {
+    return replacing("\"ma-crossover\"", "\"donchian-breakout\"")
+        .replace("\"parameters\":{}", "\"parameters\":" + parameters);
+  }
+
+  @Test
+  void simulates_donchian_breakout_scenarios() throws Exception {
+    simulate(donchian("{}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.scenarioCount").value(PATHS))
+        .andExpect(jsonPath("$.scenarios.length()").value(PATHS));
+  }
+
+  @Test
+  void donchian_scenario_detail_has_channel_lines() throws Exception {
+    scenario(SCENARIO, donchian("{}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.indicators.length()").value(2))
+        .andExpect(jsonPath("$.indicators[0].label").value("Máximo 20"))
+        .andExpect(jsonPath("$.indicators[1].label").value("Mínimo 10"))
+        .andExpect(jsonPath("$.indicators[0].values.length()").value(DAYS))
+        .andExpect(jsonPath("$.indicators[1].values.length()").value(DAYS));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(strings = {"", "/scenarios/0"})
+  void rejects_donchian_window_without_enough_sessions(String endpoint) throws Exception {
+    mockMvc
+        .perform(
+            post(STRATEGY_SIMULATIONS + endpoint)
+                .contentType(APPLICATION_JSON)
+                .content(donchian("{\"entryWindow\":\"60\"}")))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value(INVALID_PARAMETERS))
+        .andExpect(jsonPath("$.parameter").value("entryWindow"))
+        .andExpect(jsonPath("$.detail").value("No hay suficientes sesiones para esta ventana"));
+  }
 }

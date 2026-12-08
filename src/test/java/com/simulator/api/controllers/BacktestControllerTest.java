@@ -305,4 +305,91 @@ class BacktestControllerTest {
         .andExpect(content().contentTypeCompatibleWith(APPLICATION_PROBLEM_JSON))
         .andExpect(jsonPath("$.title").value("Escenario no encontrado"));
   }
+
+  private static String forStrategy(String strategyId, String parameters) {
+    return withParameters(parameters).replace("\"ma-crossover\"", "\"" + strategyId + "\"");
+  }
+
+  // La primera línea con valor está en t = ventana (Donchian, sesiones anteriores) o en t =
+  // ventana - 1 (medias, incluye t): la columna «warm-up» es ese primer índice con valor.
+  @ParameterizedTest(name = "{0}")
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "ma-crossover      | SMA 7      | 6  | SMA 21     | 20",
+        "donchian-breakout | Máximo 20  | 20 | Mínimo 10  | 10"
+      })
+  void runs_strategy_with_defaults(
+      String strategyId, String firstLabel, int firstWarmUp, String secondLabel, int secondWarmUp)
+      throws Exception {
+    String body =
+        bodyOf(
+            backtest(forStrategy(strategyId, "{}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.strategyId").value(strategyId))
+                .andExpect(jsonPath("$.indicators.length()").value(2))
+                .andExpect(jsonPath("$.indicators[0].label").value(firstLabel))
+                .andExpect(jsonPath("$.indicators[1].label").value(secondLabel))
+                .andExpect(jsonPath("$.indicators[0].values.length()").value(DAYS))
+                .andExpect(jsonPath("$.indicators[1].values.length()").value(DAYS))
+                .andExpect(
+                    jsonPath("$.indicators[0].values[%d]", firstWarmUp - 1)
+                        .value(Matchers.nullValue()))
+                .andExpect(jsonPath("$.indicators[0].values[%d]", firstWarmUp).isNumber())
+                .andExpect(
+                    jsonPath("$.indicators[1].values[%d]", secondWarmUp - 1)
+                        .value(Matchers.nullValue()))
+                .andExpect(jsonPath("$.indicators[1].values[%d]", secondWarmUp).isNumber()));
+
+    List<Object> trades = JsonPath.read(body, "$.trades");
+    assertThat(trades).hasSize((Integer) JsonPath.read(body, "$.metrics.tradeCount"));
+  }
+
+  // Ventanas mínimas sobre 60 sesiones con volatilidad del 25 %: la semilla 42 da rupturas y
+  // cruces.
+  @ParameterizedTest(name = "{0}")
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "ma-crossover      | {\"shortWindow\":\"2\",\"longWindow\":\"3\"}",
+        "donchian-breakout | {\"entryWindow\":\"2\",\"exitWindow\":\"2\"}"
+      })
+  void strategy_with_short_windows_lists_trades(String strategyId, String parameters)
+      throws Exception {
+    String body = bodyOf(backtest(forStrategy(strategyId, parameters)).andExpect(status().isOk()));
+
+    List<Map<String, Object>> trades = JsonPath.read(body, "$.trades");
+    assertThat(trades).isNotEmpty().hasSize((Integer) JsonPath.read(body, "$.metrics.tradeCount"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"donchian-breakout"})
+  void same_strategy_request_returns_identical_body(String strategyId) throws Exception {
+    String request = forStrategy(strategyId, "{}");
+
+    String first = bodyOf(backtest(request).andExpect(status().isOk()));
+    String second = bodyOf(backtest(request).andExpect(status().isOk()));
+
+    assertThat(second).isEqualTo(first);
+  }
+
+  @ParameterizedTest(name = "{0}={1}")
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "entryWindow | 251 | Debe estar entre 2 y 250",
+        "exitWindow  | 1   | Debe estar entre 2 y 250",
+        "exitWindow  | abc | Debe ser un número entero",
+        "entryWindow | 60  | No hay suficientes sesiones para esta ventana",
+        "exitWindow  | 60  | No hay suficientes sesiones para esta ventana"
+      })
+  void rejects_invalid_donchian_window(String parameter, String value, String detail)
+      throws Exception {
+    backtest(forStrategy("donchian-breakout", "{\"" + parameter + "\":\"" + value + "\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value(INVALID_PARAMETERS))
+        .andExpect(jsonPath("$.parameter").value(parameter))
+        .andExpect(jsonPath("$.detail").value(detail));
+  }
 }
