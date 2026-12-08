@@ -28,6 +28,17 @@ public final class TestCandles {
     return List.copyOf(candles);
   }
 
+  // Cada fila es {open, high, low, close}; el llamador garantiza las invariantes de vela.
+  public static List<Candle> ohlc(double[][] rows) {
+    List<Candle> candles = new ArrayList<>(rows.length);
+    for (int i = 0; i < rows.length; i++) {
+      double[] row = rows[i];
+      candles.add(
+          new Candle(TestSimulations.START.plusDays(i), row[0], row[1], row[2], row[3], VOLUME));
+    }
+    return List.copyOf(candles);
+  }
+
   public static List<Candle> flat(int count, double price) {
     double[][] openClose = new double[count][];
     for (int i = 0; i < count; i++) {
