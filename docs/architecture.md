@@ -30,7 +30,7 @@ flowchart LR
 | `api` | HTTP: controllers, DTOs, validación de entrada, errores | `service`, `domain` |
 | `service` | Casos de uso, orquestación, transacciones | `domain`, `persistence` |
 | `domain` | Modelo, motor Monte Carlo, eventos, calendario | **nada** (solo JDK) |
-| `persistence` | Implementaciones de repositorios | `domain` |
+| `persistence` | Implementaciones de repositorios y adaptadores de salida (ADR 0005) | `domain` |
 | `config` | `@Configuration`, properties, beans | todas |
 
 Reglas que ArchUnit hace cumplir:
@@ -76,6 +76,7 @@ El motor recibe una semilla y un `RandomProvider`; nunca lee el reloj ni genera 
 | Una fórmula, proceso estocástico o tipo del modelo | `domain/engine` o `domain/model` |
 | Un `@Bean`, property o filtro web | `config` |
 | Un repositorio (JPA, in-memory) | `persistence` |
+| Un cliente de un servicio externo (ADR 0005) | `persistence/<proveedor>` |
 | Un test de arquitectura | `src/test/java/com/simulator` |
 
 ## Contrato de API
