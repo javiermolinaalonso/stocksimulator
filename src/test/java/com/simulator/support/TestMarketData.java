@@ -1,5 +1,6 @@
 package com.simulator.support;
 
+import com.simulator.domain.market.MarketHistory;
 import com.simulator.domain.market.MarketSession;
 import com.simulator.domain.model.Candle;
 import java.time.LocalDate;
@@ -29,6 +30,10 @@ public final class TestMarketData {
           new Candle(LocalDate.of(2025, 1, 8), 106.0, 112.0, 104.0, 110.0, 0L));
 
   private TestMarketData() {}
+
+  public static MarketHistory history(String symbol) {
+    return new MarketHistory(symbol, "Apple Inc.", "USD", AAPL_SESSIONS);
+  }
 
   public static MarketSession session(
       LocalDate date,
