@@ -9,8 +9,15 @@ type DeepRequired<T> = T extends (infer U)[]
     : T;
 
 export type SimulationRequest = Schemas["SimulationRequestDto"];
-export type SimulationResponse = DeepRequired<Schemas["SimulationResponseDto"]>;
-export type SimulationSummary = DeepRequired<Schemas["SimulationSummaryDto"]>;
+// Temporal: se excluyen source y market para que el typecheck no se rompa al regenerar el contrato (#67). Lo revierte #69.
+export type SimulationResponse = Omit<
+  DeepRequired<Schemas["SimulationResponseDto"]>,
+  "source" | "market"
+>;
+export type SimulationSummary = Omit<
+  DeepRequired<Schemas["SimulationSummaryDto"]>,
+  "source" | "market"
+>;
 export type Candle = DeepRequired<Schemas["CandleDto"]>;
 
 export type StrategyParameter = Omit<
