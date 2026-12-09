@@ -3,6 +3,7 @@ package com.simulator.domain.statistics;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.within;
+import static org.assertj.core.api.Assertions.withinPercentage;
 
 import com.simulator.domain.model.Candle;
 import com.simulator.support.TestCandles;
@@ -18,12 +19,6 @@ class RealizedStatisticsTest {
   // Los resultados son fracciones de orden 1 obtenidas con pow/log/sqrt sobre unos cientos de
   // cierres; el error de redondeo acumulado queda varios órdenes por debajo de 1e-12.
   private static final Offset<Double> TOLERANCE = within(1e-12);
-
-  // La rentabilidad de la fixture ronda 48,8: (110/105)^84 amplifica el error relativo del
-  // cociente unas 84 veces, así que se exige precisión relativa ~2e-11 en lugar de 1e-12 absoluto.
-  private static final Offset<Double> LARGE_RETURN_TOLERANCE = within(1e-9);
-
-  private static final double[] FIXTURE_CLOSES = {105.0, 102.0, 106.0, 110.0};
 
   private static List<Candle> closes(double... closes) {
     double[][] openClose = new double[closes.length][];
@@ -77,6 +72,20 @@ class RealizedStatisticsTest {
   }
 
   @Test
+  void annualized_return_is_empty_when_it_overflows() {
+    // 2 sesiones → exponente 252: 20^252 ≈ 1e327 supera Double.MAX_VALUE (≈ 1,8e308).
+    assertThat(RealizedStatistics.annualizedReturn(closes(1.0, 20.0))).isEmpty();
+  }
+
+  @Test
+  void annualized_return_keeps_large_finite_values() {
+    // 1,1^252 − 1 ≈ 2,6e10: grande pero finito. El exponente 252 amplifica el error relativo del
+    // cociente hasta ~3e-14; con esta magnitud solo tiene sentido una tolerancia relativa (1e-11).
+    assertThat(RealizedStatistics.annualizedReturn(closes(100.0, 110.0)))
+        .hasValueCloseTo(Math.pow(1.1, 252) - 1.0, withinPercentage(1e-9));
+  }
+
+  @Test
   void volatility_of_alternating_log_returns() {
     // Rendimientos +0,01, −0,01, +0,01, −0,01: media 0, varianza muestral 4·0,0001/3.
     double up = 100.0 * Math.exp(0.01);
@@ -104,7 +113,7 @@ class RealizedStatisticsTest {
   void uses_only_close_prices() {
     // AAPL_CANDLES tiene open ≠ close y mechas amplias; con open = high = low = close salen igual.
     List<Candle> withWicks = TestMarketData.AAPL_CANDLES;
-    List<Candle> closesOnly = closes(FIXTURE_CLOSES);
+    List<Candle> closesOnly = closes(withWicks.stream().mapToDouble(Candle::close).toArray());
 
     assertThat(RealizedStatistics.annualizedReturn(withWicks))
         .isEqualTo(RealizedStatistics.annualizedReturn(closesOnly));
@@ -119,9 +128,11 @@ class RealizedStatisticsTest {
     List<Candle> candles = TestMarketData.AAPL_CANDLES;
 
     assertThat(RealizedStatistics.annualizedReturn(candles))
-        .hasValueCloseTo(48.783385971121234, LARGE_RETURN_TOLERANCE);
+        .hasValueCloseTo(
+            TestMarketData.AAPL_ANNUALIZED_RETURN, within(TestMarketData.RETURN_TOLERANCE));
     assertThat(RealizedStatistics.annualizedVolatility(candles))
-        .hasValueCloseTo(0.6117988008864013, TOLERANCE);
+        .hasValueCloseTo(
+            TestMarketData.AAPL_ANNUALIZED_VOLATILITY, within(TestMarketData.VOLATILITY_TOLERANCE));
   }
 
   @Test

@@ -21,7 +21,10 @@ public final class RealizedStatistics {
     }
     double growth = candles.getLast().close() / candles.getFirst().close();
     double periodsPerYear = (double) TRADING_DAYS_PER_YEAR / (sessions - 1);
-    return OptionalDouble.of(Math.pow(growth, periodsPerYear) - 1);
+    double annualized = Math.pow(growth, periodsPerYear) - 1;
+    // Con pocas sesiones y un salto grande la potencia desborda; un valor no finito no se puede
+    // representar en la API, así que la métrica queda vacía como con menos de dos sesiones.
+    return Double.isFinite(annualized) ? OptionalDouble.of(annualized) : OptionalDouble.empty();
   }
 
   // Desviación muestral (divisor m − 1), la misma que la serie móvil de web/src/volatility.ts,
