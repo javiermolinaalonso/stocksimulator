@@ -10,21 +10,12 @@ type DeepRequired<T> = T extends (infer U)[]
 
 export type SimulationRequest = Schemas["SimulationRequestDto"];
 export type TickerImportRequest = Schemas["TickerImportRequestDto"];
-// springdoc no marca como nullable market ni sus métricas aunque el backend las devuelve null.
-export type MarketData = Omit<
-  DeepRequired<Schemas["MarketDataDto"]>,
-  "currency" | "annualizedReturn" | "annualizedVolatility"
-> & {
-  currency: string | null;
-  annualizedReturn: number | null;
-  annualizedVolatility: number | null;
-};
+export type MarketData = DeepRequired<Schemas["MarketDataDto"]>;
+// openapi-typescript descarta el null de `market` porque el schema lo declara junto a un $ref.
 export type SimulationResponse = Omit<DeepRequired<Schemas["SimulationResponseDto"]>, "market"> & {
   market: MarketData | null;
 };
-export type SimulationSummary = Omit<DeepRequired<Schemas["SimulationSummaryDto"]>, "market"> & {
-  market: MarketData | null;
-};
+export type SimulationSummary = DeepRequired<Schemas["SimulationSummaryDto"]>;
 export type AssetSource = SimulationSummary["source"];
 export type Candle = DeepRequired<Schemas["CandleDto"]>;
 
