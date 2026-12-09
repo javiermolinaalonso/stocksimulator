@@ -167,6 +167,70 @@ class HistogramTest {
     assertThat(bins).allSatisfy(bin -> assertThat(bin.positiveCount()).isBetween(0, bin.count()));
   }
 
+  // k = min(máximo, ceil(√n)): √2519 = 50.19 → 51, recortado a 50; √252 = 15.87 → 16;
+  // √20 = 4.47 → 5; √1 → 1.
+  @ParameterizedTest
+  @CsvSource({"2519, 50, 50", "252, 50, 16", "20, 50, 5", "1, 50, 1"})
+  void bin_count_with_custom_maximum(int n, int maxBins, int expected) {
+    assertThat(Histogram.binCount(n, maxBins)).isEqualTo(expected);
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {0, -1})
+  void bin_count_rejects_non_positive_maximum(int maxBins) {
+    assertThatThrownBy(() -> Histogram.binCount(10, maxBins))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void bin_count_with_custom_maximum_rejects_zero_values() {
+    assertThatThrownBy(() -> Histogram.binCount(0, 50))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {1, 99, 2519})
+  void default_bin_count_keeps_its_maximum_of_ten(int n) {
+    assertThat(Histogram.binCount(n)).isEqualTo(Histogram.binCount(n, Histogram.MAX_BINS));
+  }
+
+  @Test
+  void splits_into_the_requested_number_of_bins() {
+    // 4 tramos de ancho 1 (exacto): 3 cae en el borde interior y pasa a la derecha; 4 es el máximo.
+    Histogram histogram = Histogram.of(List.of(0.0, 1.0, 2.0, 3.0, 4.0), 4);
+
+    assertEdges(histogram, 0.0, 1.0, 2.0, 3.0, 4.0);
+    assertThat(counts(histogram)).containsExactly(1, 1, 1, 2);
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {1, 4, 50, 100})
+  void default_histogram_uses_the_default_bin_count(int n) {
+    List<Double> values = gaussianSample(n);
+
+    assertThat(Histogram.of(values)).isEqualTo(Histogram.of(values, Histogram.binCount(n)));
+  }
+
+  @Test
+  void identical_values_form_a_single_bin_whatever_is_requested() {
+    assertThat(Histogram.of(List.of(2.0, 2.0, 2.0), 5))
+        .isEqualTo(new Histogram(List.of(new HistogramBin(2.0, 2.0, 3, 3))));
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {0, -1})
+  void rejects_non_positive_bin_count(int bins) {
+    assertThatThrownBy(() -> Histogram.of(List.of(0.0, 1.0, 2.0), bins))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @ParameterizedTest
+  @ValueSource(doubles = {Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY})
+  void custom_bin_count_rejects_non_finite_values(double nonFinite) {
+    assertThatThrownBy(() -> Histogram.of(List.of(1.0, nonFinite, 2.0), 5))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
   @Test
   void rejects_empty_values() {
     assertThatThrownBy(() -> Histogram.of(List.of())).isInstanceOf(IllegalArgumentException.class);
