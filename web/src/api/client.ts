@@ -9,6 +9,7 @@ type DeepRequired<T> = T extends (infer U)[]
     : T;
 
 export type SimulationRequest = Schemas["SimulationRequestDto"];
+export type TickerImportRequest = Schemas["TickerImportRequestDto"];
 // Temporal: se excluyen source y market para que el typecheck no se rompa al regenerar el contrato (#67). Lo revierte #69.
 export type SimulationResponse = Omit<
   DeepRequired<Schemas["SimulationResponseDto"]>,
@@ -118,6 +119,14 @@ export function runStrategyScenario(
   body: StrategySimulationRequest,
 ): Promise<StrategyScenarioDetail> {
   return request<StrategyScenarioDetail>(`/api/v1/strategy-simulations/scenarios/${index}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function importTicker(body: TickerImportRequest): Promise<SimulationResponse> {
+  return request<SimulationResponse>("/api/v1/ticker-imports", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),

@@ -1,4 +1,4 @@
-export type ViewId = "acciones" | "estrategias";
+export type ViewId = "acciones" | "estrategias" | "reales";
 
 export const DEFAULT_VIEW: ViewId = "acciones";
 
@@ -13,5 +13,8 @@ export function viewFromHash(hash: string): ViewId {
     return DEFAULT_VIEW;
   }
   const path = hash.slice(PREFIX.length).replace(/\/$/, "");
-  return path === "estrategias" ? "estrategias" : DEFAULT_VIEW;
+  if (path === "estrategias" || path === "reales") {
+    return path;
+  }
+  return DEFAULT_VIEW;
 }

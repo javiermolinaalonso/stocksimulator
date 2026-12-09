@@ -1366,6 +1366,16 @@ body {
   outline-color: var(--text);
 }
 
+/* ---------- Import form ---------- */
+
+.import-form input[name="ticker"] {
+  text-transform: uppercase;
+}
+
+.import-form input[name="ticker"]::placeholder {
+  text-transform: none;
+}
+
 /* ---------- Strategy simulation view ---------- */
 
 .strategy-view {

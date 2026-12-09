@@ -2,6 +2,7 @@ import {
   ApiError,
   createSimulation,
   getSimulation,
+  importTicker,
   listSimulations,
   listStrategies,
   runBacktest,
@@ -9,6 +10,7 @@ import {
   type SimulationRequest,
   type SimulationResponse,
   type SimulationSummary,
+  type TickerImportRequest,
 } from "./api/client";
 import { buildOverlay, type ChartOverlay } from "./backtest/chart-overlay";
 import { backtestErrorMessage } from "./backtest/presentation";
@@ -24,6 +26,8 @@ import {
 import { createBacktestResults } from "./components/backtest-results";
 import { createChartPanel } from "./components/chart-panel";
 import { createCreateForm } from "./components/create-form";
+import { createImportForm } from "./components/import-form";
+import { importFieldError } from "./imports/params";
 import { createStatsPanel } from "./components/stats";
 import { createStrategyDialog } from "./components/strategy-dialog";
 import { createWatchlist } from "./components/watchlist";
@@ -48,6 +52,7 @@ export function mountApp(root: HTMLElement): void {
         <nav class="view-tabs" data-role="views" aria-label="Vistas">
           <a class="view-tab" data-view="acciones" href="${hashFor("acciones")}">Acciones</a>
           <a class="view-tab" data-view="estrategias" href="${hashFor("estrategias")}">Estrategias</a>
+          <a class="view-tab" data-view="reales" href="${hashFor("reales")}">Reales</a>
         </nav>
         <nav class="design-switcher" data-role="designs" aria-label="Elegir diseño"></nav>
       </header>
@@ -125,6 +130,9 @@ export function mountApp(root: HTMLElement): void {
   const form = createCreateForm((request) => {
     void submit(request);
   });
+  const importForm = createImportForm((request) => {
+    void submitImport(request);
+  });
 
   const strategyDialog = createStrategyDialog({
     onRun: (request) => {
@@ -153,8 +161,11 @@ export function mountApp(root: HTMLElement): void {
   workspace.after(strategyView.element);
 
   function applyView(view: ViewId): void {
-    hero.hidden = view !== "acciones";
-    workspace.hidden = view !== "acciones";
+    const showsWorkspace = view === "acciones" || view === "reales";
+    hero.hidden = !showsWorkspace;
+    workspace.hidden = !showsWorkspace;
+    form.element.hidden = view !== "acciones";
+    importForm.element.hidden = view !== "reales";
     strategyView.element.hidden = view !== "estrategias";
     for (const tab of root.querySelectorAll<HTMLElement>("[data-view]")) {
       if (tab.dataset.view === view) {
@@ -163,7 +174,7 @@ export function mountApp(root: HTMLElement): void {
         tab.removeAttribute("aria-current");
       }
     }
-    if (view === "acciones") {
+    if (showsWorkspace) {
       chartPanel.redraw();
     }
   }
@@ -172,7 +183,7 @@ export function mountApp(root: HTMLElement): void {
 
   workspace.insertBefore(chartPanel.element, sidePanel);
   watchlistSlot.append(watchlist.element);
-  formSlot.append(form.element);
+  formSlot.append(form.element, importForm.element);
   statsSlot.append(stats.element);
 
   for (const design of DESIGNS) {
@@ -229,6 +240,36 @@ export function mountApp(root: HTMLElement): void {
       form.showError(messageOf(error));
     } finally {
       form.setBusy(false);
+    }
+  }
+
+  async function submitImport(request: TickerImportRequest): Promise<void> {
+    importForm.setBusy(true, request.ticker);
+    importForm.clearErrors();
+    try {
+      const created = await importTicker(request);
+      selectedId = created.id;
+      renderDetail(created);
+      await refreshList();
+      if (created.ticker !== request.ticker) {
+        showToast(`El ticker ${request.ticker} ya existía: se guardó como ${created.ticker}.`);
+      }
+    } catch (error) {
+      const fieldError =
+        error instanceof ApiError
+          ? importFieldError({
+              status: error.status,
+              message: error.message,
+              ...(error.parameter === undefined ? {} : { parameter: error.parameter }),
+            })
+          : null;
+      if (fieldError === null) {
+        importForm.showError(messageOf(error));
+      } else {
+        importForm.showFieldError(fieldError.field, fieldError.message);
+      }
+    } finally {
+      importForm.setBusy(false);
     }
   }
 

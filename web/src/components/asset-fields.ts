@@ -89,7 +89,7 @@ function differentSeed(current: number): number {
   return next === current ? (next + 1) % 1_000_000 : next;
 }
 
-function todayIso(): string {
+export function todayIso(): string {
   const now = new Date();
   const offset = now.getTimezoneOffset() * 60_000;
   return new Date(now.getTime() - offset).toISOString().slice(0, 10);
