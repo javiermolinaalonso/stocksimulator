@@ -51,6 +51,20 @@ class ArchitectureTest {
     rule.check(CLASSES);
   }
 
+  // ADR 0005: el HttpClient del JDK queda aislado en el adaptador de Yahoo Finance.
+  @Test
+  void only_the_yahoo_adapter_uses_the_jdk_http_client() {
+    ArchRule rule =
+        noClasses()
+            .that()
+            .resideOutsideOfPackage("com.simulator.persistence.yahoo..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAPackage("java.net.http..");
+
+    rule.check(CLASSES);
+  }
+
   @Test
   void transfer_objects_are_named_dto_and_live_in_request_or_response() {
     ArchRule namedDto =
