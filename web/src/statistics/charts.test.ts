@@ -142,7 +142,9 @@ describe("formatCorrelation", () => {
     const geometry = correlogramGeometry(correlogram(), 300, 200);
 
     expect(geometry.bars.map((bar) => bar.label)).toEqual(
-      correlogram().points.map((point) => `Retardo ${point.lag}: ${formatCorrelation(point.value)}`),
+      correlogram().points.map(
+        (point) => `Retardo ${point.lag}: ${formatCorrelation(point.value)}`,
+      ),
     );
   });
 });
