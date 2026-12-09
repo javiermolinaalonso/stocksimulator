@@ -219,6 +219,75 @@ class TwelveDataResponseParserTest {
             TickerNotInPlanException.class, error -> assertThat(error.symbol()).isEqualTo("SAN"));
   }
 
+  // ADR 0006: fuera del plan es un 404 cuyo mensaje contiene «available starting with», sin
+  // distinguir mayúsculas; la palabra «plan» no es la señal.
+  @ParameterizedTest(name = "{0} with HTTP {1}")
+  @MethodSource("notInPlanBodies")
+  void not_in_plan_is_detected_by_available_starting_with(
+      String description, int httpStatus, String body) {
+    assertThatThrownBy(() -> parser.parse("SAN", httpStatus, body))
+        .isInstanceOfSatisfying(
+            TickerNotInPlanException.class, error -> assertThat(error.symbol()).isEqualTo("SAN"));
+  }
+
+  static Stream<Arguments> notInPlanBodies() {
+    return Stream.of(
+            notInPlanBody("lower case", "available starting with"),
+            notInPlanBody("mixed case", "Available Starting With"))
+        .flatMap(cases -> cases);
+  }
+
+  private static Stream<Arguments> notInPlanBody(String description, String marker) {
+    String body =
+        "{\"code\":404,\"message\":\"This symbol is "
+            + marker
+            + " Grow. Consider upgrading your API Key now at https://twelvedata.com/pricing\","
+            + "\"status\":\"error\"}";
+    return Stream.of(Arguments.of(description, 200, body), Arguments.of(description, 404, body));
+  }
+
+  @Test
+  void a_not_found_mentioning_plan_is_an_unknown_ticker() {
+    String body =
+        """
+        {"code":404,"message":"**symbol** not found: ZZZZ. Check the explanation of the symbol \
+        parameter.","status":"error"}\
+        """;
+
+    assertThatThrownBy(() -> parser.parse("ZZZZ", 404, body))
+        .isInstanceOfSatisfying(
+            UnknownTickerException.class, error -> assertThat(error.symbol()).isEqualTo("ZZZZ"));
+  }
+
+  // ADR 0006: sin cuerpo de error de Twelve Data, el código es el estado HTTP.
+  @ParameterizedTest(name = "HTTP {0} with body \"{1}\"")
+  @MethodSource("httpStatusWithoutErrorBody")
+  void http_status_is_the_code_when_the_body_is_not_an_error(
+      int httpStatus, String body, Class<?> expected) {
+    assertThatThrownBy(() -> parser.parse("AAPL", httpStatus, body)).isInstanceOf(expected);
+  }
+
+  static Stream<Arguments> httpStatusWithoutErrorBody() {
+    return Stream.of(
+        Arguments.of(429, "", MarketDataRateLimitedException.class),
+        Arguments.of(429, "<html>Too Many Requests</html>", MarketDataRateLimitedException.class),
+        Arguments.of(404, "", UnknownTickerException.class),
+        Arguments.of(500, "{}", MarketDataUnavailableException.class),
+        Arguments.of(400, "", MarketDataUnavailableException.class));
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {200, 400})
+  void a_bad_request_other_than_no_data_is_unavailable(int httpStatus) {
+    String body =
+        """
+        {"code":400,"message":"**start_date** parameter is invalid.","status":"error"}\
+        """;
+
+    assertThatThrownBy(() -> parser.parse("AAPL", httpStatus, body))
+        .isInstanceOf(MarketDataUnavailableException.class);
+  }
+
   // Comprobado con la clave real: un periodo sin datos llega con HTTP 400. Es una ventana vacía,
   // no un error, para que un periodo troceado anterior a la salida a bolsa no falle entero.
   @ParameterizedTest

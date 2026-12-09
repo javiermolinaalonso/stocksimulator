@@ -44,11 +44,10 @@ public final class TwelveDataMarketDataSource implements MarketDataSource {
     if (apiKey.isEmpty()) {
       throw new MarketDataNotConfiguredException("Twelve Data API key is not configured");
     }
-    // end_date deja un día de margen para cubrir el último día pedido.
+    // end_date es exclusivo: se suma un día para incluir el último día pedido.
     LocalDate end = to.plusDays(1);
     List<MarketSession> sessions = new ArrayList<>();
     String currency = null;
-    LocalDate lastDate = null;
     for (LocalDate start = from; start.isBefore(end); ) {
       LocalDate windowEnd = start.plusDays(WINDOW_DAYS);
       if (windowEnd.isAfter(end)) {
@@ -58,13 +57,7 @@ public final class TwelveDataMarketDataSource implements MarketDataSource {
       if (currency == null) {
         currency = page.currency();
       }
-      for (MarketSession session : page.sessions()) {
-        // end_date puede ser inclusivo: el día de empalme llegaría en dos ventanas.
-        if (lastDate == null || session.date().isAfter(lastDate)) {
-          sessions.add(session);
-          lastDate = session.date();
-        }
-      }
+      sessions.addAll(page.sessions());
       start = windowEnd;
     }
     return new MarketHistory(symbol, symbol, currency, sessions);

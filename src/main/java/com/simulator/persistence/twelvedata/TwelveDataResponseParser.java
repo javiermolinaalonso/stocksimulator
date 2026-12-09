@@ -9,6 +9,7 @@ import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -24,17 +25,20 @@ final class TwelveDataResponseParser {
   private static final int TOO_MANY_REQUESTS = 429;
   private static final int OK = 200;
   private static final String NO_DATA_MESSAGE = "No data is available";
-  private static final String PLAN_MESSAGE = "plan";
+  private static final String PLAN_MESSAGE = "available starting with";
 
   private final JsonMapper mapper = JsonMapper.builder().build();
 
   TimeSeriesPage parse(String symbol, int httpStatus, String body) {
     JsonNode root = read(body);
-    if (isError(root)) {
+    if (root != null && isError(root)) {
       return fromError(symbol, root);
     }
     if (httpStatus != OK) {
-      throw unavailable("Twelve Data answered HTTP " + httpStatus);
+      throw fromHttpStatus(symbol, httpStatus);
+    }
+    if (root == null) {
+      throw unavailable("Twelve Data response is not valid JSON");
     }
     JsonNode values = root.path("values");
     if (!values.isArray()) {
@@ -52,8 +56,18 @@ final class TwelveDataResponseParser {
     try {
       return mapper.readTree(body);
     } catch (JacksonException e) {
-      throw unavailable("Twelve Data response is not valid JSON");
+      return null;
     }
+  }
+
+  // Sin cuerpo de error propio (vacío, HTML de un proxy...) manda el estado HTTP.
+  private static RuntimeException fromHttpStatus(String symbol, int httpStatus) {
+    return switch (httpStatus) {
+      case TOO_MANY_REQUESTS ->
+          new MarketDataRateLimitedException("Twelve Data rate limit reached");
+      case NOT_FOUND -> new UnknownTickerException(symbol);
+      default -> unavailable("Twelve Data answered HTTP " + httpStatus);
+    };
   }
 
   private static boolean isError(JsonNode root) {
@@ -71,7 +85,7 @@ final class TwelveDataResponseParser {
         throw unavailable("Twelve Data rejected the request");
       }
       case NOT_FOUND ->
-          throw message.contains(PLAN_MESSAGE)
+          throw message.toLowerCase(Locale.ROOT).contains(PLAN_MESSAGE)
               ? new TickerNotInPlanException(symbol)
               : new UnknownTickerException(symbol);
       case TOO_MANY_REQUESTS ->
