@@ -49,6 +49,16 @@ public final class TestMarketData {
           new Candle(LocalDate.of(2025, 1, 7), 102.0, 106.0, 101.0, 106.0, 1500L),
           new Candle(LocalDate.of(2025, 1, 8), 106.0, 112.0, 104.0, 110.0, 0L));
 
+  // Métricas de AAPL_CANDLES calculadas en #62: (110/105)^(252/3) − 1 y la desviación muestral
+  // de los tres log-rendimientos × √252.
+  public static final double AAPL_ANNUALIZED_RETURN = 48.783385971121234;
+  public static final double AAPL_ANNUALIZED_VOLATILITY = 0.6117988008864013;
+
+  // El exponente 84 amplifica el error relativo de pow; 1e-9 sobre ~48,8 sigue siendo ~2e-11
+  // relativo. La volatilidad no pasa por pow y admite 1e-12.
+  public static final double RETURN_TOLERANCE = 1e-9;
+  public static final double VOLATILITY_TOLERANCE = 1e-12;
+
   private TestMarketData() {}
 
   public static MarketHistory history(String symbol) {

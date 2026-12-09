@@ -2,7 +2,10 @@ package com.simulator.api.handlers;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.simulator.domain.market.MarketDataUnavailableException;
+import com.simulator.domain.market.UnknownTickerException;
 import com.simulator.domain.strategy.InvalidStrategyParameterException;
+import com.simulator.service.exceptions.InvalidTickerImportException;
 import com.simulator.service.exceptions.ScenarioNotFoundException;
 import com.simulator.service.exceptions.SimulationLimitExceededException;
 import com.simulator.service.exceptions.SimulationNotFoundException;
@@ -73,5 +76,45 @@ class GlobalExceptionHandlerTest {
     assertThat(problem.getStatus()).isEqualTo(HttpStatus.NOT_FOUND.value());
     assertThat(problem.getTitle()).isEqualTo("Escenario no encontrado");
     assertThat(problem.getDetail()).isEqualTo("No existe el escenario 3 de este activo");
+  }
+
+  @Test
+  void maps_invalid_ticker_import_to_400_with_parameter() {
+    ProblemDetail problem =
+        handler.handleInvalidTickerImport(
+            new InvalidTickerImportException(
+                "to", "La fecha «hasta» debe ser posterior a «desde»."));
+
+    assertThat(problem.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+    assertThat(problem.getTitle()).isEqualTo("Importación no válida");
+    assertThat(problem.getDetail()).isEqualTo("La fecha «hasta» debe ser posterior a «desde».");
+    assertThat(problem.getProperties()).containsEntry("parameter", "to");
+  }
+
+  @Test
+  void maps_unknown_ticker_to_400_with_ticker_parameter() {
+    ProblemDetail problem = handler.handleUnknownTicker(new UnknownTickerException("ZZZZ"));
+
+    assertThat(problem.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+    assertThat(problem.getTitle()).isEqualTo("Ticker desconocido");
+    assertThat(problem.getDetail()).isEqualTo("No existe el ticker «ZZZZ» en Yahoo Finance");
+    assertThat(problem.getProperties()).containsEntry("parameter", "ticker");
+  }
+
+  @Test
+  void maps_unavailable_market_data_to_502_without_parameter() {
+    ProblemDetail problem =
+        handler.handleMarketDataUnavailable(
+            new MarketDataUnavailableException("HTTP 429", new RuntimeException("rate limited")));
+
+    assertThat(problem.getStatus()).isEqualTo(HttpStatus.BAD_GATEWAY.value());
+    assertThat(problem.getTitle()).isEqualTo("Yahoo Finance no disponible");
+    assertThat(problem.getDetail())
+        .isEqualTo("No se pudo conectar con Yahoo Finance. Inténtalo de nuevo.");
+    // ProblemDetail devuelve null cuando no tiene propiedades; las dos formas valen.
+    assertThat(problem.getProperties())
+        .satisfiesAnyOf(
+            properties -> assertThat(properties).isNull(),
+            properties -> assertThat(properties).doesNotContainKey("parameter"));
   }
 }

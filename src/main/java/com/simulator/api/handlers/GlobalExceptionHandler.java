@@ -1,6 +1,9 @@
 package com.simulator.api.handlers;
 
+import com.simulator.domain.market.MarketDataUnavailableException;
+import com.simulator.domain.market.UnknownTickerException;
 import com.simulator.domain.strategy.InvalidStrategyParameterException;
+import com.simulator.service.exceptions.InvalidTickerImportException;
 import com.simulator.service.exceptions.ScenarioNotFoundException;
 import com.simulator.service.exceptions.SimulationLimitExceededException;
 import com.simulator.service.exceptions.SimulationNotFoundException;
@@ -65,6 +68,33 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(ScenarioNotFoundException.class)
   ProblemDetail handleScenarioNotFound(ScenarioNotFoundException exception) {
     return problem(HttpStatus.NOT_FOUND, "Escenario no encontrado", exception.getMessage());
+  }
+
+  @ExceptionHandler(InvalidTickerImportException.class)
+  ProblemDetail handleInvalidTickerImport(InvalidTickerImportException exception) {
+    ProblemDetail problem =
+        problem(HttpStatus.BAD_REQUEST, "Importación no válida", exception.getMessage());
+    problem.setProperty("parameter", exception.field());
+    return problem;
+  }
+
+  @ExceptionHandler(UnknownTickerException.class)
+  ProblemDetail handleUnknownTicker(UnknownTickerException exception) {
+    ProblemDetail problem =
+        problem(
+            HttpStatus.BAD_REQUEST,
+            "Ticker desconocido",
+            "No existe el ticker «%s» en Yahoo Finance".formatted(exception.symbol()));
+    problem.setProperty("parameter", "ticker");
+    return problem;
+  }
+
+  @ExceptionHandler(MarketDataUnavailableException.class)
+  ProblemDetail handleMarketDataUnavailable(MarketDataUnavailableException exception) {
+    return problem(
+        HttpStatus.BAD_GATEWAY,
+        "Yahoo Finance no disponible",
+        "No se pudo conectar con Yahoo Finance. Inténtalo de nuevo.");
   }
 
   private static ProblemDetail problem(HttpStatus status, String title, String detail) {

@@ -11,4 +11,5 @@ public record SimulationSummaryDto(
     int days,
     double firstClose,
     double lastClose,
-    double changePercent) {}
+    double changePercent,
+    AssetSourceDto source) {}

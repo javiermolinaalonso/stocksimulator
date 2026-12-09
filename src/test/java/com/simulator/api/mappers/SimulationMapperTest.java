@@ -1,15 +1,20 @@
 package com.simulator.api.mappers;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import com.simulator.api.request.SimulationRequestDto;
+import com.simulator.api.response.AssetSourceDto;
 import com.simulator.api.response.CandleDto;
+import com.simulator.api.response.MarketDataDto;
 import com.simulator.api.response.SimulationResponseDto;
 import com.simulator.api.response.SimulationSummaryDto;
+import com.simulator.domain.model.AssetOrigin;
 import com.simulator.domain.model.Candle;
 import com.simulator.domain.model.SimulatedPath;
 import com.simulator.domain.model.SimulationConfig;
 import com.simulator.domain.model.SimulationResult;
+import com.simulator.support.TestMarketData;
 import com.simulator.support.TestSimulations;
 import java.time.LocalDate;
 import java.util.List;
@@ -96,5 +101,91 @@ class SimulationMapperTest {
     assertThat(response.paths().getFirst().index()).isZero();
     assertThat(response.paths().getFirst().candles())
         .containsExactly(new CandleDto(DATE, 100.1235, 101.9877, 99.1111, 100.5556, 1_000L));
+  }
+
+  @Test
+  void summary_reports_simulated_source() {
+    SimulationSummaryDto summary = SimulationMapper.toSummary(generated());
+
+    assertThat(summary.source()).isEqualTo(AssetSourceDto.SIMULATED);
+  }
+
+  @Test
+  void summary_reports_yahoo_source() {
+    SimulationSummaryDto summary =
+        SimulationMapper.toSummary(TestMarketData.imported(TestSimulations.ID, "AAPL"));
+
+    assertThat(summary.source()).isEqualTo(AssetSourceDto.YAHOO_FINANCE);
+  }
+
+  @Test
+  void response_of_a_generated_asset_has_no_market_block() {
+    SimulationResponseDto response = SimulationMapper.toResponse(generated());
+
+    assertThat(response.source()).isEqualTo(AssetSourceDto.SIMULATED);
+    assertThat(response.market()).isNull();
+  }
+
+  @Test
+  void response_of_an_imported_asset_has_market_data() {
+    SimulationResponseDto response =
+        SimulationMapper.toResponse(TestMarketData.imported(TestSimulations.ID, "AAPL"));
+
+    assertThat(response.source()).isEqualTo(AssetSourceDto.YAHOO_FINANCE);
+    MarketDataDto market = response.market();
+    assertThat(market.symbol()).isEqualTo("AAPL");
+    assertThat(market.name()).isEqualTo(TestMarketData.NAME);
+    assertThat(market.currency()).isEqualTo(TestMarketData.CURRENCY);
+    assertThat(market.annualizedReturn())
+        .isCloseTo(TestMarketData.AAPL_ANNUALIZED_RETURN, within(TestMarketData.RETURN_TOLERANCE));
+    assertThat(market.annualizedVolatility())
+        .isCloseTo(
+            TestMarketData.AAPL_ANNUALIZED_VOLATILITY, within(TestMarketData.VOLATILITY_TOLERANCE));
+  }
+
+  @Test
+  void market_metrics_are_null_with_a_single_session() {
+    MarketDataDto market = importedMarket(1);
+
+    assertThat(market.annualizedReturn()).isNull();
+    assertThat(market.annualizedVolatility()).isNull();
+  }
+
+  @Test
+  void market_volatility_is_null_with_two_sessions() {
+    MarketDataDto market = importedMarket(2);
+
+    assertThat(market.annualizedReturn()).isNotNull();
+    assertThat(market.annualizedVolatility()).isNull();
+  }
+
+  @Test
+  void missing_currency_is_null() {
+    SimulationResult imported = TestMarketData.imported(TestSimulations.ID, "AAPL");
+    SimulationResult withoutCurrency =
+        new SimulationResult(
+            imported.id(),
+            imported.config(),
+            imported.paths(),
+            new AssetOrigin.Imported("AAPL", TestMarketData.NAME, null));
+
+    MarketDataDto market = SimulationMapper.toResponse(withoutCurrency).market();
+
+    assertThat(market.currency()).isNull();
+    assertThat(market.symbol()).isEqualTo("AAPL");
+  }
+
+  private static SimulationResult generated() {
+    SimulationConfig config =
+        new SimulationConfig("ACME", LocalDate.of(2026, 1, 2), 1, 1, 7L, 100.0, 0.08, 0.25);
+    Candle candle = new Candle(DATE, 100.0, 105.0, 95.0, 100.0, 1_000L);
+    return new SimulationResult(
+        TestSimulations.ID, config, List.of(new SimulatedPath(0, List.of(candle))));
+  }
+
+  private static MarketDataDto importedMarket(int sessions) {
+    List<Candle> candles = TestMarketData.AAPL_CANDLES.subList(0, sessions);
+    return SimulationMapper.toResponse(TestMarketData.imported(TestSimulations.ID, "AAPL", candles))
+        .market();
   }
 }

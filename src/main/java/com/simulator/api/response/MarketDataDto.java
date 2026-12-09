@@ -1,0 +1,21 @@
+package com.simulator.api.response;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+
+public record MarketDataDto(
+    @Schema(description = "Symbol as Yahoo Finance knows it", example = "AAPL") String symbol,
+    @Schema(description = "Instrument name", example = "Apple Inc.") String name,
+    @Schema(
+            description = "Trading currency as reported by the source; may be null",
+            example = "USD")
+        String currency,
+    @Schema(
+            description =
+                "Annualized return of the period as a fraction (0.18 is 18%); null with fewer than"
+                    + " 2 sessions")
+        Double annualizedReturn,
+    @Schema(
+            description =
+                "Realized annualized volatility as a fraction (0.25 is 25%); null with fewer than"
+                    + " 3 sessions")
+        Double annualizedVolatility) {}
