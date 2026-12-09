@@ -1,6 +1,6 @@
 # 0005 — Importar históricos reales de Yahoo Finance con el HttpClient del JDK tras un puerto del dominio
 
-- **Estado:** Aceptada
+- **Estado:** Reemplazada por 0006
 - **Fecha:** 2026-12-08
 - **Decisores:** @javier
 

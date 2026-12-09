@@ -76,7 +76,8 @@ El motor recibe una semilla y un `RandomProvider`; nunca lee el reloj ni genera 
 | Una fórmula, proceso estocástico o tipo del modelo | `domain/engine` o `domain/model` |
 | Un `@Bean`, property o filtro web | `config` |
 | Un repositorio (JPA, in-memory) | `persistence` |
-| Un cliente de un servicio externo (ADR 0005) | `persistence/<proveedor>` |
+| Un cliente de un servicio externo (ADR 0006) | `persistence/<proveedor>` |
+| Un esquema de base de datos (ADR 0007) | `src/main/resources/db/migration` (Flyway) |
 | Un test de arquitectura | `src/test/java/com/simulator` |
 
 ## Contrato de API
@@ -100,5 +101,11 @@ Controller/DTO → springdoc → /v3/api-docs → docs/api/openapi.json
 
 ## Persistencia
 
-La primera versión usa un repositorio en memoria. El puerto se define en `service` o `domain` y el
-adaptador vive en `persistence`, de modo que cambiar a PostgreSQL no toque la lógica.
+El puerto se define en `domain` y el adaptador vive en `persistence`, de modo que cambiar de base de
+datos no toque la lógica.
+
+- Las acciones simuladas viven en memoria: se reproducen con su semilla y se pierden al reiniciar.
+- Los tickers reales importados se guardan en SQLite (ADR 0007), con Spring JDBC (`JdbcClient`) y
+  migraciones de Flyway en `src/main/resources/db/migration`. El fichero por defecto es
+  `./data/simulator.db` (ignorado por git) y se cargan en la watchlist al arrancar.
+- Solo `persistence` y `config` usan JDBC; ArchUnit lo verifica.
