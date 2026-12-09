@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Correlogram, StatisticsBin } from "../api/client";
-import { correlogramGeometry, histogramGeometry } from "./charts";
+import { correlogramGeometry, formatCorrelation, histogramGeometry } from "./charts";
 
 // Las coordenadas salen de divisiones en coma flotante; 9 decimales sobran para un píxel.
 const DIGITS = 9;
@@ -105,6 +105,45 @@ describe("histogramGeometry", () => {
 
   it("has nothing to draw without bins", () => {
     expect(histogramGeometry([], 300, 100)).toBeNull();
+  });
+
+  it("exposes the highest share as the top of the scale", () => {
+    expect(histogramGeometry(BINS, 300, 100)?.yMax).toBeCloseTo(0.5, DIGITS);
+  });
+
+  it("exposes the highest normal share as the top of the scale when it beats every bar", () => {
+    const taller = BINS.map((bin) => ({ ...bin, normalShare: bin.share * 2 }));
+
+    expect(histogramGeometry(taller, 300, 100)?.yMax).toBeCloseTo(1, DIGITS);
+  });
+
+  it("falls back to a unit scale when every share is zero", () => {
+    const flat = BINS.map((bin) => ({ ...bin, share: 0, normalShare: 0 }));
+
+    const geometry = histogramGeometry(flat, 300, 100);
+
+    expect(geometry?.yMax).toBe(1);
+    expectClose(geometry?.bars.map((bar) => bar.height) ?? [], [0, 0, 0]);
+  });
+});
+
+describe("formatCorrelation", () => {
+  // El negativo usa el signo menos tipográfico (U+2212) y el nulo la raya (U+2014), como fija #97.
+  it.each([
+    { value: 0.5, expected: "0.500" },
+    { value: -0.25, expected: "−0.250" },
+    { value: 0, expected: "0.000" },
+    { value: null, expected: "—" },
+  ])("formats $value as $expected", ({ value, expected }) => {
+    expect(formatCorrelation(value)).toBe(expected);
+  });
+
+  it("is the same text the accessible lag labels carry", () => {
+    const geometry = correlogramGeometry(correlogram(), 300, 200);
+
+    expect(geometry.bars.map((bar) => bar.label)).toEqual(
+      correlogram().points.map((point) => `Retardo ${point.lag}: ${formatCorrelation(point.value)}`),
+    );
   });
 });
 

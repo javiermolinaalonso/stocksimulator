@@ -1,8 +1,8 @@
 import type { Correlogram, StatisticsBin } from "../api/client";
 
 const BAR_FILL = 0.6;
-const NO_VALUE = "—";
-const MINUS = "−";
+export const NO_VALUE = "—";
+export const MINUS = "−";
 
 export interface Rect {
   x: number;
@@ -20,6 +20,7 @@ export interface HistogramGeometry {
   bars: Rect[];
   normal: Point[] | null;
   ticks: { x: number; value: number }[];
+  yMax: number;
 }
 
 export interface CorrelogramBar {
@@ -67,14 +68,18 @@ export function histogramGeometry(
       }))
     : null;
   const values = [first.lower, ...(start < 0 && last.upper > 0 ? [0] : []), last.upper];
-  return { bars, normal, ticks: values.map((value) => ({ x: xAt(value), value })) };
+  return { bars, normal, ticks: values.map((value) => ({ x: xAt(value), value })), yMax };
+}
+
+export function formatCorrelation(value: number | null): string {
+  if (value === null) {
+    return NO_VALUE;
+  }
+  return `${value < 0 ? MINUS : ""}${Math.abs(value).toFixed(3)}`;
 }
 
 function lagLabel(lag: number, value: number | null): string {
-  if (value === null) {
-    return `Retardo ${lag}: ${NO_VALUE}`;
-  }
-  return `Retardo ${lag}: ${value < 0 ? MINUS : ""}${Math.abs(value).toFixed(3)}`;
+  return `Retardo ${lag}: ${formatCorrelation(value)}`;
 }
 
 export function correlogramGeometry(

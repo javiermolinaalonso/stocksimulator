@@ -32,6 +32,11 @@ generan **252 sesiones (un año bursátil)** con una semilla aleatoria.
   «Escenario».
 - **Volumen:** tiene ruido persistente y sube con el gap nocturno y con el movimiento del día,
   así que los días con huecos o movimientos grandes negocian más.
+- **Estadísticas:** el botón «Ver estadísticas», junto a «Aplicar estrategia», abre en otra
+  pestaña `#/estadisticas/<id>` con los hechos estilizados de la acción, simulada o real:
+  distribución, memoria, apalancamiento y gaps y volumen. Con varios caminos se elige uno o la
+  media de todos, y la elección se guarda en la URL. Con menos de cinco años de sesiones aparece
+  un aviso de muestra corta, y las métricas que no se pueden calcular salen como «—».
 
 La esquina superior derecha permite cambiar entre tres diseños. La elección se guarda en
 `localStorage`:

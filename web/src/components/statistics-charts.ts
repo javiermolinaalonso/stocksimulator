@@ -1,5 +1,11 @@
 import type { Correlogram, StatisticsBin } from "../api/client";
-import { correlogramGeometry, histogramGeometry } from "../statistics/charts";
+import {
+  MINUS,
+  NO_VALUE,
+  correlogramGeometry,
+  formatCorrelation,
+  histogramGeometry,
+} from "../statistics/charts";
 import { correlogramTitle, histogramTitle } from "../statistics/report";
 import { formatVolatility } from "../format";
 
@@ -9,8 +15,6 @@ const HEIGHT = 262;
 const MARGIN = { left: 56, right: 12, top: 14, bottom: 46 };
 const PLOT_WIDTH = WIDTH - MARGIN.left - MARGIN.right;
 const PLOT_HEIGHT = HEIGHT - MARGIN.top - MARGIN.bottom;
-const NO_VALUE = "—";
-const MINUS = "−";
 const NORMAL_LEGEND = "Normal de referencia";
 const MAX_LAG_LABELS = 10;
 const LAG_LABEL_STEP = 5;
@@ -96,12 +100,14 @@ export function createHistogramChart(id: string, bins: StatisticsBin[]): HTMLEle
   if (geometry === null) {
     return null;
   }
-  const yMax = Math.max(...bins.map((bin) => Math.max(bin.share, bin.normalShare ?? 0)));
   const { svg, plot } = frame(title, `Histograma de ${bins.length} tramos.`);
 
   plot.append(line(0, PLOT_HEIGHT, PLOT_WIDTH, PLOT_HEIGHT, "stat-chart-axis"));
   plot.append(line(0, 0, PLOT_WIDTH, 0, "stat-chart-grid"));
-  plot.append(label(-6, 10, "end", formatVolatility(yMax)), label(-6, PLOT_HEIGHT, "end", "0 %"));
+  plot.append(
+    label(-6, 10, "end", formatVolatility(geometry.yMax)),
+    label(-6, PLOT_HEIGHT, "end", "0 %"),
+  );
   bins.forEach((bin, index) => {
     const rect = geometry.bars[index];
     if (rect === undefined) {
@@ -145,10 +151,7 @@ function lagTable(correlogram: Correlogram): HTMLElement {
     const row = body.insertRow();
     row.insertCell().textContent = String(point.lag);
     const cell = row.insertCell();
-    cell.textContent =
-      point.value === null
-        ? NO_VALUE
-        : `${point.value < 0 ? MINUS : ""}${Math.abs(point.value).toFixed(3)}`;
+    cell.textContent = formatCorrelation(point.value);
   }
   table.append(body);
   details.append(summary, table);
