@@ -2,14 +2,34 @@ package com.simulator.support;
 
 import com.simulator.domain.market.MarketHistory;
 import com.simulator.domain.market.MarketSession;
+import com.simulator.domain.model.AssetOrigin;
 import com.simulator.domain.model.Candle;
+import com.simulator.domain.model.SimulatedPath;
+import com.simulator.domain.model.SimulationConfig;
+import com.simulator.domain.model.SimulationResult;
+import com.simulator.service.IdGenerator;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 
 public final class TestMarketData {
 
   public static final LocalDate FROM = LocalDate.of(2025, 1, 2);
   public static final LocalDate TO = LocalDate.of(2025, 1, 8);
+
+  // Hoy = 2026-12-07 en UTC: los casos de "hasta > hoy" y de 20 años se calculan desde aquí.
+  public static final Clock CLOCK =
+      Clock.fixed(Instant.parse("2026-12-07T12:00:00Z"), ZoneOffset.UTC);
+
+  public static final String NAME = "Apple Inc.";
+  public static final String CURRENCY = "USD";
+
+  public static final MarketSession EMPTY_SESSION =
+      session(LocalDate.of(2025, 1, 6), null, null, null, null, null, null);
 
   // Mismas cifras que la respuesta grabada chart-aapl.json: split 2:1 entre el 3 y el 7 de enero
   // (factor 0,5 antes, 1 después) y una sesión vacía el 6.
@@ -17,7 +37,7 @@ public final class TestMarketData {
       List.of(
           session(LocalDate.of(2025, 1, 2), 200.0, 220.0, 190.0, 210.0, 105.0, 1000L),
           session(LocalDate.of(2025, 1, 3), 210.0, 216.0, 200.0, 204.0, 102.0, 2000L),
-          session(LocalDate.of(2025, 1, 6), null, null, null, null, null, null),
+          EMPTY_SESSION,
           session(LocalDate.of(2025, 1, 7), 102.0, 104.0, 101.0, 106.0, 106.0, 1500L),
           session(LocalDate.of(2025, 1, 8), 106.0, 112.0, 104.0, 110.0, 110.0, 0L));
 
@@ -32,7 +52,38 @@ public final class TestMarketData {
   private TestMarketData() {}
 
   public static MarketHistory history(String symbol) {
-    return new MarketHistory(symbol, "Apple Inc.", "USD", AAPL_SESSIONS);
+    return new MarketHistory(symbol, NAME, CURRENCY, AAPL_SESSIONS);
+  }
+
+  public static MarketHistory emptyHistory(String symbol) {
+    return new MarketHistory(symbol, NAME, CURRENCY, List.of(EMPTY_SESSION));
+  }
+
+  // UUIDs …01, …02, …03 en orden de petición; se comparte entre servicios para que nunca choquen.
+  public static IdGenerator sequentialIds() {
+    AtomicLong next = new AtomicLong();
+    return () -> new UUID(0L, next.incrementAndGet());
+  }
+
+  public static UUID id(long sequence) {
+    return new UUID(0L, sequence);
+  }
+
+  public static SimulationResult imported(UUID id, String symbol) {
+    return imported(id, symbol, AAPL_CANDLES);
+  }
+
+  // Forma con la que TickerImportService guarda una serie real: un camino, la primera vela como
+  // fecha y precio inicial, y seed, deriva y volatilidad a 0 porque no aplican.
+  public static SimulationResult imported(UUID id, String symbol, List<Candle> candles) {
+    Candle first = candles.getFirst();
+    SimulationConfig config =
+        new SimulationConfig(symbol, first.date(), candles.size(), 1, 0L, first.open(), 0.0, 0.0);
+    return new SimulationResult(
+        id,
+        config,
+        List.of(new SimulatedPath(0, candles)),
+        new AssetOrigin.Imported(symbol, NAME, CURRENCY));
   }
 
   public static MarketSession session(
