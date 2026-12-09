@@ -16,7 +16,7 @@ export function createCreateForm(onSubmit: (request: SimulationRequest) => void)
   form.innerHTML = `
     <header class="form-head">
       <h2>Nueva acción</h2>
-      <p>Por defecto se generan ${DEFAULT_DAYS} sesiones, un año bursátil.</p>
+      <p>Por defecto se generan ${DEFAULT_DAYS} sesiones, diez años bursátiles.</p>
     </header>
     <div class="field-grid">
       <div class="field field-wide">

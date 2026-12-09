@@ -18,10 +18,13 @@ const VALID: FormValues = {
   initialPrice: "100",
   drift: "8",
   volatility: "25",
-  days: "252",
+  days: "2520",
   paths: "1",
   seed: "42",
 };
+
+// Diez años bursátiles de 252 sesiones; el literal es deliberado para no derivar el test del código.
+const TEN_TRADING_YEARS = 10 * 252;
 
 const FIELDS: readonly AssetFieldName[] = [
   "startDate",
@@ -50,15 +53,20 @@ describe("asset defaults", () => {
       initialPrice: 100,
       drift: 8,
       volatility: 25,
-      days: 252,
+      days: 2520,
       paths: 1,
     });
   });
 
   it("keeps the current limits", () => {
-    expect(DEFAULT_DAYS).toBe(252);
+    expect(DEFAULT_DAYS).toBe(2520);
     expect(MAX_DAYS).toBe(5040);
     expect(MAX_PATHS).toBe(100);
+  });
+
+  it("covers ten trading years by default", () => {
+    expect(DEFAULT_DAYS).toBe(TEN_TRADING_YEARS);
+    expect(DEFAULT_DAYS).toBeLessThanOrEqual(MAX_DAYS);
   });
 });
 
@@ -68,7 +76,7 @@ describe("parseAssetParameters", () => {
       ok: true,
       value: {
         startDate: "2026-12-05",
-        days: 252,
+        days: 2520,
         paths: 1,
         seed: 42,
         initialPrice: 100,
@@ -166,7 +174,9 @@ describe("assetFieldsMarkup", () => {
     expect(inputTag(markup, "initialPrice")).toContain('value="100"');
     expect(inputTag(markup, "drift")).toContain('value="8"');
     expect(inputTag(markup, "volatility")).toContain('value="25"');
-    expect(inputTag(markup, "days")).toContain('value="252"');
+    expect(inputTag(markup, "days")).toContain('value="2520"');
+    expect(inputTag(markup, "days")).toContain('min="1"');
+    expect(inputTag(markup, "days")).toContain('max="5040"');
     expect(inputTag(markup, "paths")).toContain('value="1"');
   });
 

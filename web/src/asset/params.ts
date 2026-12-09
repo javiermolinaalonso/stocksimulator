@@ -1,6 +1,7 @@
 import type { SimulationRequest } from "../api/client";
+import { TRADING_DAYS_PER_YEAR } from "../volatility";
 
-export const DEFAULT_DAYS = 252;
+export const DEFAULT_DAYS = 10 * TRADING_DAYS_PER_YEAR;
 export const MAX_DAYS = 5040;
 export const MAX_PATHS = 100;
 
