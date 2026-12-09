@@ -1,4 +1,5 @@
 import type { SimulationResponse } from "../api/client";
+import { isReal, marketFacts } from "../asset/source";
 import { escapeHtml } from "../dom";
 import { formatPercent, formatPrice, formatVolume, trendClass } from "../format";
 import { candlesAt, seriesStats } from "../series";
@@ -39,11 +40,7 @@ export function createStatsPanel(): StatsPanel {
         ${stat("Máximo", formatPrice(stats.high))}
         ${stat("Mínimo", formatPrice(stats.low))}
         ${stat("Vol. medio", formatVolume(stats.averageVolume))}
-        ${stat("Sesiones", String(candles.length))}
-        ${stat("Escenario", `${pathIndex + 1} / ${detail.paths.length}`)}
-        ${stat("Semilla", String(detail.seed))}
-        ${stat("Deriva", formatPercent(detail.annualDrift * 100))}
-        ${stat("Volatilidad", formatPercent(detail.annualVolatility * 100))}
+        ${isReal(detail) ? realFacts(detail) : simulatedFacts(detail, pathIndex, candles.length)}
       </dl>
     `;
   }
@@ -51,6 +48,22 @@ export function createStatsPanel(): StatsPanel {
   render(null, 0);
 
   return { element, render };
+}
+
+function realFacts(detail: SimulationResponse): string {
+  return marketFacts(detail)
+    .map((fact) => stat(fact.label, escapeHtml(fact.value)))
+    .join("");
+}
+
+function simulatedFacts(detail: SimulationResponse, pathIndex: number, sessions: number): string {
+  return [
+    stat("Sesiones", String(sessions)),
+    stat("Escenario", `${pathIndex + 1} / ${detail.paths.length}`),
+    stat("Semilla", String(detail.seed)),
+    stat("Deriva", formatPercent(detail.annualDrift * 100)),
+    stat("Volatilidad", formatPercent(detail.annualVolatility * 100)),
+  ].join("");
 }
 
 function stat(label: string, value: string): string {

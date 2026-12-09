@@ -2,17 +2,31 @@ package com.simulator.api.handlers;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.simulator.domain.market.MarketDataNotConfiguredException;
+import com.simulator.domain.market.MarketDataRateLimitedException;
+import com.simulator.domain.market.MarketDataUnavailableException;
+import com.simulator.domain.market.TickerNotInPlanException;
+import com.simulator.domain.market.UnknownTickerException;
 import com.simulator.domain.strategy.InvalidStrategyParameterException;
+import com.simulator.service.exceptions.InvalidTickerImportException;
 import com.simulator.service.exceptions.ScenarioNotFoundException;
 import com.simulator.service.exceptions.SimulationLimitExceededException;
 import com.simulator.service.exceptions.SimulationNotFoundException;
 import com.simulator.service.exceptions.UnknownStrategyException;
 import com.simulator.support.TestSimulations;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 
 class GlobalExceptionHandlerTest {
+
+  private static final String SECRET = "secret-xyz";
 
   private final GlobalExceptionHandler handler = new GlobalExceptionHandler();
 
@@ -73,5 +87,117 @@ class GlobalExceptionHandlerTest {
     assertThat(problem.getStatus()).isEqualTo(HttpStatus.NOT_FOUND.value());
     assertThat(problem.getTitle()).isEqualTo("Escenario no encontrado");
     assertThat(problem.getDetail()).isEqualTo("No existe el escenario 3 de este activo");
+  }
+
+  @Test
+  void maps_invalid_ticker_import_to_400_with_parameter() {
+    ProblemDetail problem =
+        handler.handleInvalidTickerImport(
+            new InvalidTickerImportException(
+                "to", "La fecha «hasta» debe ser posterior a «desde»."));
+
+    assertThat(problem.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+    assertThat(problem.getTitle()).isEqualTo("Importación no válida");
+    assertThat(problem.getDetail()).isEqualTo("La fecha «hasta» debe ser posterior a «desde».");
+    assertThat(problem.getProperties()).containsEntry("parameter", "to");
+  }
+
+  @Test
+  void maps_unknown_ticker_to_400_with_ticker_parameter() {
+    ProblemDetail problem = handler.handleUnknownTicker(new UnknownTickerException("ZZZZ"));
+
+    assertThat(problem.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+    assertThat(problem.getTitle()).isEqualTo("Ticker desconocido");
+    assertThat(problem.getDetail()).isEqualTo("No existe el ticker «ZZZZ» en Twelve Data");
+    assertThat(problem.getProperties()).containsEntry("parameter", "ticker");
+  }
+
+  @Test
+  void maps_ticker_not_in_plan_to_400_with_ticker_parameter() {
+    ProblemDetail problem = handler.handleTickerNotInPlan(new TickerNotInPlanException("SAN"));
+
+    assertThat(problem.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+    assertThat(problem.getTitle()).isEqualTo("Ticker fuera del plan");
+    assertThat(problem.getDetail()).isEqualTo("Tu plan de Twelve Data no incluye el ticker «SAN».");
+    assertThat(problem.getProperties()).containsEntry("parameter", "ticker");
+  }
+
+  @Test
+  void maps_unavailable_market_data_to_502_without_parameter() {
+    ProblemDetail problem =
+        handler.handleMarketDataUnavailable(
+            new MarketDataUnavailableException("HTTP 500", new RuntimeException("server error")));
+
+    assertThat(problem.getStatus()).isEqualTo(HttpStatus.BAD_GATEWAY.value());
+    assertThat(problem.getTitle()).isEqualTo("Twelve Data no disponible");
+    assertThat(problem.getDetail())
+        .isEqualTo("No se pudo conectar con Twelve Data. Inténtalo de nuevo.");
+    assertHasNoParameter(problem);
+  }
+
+  @Test
+  void maps_missing_api_key_to_503_without_parameter() {
+    ProblemDetail problem =
+        handler.handleMarketDataNotConfigured(
+            new MarketDataNotConfiguredException("missing api key"));
+
+    assertThat(problem.getStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE.value());
+    assertThat(problem.getTitle()).isEqualTo("Twelve Data sin configurar");
+    assertThat(problem.getDetail())
+        .isEqualTo("Falta configurar la clave de Twelve Data (TWELVEDATA_API_KEY).");
+    assertHasNoParameter(problem);
+  }
+
+  @Test
+  void maps_rate_limited_market_data_to_429_without_parameter() {
+    ProblemDetail problem =
+        handler.handleMarketDataRateLimited(new MarketDataRateLimitedException("code 429"));
+
+    assertThat(problem.getStatus()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS.value());
+    assertThat(problem.getTitle()).isEqualTo("Twelve Data limita las peticiones");
+    assertThat(problem.getDetail())
+        .isEqualTo(
+            "Twelve Data está limitando las peticiones. Espera un minuto y vuelve a intentarlo.");
+    assertHasNoParameter(problem);
+  }
+
+  static Stream<Named<Function<GlobalExceptionHandler, ProblemDetail>>> marketErrorsWithReason() {
+    return Stream.of(
+        Named.of(
+            "not configured",
+            handler ->
+                handler.handleMarketDataNotConfigured(
+                    new MarketDataNotConfiguredException(SECRET))),
+        Named.of(
+            "rate limited",
+            handler ->
+                handler.handleMarketDataRateLimited(new MarketDataRateLimitedException(SECRET))),
+        Named.of(
+            "unavailable",
+            handler ->
+                handler.handleMarketDataUnavailable(
+                    new MarketDataUnavailableException(SECRET, new RuntimeException(SECRET)))));
+  }
+
+  @ParameterizedTest
+  @MethodSource("marketErrorsWithReason")
+  void market_errors_never_expose_their_internal_reason(
+      Function<GlobalExceptionHandler, ProblemDetail> handle) {
+    ProblemDetail problem = handle.apply(handler);
+
+    assertThat(problem.getDetail()).doesNotContain(SECRET);
+    assertThat(problem.getTitle()).doesNotContain(SECRET);
+    Map<String, Object> properties =
+        problem.getProperties() == null ? Map.of() : problem.getProperties();
+    assertThat(properties.values())
+        .allSatisfy(value -> assertThat(String.valueOf(value)).doesNotContain(SECRET));
+  }
+
+  // ProblemDetail devuelve null cuando no tiene propiedades; las dos formas valen.
+  private static void assertHasNoParameter(ProblemDetail problem) {
+    assertThat(problem.getProperties())
+        .satisfiesAnyOf(
+            properties -> assertThat(properties).isNull(),
+            properties -> assertThat(properties).doesNotContainKey("parameter"));
   }
 }

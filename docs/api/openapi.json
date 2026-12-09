@@ -9,6 +9,67 @@
     { "url": "http://localhost", "description": "Generated server url" }
   ],
   "paths": {
+    "/api/v1/ticker-imports": {
+      "post": {
+        "tags": ["Ticker imports"],
+        "summary": "Import the daily history of a real ticker into the watchlist",
+        "operationId": "importTicker",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TickerImportRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Invalid ticker or period, unknown ticker or ticker outside the plan of the key",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          },
+          "429": {
+            "description": "Twelve Data rate limit reached",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          },
+          "503": {
+            "description": "Twelve Data API key not configured",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          },
+          "502": {
+            "description": "Twelve Data unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/strategy-simulations": {
       "post": {
         "tags": ["Strategy simulations"],
@@ -257,6 +318,120 @@
   },
   "components": {
     "schemas": {
+      "TickerImportRequestDto": {
+        "type": "object",
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "description": "Twelve Data symbol, case-insensitive: AAPL, MSFT, SPY",
+            "example": "AAPL",
+            "minLength": 1
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "First day of the period, inclusive",
+            "example": "2025-12-07"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "description": "Last day of the period, inclusive",
+            "example": "2026-12-07"
+          }
+        },
+        "required": ["from", "ticker", "to"]
+      },
+      "ProblemDetail": {
+        "type": "object",
+        "properties": {
+          "type": { "type": "string", "format": "uri" },
+          "title": { "type": "string" },
+          "status": { "type": "integer", "format": "int32" },
+          "detail": { "type": "string" },
+          "instance": { "type": "string", "format": "uri" },
+          "properties": { "type": "object", "additionalProperties": {} }
+        }
+      },
+      "CandleDto": {
+        "type": "object",
+        "properties": {
+          "date": { "type": "string", "format": "date" },
+          "open": { "type": "number", "format": "double" },
+          "high": { "type": "number", "format": "double" },
+          "low": { "type": "number", "format": "double" },
+          "close": { "type": "number", "format": "double" },
+          "volume": { "type": "integer", "format": "int64" }
+        }
+      },
+      "MarketDataDto": {
+        "type": "object",
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "description": "Symbol as Twelve Data knows it",
+            "example": "AAPL"
+          },
+          "name": {
+            "type": "string",
+            "description": "Instrument name; Twelve Data does not provide it, so it is the symbol",
+            "example": "AAPL"
+          },
+          "currency": {
+            "type": ["string", "null"],
+            "description": "Trading currency as reported by the source; may be null",
+            "example": "USD"
+          },
+          "annualizedReturn": {
+            "type": ["number", "null"],
+            "format": "double",
+            "description": "Annualized return of the period as a fraction (0.18 is 18%); null with fewer than 2 sessions or when the value overflows"
+          },
+          "annualizedVolatility": {
+            "type": ["number", "null"],
+            "format": "double",
+            "description": "Realized annualized volatility as a fraction (0.25 is 25%); null with fewer than 3 sessions"
+          }
+        }
+      },
+      "PathDto": {
+        "type": "object",
+        "properties": {
+          "index": { "type": "integer", "format": "int32" },
+          "candles": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CandleDto" }
+          }
+        }
+      },
+      "SimulationResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "ticker": { "type": "string" },
+          "source": {
+            "type": "string",
+            "description": "Origin of the series. For TWELVE_DATA, seed, annualDrift and annualVolatility do not apply and are 0",
+            "enum": ["SIMULATED", "TWELVE_DATA"]
+          },
+          "market": {
+            "type": ["object", "null"],
+            "$ref": "#/components/schemas/MarketDataDto",
+            "description": "Real-market data; null for simulated assets"
+          },
+          "startDate": { "type": "string", "format": "date" },
+          "days": { "type": "integer", "format": "int32" },
+          "pathCount": { "type": "integer", "format": "int32" },
+          "seed": { "type": "integer", "format": "int64" },
+          "initialPrice": { "type": "number", "format": "double" },
+          "annualDrift": { "type": "number", "format": "double" },
+          "annualVolatility": { "type": "number", "format": "double" },
+          "paths": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PathDto" }
+          }
+        }
+      },
       "BacktestRequestDto": {
         "type": "object",
         "properties": {
@@ -480,28 +655,6 @@
           }
         }
       },
-      "ProblemDetail": {
-        "type": "object",
-        "properties": {
-          "type": { "type": "string", "format": "uri" },
-          "title": { "type": "string" },
-          "status": { "type": "integer", "format": "int32" },
-          "detail": { "type": "string" },
-          "instance": { "type": "string", "format": "uri" },
-          "properties": { "type": "object", "additionalProperties": {} }
-        }
-      },
-      "CandleDto": {
-        "type": "object",
-        "properties": {
-          "date": { "type": "string", "format": "date" },
-          "open": { "type": "number", "format": "double" },
-          "high": { "type": "number", "format": "double" },
-          "low": { "type": "number", "format": "double" },
-          "close": { "type": "number", "format": "double" },
-          "volume": { "type": "integer", "format": "int64" }
-        }
-      },
       "IndicatorLineDto": {
         "type": "object",
         "properties": {
@@ -619,34 +772,6 @@
         },
         "required": ["startDate", "ticker"]
       },
-      "PathDto": {
-        "type": "object",
-        "properties": {
-          "index": { "type": "integer", "format": "int32" },
-          "candles": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/CandleDto" }
-          }
-        }
-      },
-      "SimulationResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "ticker": { "type": "string" },
-          "startDate": { "type": "string", "format": "date" },
-          "days": { "type": "integer", "format": "int32" },
-          "pathCount": { "type": "integer", "format": "int32" },
-          "seed": { "type": "integer", "format": "int64" },
-          "initialPrice": { "type": "number", "format": "double" },
-          "annualDrift": { "type": "number", "format": "double" },
-          "annualVolatility": { "type": "number", "format": "double" },
-          "paths": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/PathDto" }
-          }
-        }
-      },
       "BacktestResponseDto": {
         "type": "object",
         "properties": {
@@ -697,7 +822,8 @@
           "days": { "type": "integer", "format": "int32" },
           "firstClose": { "type": "number", "format": "double" },
           "lastClose": { "type": "number", "format": "double" },
-          "changePercent": { "type": "number", "format": "double" }
+          "changePercent": { "type": "number", "format": "double" },
+          "source": { "type": "string", "enum": ["SIMULATED", "TWELVE_DATA"] }
         }
       }
     }

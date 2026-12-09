@@ -9,8 +9,14 @@ type DeepRequired<T> = T extends (infer U)[]
     : T;
 
 export type SimulationRequest = Schemas["SimulationRequestDto"];
-export type SimulationResponse = DeepRequired<Schemas["SimulationResponseDto"]>;
+export type TickerImportRequest = Schemas["TickerImportRequestDto"];
+export type MarketData = DeepRequired<Schemas["MarketDataDto"]>;
+// openapi-typescript descarta el null de `market` porque el schema lo declara junto a un $ref.
+export type SimulationResponse = Omit<DeepRequired<Schemas["SimulationResponseDto"]>, "market"> & {
+  market: MarketData | null;
+};
 export type SimulationSummary = DeepRequired<Schemas["SimulationSummaryDto"]>;
+export type AssetSource = SimulationSummary["source"];
 export type Candle = DeepRequired<Schemas["CandleDto"]>;
 
 export type StrategyParameter = Omit<
@@ -111,6 +117,14 @@ export function runStrategyScenario(
   body: StrategySimulationRequest,
 ): Promise<StrategyScenarioDetail> {
   return request<StrategyScenarioDetail>(`/api/v1/strategy-simulations/scenarios/${index}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function importTicker(body: TickerImportRequest): Promise<SimulationResponse> {
+  return request<SimulationResponse>("/api/v1/ticker-imports", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),

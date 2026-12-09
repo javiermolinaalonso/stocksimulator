@@ -8,9 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.stereotype.Repository;
 
-@Repository
 public class InMemorySimulationRepository implements SimulationRepository {
 
   private final Map<UUID, SimulationResult> results =

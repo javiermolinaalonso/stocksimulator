@@ -1,0 +1,9 @@
+# Fuerza una clave vacía en todos los tests aunque TWELVEDATA_API_KEY esté exportada: ningún test
+# puede ver una clave real (ADR 0006).
+simulator:
+  twelve-data:
+    api-key: ""
+  # Un fichero nuevo por contexto de Spring, dentro de target/: los tests no comparten estado a
+  # través del disco ni dejan bases de datos fuera del build (ADR 0007).
+  database:
+    file: target/test-data/${random.uuid}.db

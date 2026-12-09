@@ -2,6 +2,7 @@ import {
   ApiError,
   createSimulation,
   getSimulation,
+  importTicker,
   listSimulations,
   listStrategies,
   runBacktest,
@@ -9,7 +10,9 @@ import {
   type SimulationRequest,
   type SimulationResponse,
   type SimulationSummary,
+  type TickerImportRequest,
 } from "./api/client";
+import { type Fact, chartTitle, isReal, marketFacts } from "./asset/source";
 import { buildOverlay, type ChartOverlay } from "./backtest/chart-overlay";
 import { backtestErrorMessage } from "./backtest/presentation";
 import {
@@ -24,6 +27,8 @@ import {
 import { createBacktestResults } from "./components/backtest-results";
 import { createChartPanel } from "./components/chart-panel";
 import { createCreateForm } from "./components/create-form";
+import { createImportForm } from "./components/import-form";
+import { importFieldError } from "./imports/params";
 import { createStatsPanel } from "./components/stats";
 import { createStrategyDialog } from "./components/strategy-dialog";
 import { createWatchlist } from "./components/watchlist";
@@ -48,13 +53,14 @@ export function mountApp(root: HTMLElement): void {
         <nav class="view-tabs" data-role="views" aria-label="Vistas">
           <a class="view-tab" data-view="acciones" href="${hashFor("acciones")}">Acciones</a>
           <a class="view-tab" data-view="estrategias" href="${hashFor("estrategias")}">Estrategias</a>
+          <a class="view-tab" data-view="reales" href="${hashFor("reales")}">Reales</a>
         </nav>
         <nav class="design-switcher" data-role="designs" aria-label="Elegir diseño"></nav>
       </header>
 
       <section class="hero" aria-live="polite">
         <div class="hero-copy">
-          <p class="hero-eyebrow">Acción simulada</p>
+          <p class="hero-eyebrow" data-role="hero-eyebrow">Acción simulada</p>
           <h1 data-role="hero-ticker">—</h1>
           <p class="hero-range" data-role="hero-range">Sin datos todavía</p>
         </div>
@@ -63,16 +69,16 @@ export function mountApp(root: HTMLElement): void {
           <span class="hero-change trend flat" data-role="hero-change">—</span>
         </div>
         <dl class="hero-meta">
-          <div><dt>Semilla</dt><dd data-role="hero-seed">—</dd></div>
-          <div><dt>Deriva</dt><dd data-role="hero-drift">—</dd></div>
-          <div><dt>Volatilidad</dt><dd data-role="hero-vol">—</dd></div>
+          <div><dt data-role="hero-seed-label">Semilla</dt><dd data-role="hero-seed">—</dd></div>
+          <div><dt data-role="hero-drift-label">Deriva</dt><dd data-role="hero-drift">—</dd></div>
+          <div><dt data-role="hero-vol-label">Volatilidad</dt><dd data-role="hero-vol">—</dd></div>
         </dl>
       </section>
 
       <main class="workspace">
         <aside class="panel watchlist-panel">
           <header class="panel-head">
-            <h2>Acciones generadas</h2>
+            <h2>Watchlist</h2>
             <span class="pill" data-role="stock-count">0</span>
           </header>
           <div data-role="watchlist"></div>
@@ -99,6 +105,10 @@ export function mountApp(root: HTMLElement): void {
   const heroRange = query<HTMLElement>(root, "[data-role='hero-range']");
   const heroClose = query<HTMLElement>(root, "[data-role='hero-close']");
   const heroChange = query<HTMLElement>(root, "[data-role='hero-change']");
+  const heroEyebrow = query<HTMLElement>(root, "[data-role='hero-eyebrow']");
+  const heroSeedLabel = query<HTMLElement>(root, "[data-role='hero-seed-label']");
+  const heroDriftLabel = query<HTMLElement>(root, "[data-role='hero-drift-label']");
+  const heroVolLabel = query<HTMLElement>(root, "[data-role='hero-vol-label']");
   const heroSeed = query<HTMLElement>(root, "[data-role='hero-seed']");
   const heroDrift = query<HTMLElement>(root, "[data-role='hero-drift']");
   const heroVol = query<HTMLElement>(root, "[data-role='hero-vol']");
@@ -124,6 +134,9 @@ export function mountApp(root: HTMLElement): void {
   });
   const form = createCreateForm((request) => {
     void submit(request);
+  });
+  const importForm = createImportForm((request) => {
+    void submitImport(request);
   });
 
   const strategyDialog = createStrategyDialog({
@@ -153,8 +166,11 @@ export function mountApp(root: HTMLElement): void {
   workspace.after(strategyView.element);
 
   function applyView(view: ViewId): void {
-    hero.hidden = view !== "acciones";
-    workspace.hidden = view !== "acciones";
+    const showsWorkspace = view === "acciones" || view === "reales";
+    hero.hidden = !showsWorkspace;
+    workspace.hidden = !showsWorkspace;
+    form.element.hidden = view !== "acciones";
+    importForm.element.hidden = view !== "reales";
     strategyView.element.hidden = view !== "estrategias";
     for (const tab of root.querySelectorAll<HTMLElement>("[data-view]")) {
       if (tab.dataset.view === view) {
@@ -163,7 +179,12 @@ export function mountApp(root: HTMLElement): void {
         tab.removeAttribute("aria-current");
       }
     }
-    if (view === "acciones") {
+    chartPanel.setEmptyMessage(
+      view === "reales"
+        ? "Importa un ticker para ver su gráfico de velas."
+        : "Genera una acción para ver su gráfico de velas.",
+    );
+    if (showsWorkspace) {
       chartPanel.redraw();
     }
   }
@@ -172,7 +193,7 @@ export function mountApp(root: HTMLElement): void {
 
   workspace.insertBefore(chartPanel.element, sidePanel);
   watchlistSlot.append(watchlist.element);
-  formSlot.append(form.element);
+  formSlot.append(form.element, importForm.element);
   statsSlot.append(stats.element);
 
   for (const design of DESIGNS) {
@@ -229,6 +250,36 @@ export function mountApp(root: HTMLElement): void {
       form.showError(messageOf(error));
     } finally {
       form.setBusy(false);
+    }
+  }
+
+  async function submitImport(request: TickerImportRequest): Promise<void> {
+    importForm.setBusy(true, request.ticker);
+    importForm.clearErrors();
+    try {
+      const created = await importTicker(request);
+      selectedId = created.id;
+      renderDetail(created);
+      await refreshList();
+      if (created.ticker !== request.ticker) {
+        showToast(`El ticker ${request.ticker} ya existía: se guardó como ${created.ticker}.`);
+      }
+    } catch (error) {
+      const fieldError =
+        error instanceof ApiError
+          ? importFieldError({
+              status: error.status,
+              message: error.message,
+              ...(error.parameter === undefined ? {} : { parameter: error.parameter }),
+            })
+          : null;
+      if (fieldError === null) {
+        importForm.showError(messageOf(error));
+      } else {
+        importForm.showFieldError(fieldError.field, fieldError.message);
+      }
+    } finally {
+      importForm.setBusy(false);
     }
   }
 
@@ -322,6 +373,10 @@ export function mountApp(root: HTMLElement): void {
       heroClose.textContent = "—";
       heroChange.textContent = "—";
       heroChange.className = "hero-change trend flat";
+      heroEyebrow.textContent = "Acción simulada";
+      heroSeedLabel.textContent = "Semilla";
+      heroDriftLabel.textContent = "Deriva";
+      heroVolLabel.textContent = "Volatilidad";
       heroSeed.textContent = "—";
       heroDrift.textContent = "—";
       heroVol.textContent = "—";
@@ -334,7 +389,7 @@ export function mountApp(root: HTMLElement): void {
     const summary = seriesStats(candles);
     const change = summary?.changePercent ?? 0;
 
-    heroTicker.textContent = detail.ticker;
+    heroTicker.textContent = chartTitle(detail);
     heroRange.textContent =
       first !== undefined && last !== undefined
         ? `${formatDate(first.date)} → ${formatDate(last.date)} · ${candles.length} sesiones`
@@ -342,9 +397,32 @@ export function mountApp(root: HTMLElement): void {
     heroClose.textContent = summary === null ? "—" : formatPrice(summary.lastClose);
     heroChange.textContent = summary === null ? "—" : formatPercent(change);
     heroChange.className = `hero-change trend ${trendClass(change)}`;
-    heroSeed.textContent = String(detail.seed);
-    heroDrift.textContent = formatPercent(detail.annualDrift * 100);
-    heroVol.textContent = formatPercent(detail.annualVolatility * 100);
+    if (isReal(detail)) {
+      const facts = marketFacts(detail);
+      heroEyebrow.textContent = "Ticker real · Twelve Data";
+      setHeroMeta(facts, ["Moneda", "Rent. anual", "Vol. realizada"]);
+    } else {
+      heroEyebrow.textContent = "Acción simulada";
+      heroSeedLabel.textContent = "Semilla";
+      heroDriftLabel.textContent = "Deriva";
+      heroVolLabel.textContent = "Volatilidad";
+      heroSeed.textContent = String(detail.seed);
+      heroDrift.textContent = formatPercent(detail.annualDrift * 100);
+      heroVol.textContent = formatPercent(detail.annualVolatility * 100);
+    }
+  }
+
+  function setHeroMeta(facts: Fact[], labels: [string, string, string]): void {
+    const slots: [HTMLElement, HTMLElement][] = [
+      [heroSeedLabel, heroSeed],
+      [heroDriftLabel, heroDrift],
+      [heroVolLabel, heroVol],
+    ];
+    for (const [index, [labelNode, valueNode]] of slots.entries()) {
+      const label = labels[index] ?? "";
+      labelNode.textContent = label;
+      valueNode.textContent = facts.find((fact) => fact.label === label)?.value ?? "—";
+    }
   }
 
   function showToast(message: string): void {

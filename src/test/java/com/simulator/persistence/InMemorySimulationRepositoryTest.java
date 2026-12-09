@@ -46,4 +46,23 @@ class InMemorySimulationRepositoryTest {
 
     assertThat(repository.findAll()).containsExactly(first, second);
   }
+
+  // Caracterización: reimportar un ticker real reutiliza su id y depende de que save lo sustituya
+  // sin moverlo, para que conserve su sitio en la watchlist.
+  @Test
+  void save_with_an_existing_id_replaces_it_in_place() {
+    SimulationResult first =
+        TestSimulations.engine().simulate(TestSimulations.ID, TestSimulations.config(1, 1));
+    SimulationResult second =
+        TestSimulations.engine().simulate(SECOND_ID, TestSimulations.config(1, 1));
+    SimulationResult replacement =
+        TestSimulations.engine().simulate(TestSimulations.ID, TestSimulations.config(1, 2));
+
+    repository.save(first);
+    repository.save(second);
+    repository.save(replacement);
+
+    assertThat(repository.findAll()).containsExactly(replacement, second);
+    assertThat(repository.findById(TestSimulations.ID)).containsSame(replacement);
+  }
 }

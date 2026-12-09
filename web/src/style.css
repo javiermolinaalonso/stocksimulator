@@ -430,6 +430,38 @@ body {
   letter-spacing: 0.04em;
 }
 
+.chart-title h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.stock-name {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.source-tag,
+.source-badge {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  background: var(--panel-2);
+}
+
+.source-badge {
+  font-size: 11px;
+  padding: 2px 8px;
+}
+
 .chart-title p {
   margin: 3px 0 0;
   font-size: 11px;
@@ -1364,6 +1396,16 @@ body {
 
 .view-tab[aria-current="page"]:focus-visible {
   outline-color: var(--text);
+}
+
+/* ---------- Import form ---------- */
+
+.import-form input[name="ticker"] {
+  text-transform: uppercase;
+}
+
+.import-form input[name="ticker"]::placeholder {
+  text-transform: none;
 }
 
 /* ---------- Strategy simulation view ---------- */

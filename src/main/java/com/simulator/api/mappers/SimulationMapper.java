@@ -1,14 +1,18 @@
 package com.simulator.api.mappers;
 
 import com.simulator.api.request.SimulationRequestDto;
+import com.simulator.api.response.AssetSourceDto;
 import com.simulator.api.response.CandleDto;
+import com.simulator.api.response.MarketDataDto;
 import com.simulator.api.response.PathDto;
 import com.simulator.api.response.SimulationResponseDto;
 import com.simulator.api.response.SimulationSummaryDto;
+import com.simulator.domain.model.AssetOrigin;
 import com.simulator.domain.model.Candle;
 import com.simulator.domain.model.SimulatedPath;
 import com.simulator.domain.model.SimulationConfig;
 import com.simulator.domain.model.SimulationResult;
+import com.simulator.domain.statistics.RealizedStatistics;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
@@ -40,6 +44,8 @@ public final class SimulationMapper {
     return new SimulationResponseDto(
         result.id(),
         config.ticker(),
+        sourceOf(result.origin()),
+        marketOf(result),
         config.startDate(),
         config.days(),
         config.paths(),
@@ -63,7 +69,28 @@ public final class SimulationMapper {
         candles.size(),
         round(first.close(), PRICE_SCALE),
         round(last.close(), PRICE_SCALE),
-        round(changePercent, PERCENT_SCALE));
+        round(changePercent, PERCENT_SCALE),
+        sourceOf(result.origin()));
+  }
+
+  private static AssetSourceDto sourceOf(AssetOrigin origin) {
+    return switch (origin) {
+      case AssetOrigin.Simulated simulated -> AssetSourceDto.SIMULATED;
+      case AssetOrigin.Imported imported -> AssetSourceDto.TWELVE_DATA;
+    };
+  }
+
+  private static MarketDataDto marketOf(SimulationResult result) {
+    if (!(result.origin() instanceof AssetOrigin.Imported imported)) {
+      return null;
+    }
+    List<Candle> candles = result.paths().getFirst().candles();
+    return new MarketDataDto(
+        imported.symbol(),
+        imported.name(),
+        imported.currency(),
+        RealizedStatistics.annualizedReturn(candles).stream().boxed().findFirst().orElse(null),
+        RealizedStatistics.annualizedVolatility(candles).stream().boxed().findFirst().orElse(null));
   }
 
   private static PathDto toPath(SimulatedPath path) {
