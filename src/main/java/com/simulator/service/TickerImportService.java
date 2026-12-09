@@ -1,11 +1,10 @@
 package com.simulator.service;
 
 import com.simulator.domain.market.AdjustedCandles;
+import com.simulator.domain.market.ImportedSeries;
 import com.simulator.domain.market.MarketHistory;
 import com.simulator.domain.model.AssetOrigin;
 import com.simulator.domain.model.Candle;
-import com.simulator.domain.model.SimulatedPath;
-import com.simulator.domain.model.SimulationConfig;
 import com.simulator.domain.model.SimulationResult;
 import com.simulator.domain.port.MarketDataSource;
 import com.simulator.service.exceptions.InvalidTickerImportException;
@@ -69,15 +68,11 @@ public class TickerImportService {
     }
   }
 
-  // Una serie real no tiene semilla, deriva ni volatilidad de generación: van a 0 porque no
-  // aplican, y la primera sesión hace de fecha y precio iniciales.
   private SimulationResult toResult(String symbol, MarketHistory history, List<Candle> candles) {
-    Candle firstSession = candles.getFirst();
-    SimulationConfig config =
-        new SimulationConfig(
-            symbol, firstSession.date(), candles.size(), 1, 0L, firstSession.open(), 0.0, 0.0);
-    AssetOrigin origin = new AssetOrigin.Imported(symbol, history.name(), history.currency());
-    return new SimulationResult(
-        ids.generate(), config, List.of(new SimulatedPath(0, candles)), origin);
+    return ImportedSeries.toResult(
+        ids.generate(),
+        symbol,
+        new AssetOrigin.Imported(symbol, history.name(), history.currency()),
+        candles);
   }
 }

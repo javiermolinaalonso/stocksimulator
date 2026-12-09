@@ -3,11 +3,16 @@ package com.simulator.service;
 import static com.simulator.support.TestMarketData.FROM;
 import static com.simulator.support.TestMarketData.TO;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import com.simulator.domain.backtest.BacktestResult;
 import com.simulator.domain.backtest.BacktestSettings;
+import com.simulator.domain.market.MarketDataNotConfiguredException;
+import com.simulator.domain.market.MarketDataRateLimitedException;
 import com.simulator.domain.market.MarketDataUnavailableException;
+import com.simulator.domain.market.TickerNotInPlanException;
 import com.simulator.domain.market.UnknownTickerException;
 import com.simulator.domain.model.SimulationResult;
 import com.simulator.persistence.InMemorySimulationRepository;
@@ -27,6 +32,7 @@ import java.util.stream.Stream;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -210,6 +216,39 @@ class TickerImportServiceTest {
 
     assertThat(error).isNotNull();
     assertThat(simulations.findAll()).isEmpty();
+  }
+
+  static Stream<Arguments> sourceErrors() {
+    return Stream.of(
+        arguments(FakeMarketDataSource.NOT_CONFIGURED, MarketDataNotConfiguredException.class),
+        arguments(FakeMarketDataSource.RATE_LIMITED, MarketDataRateLimitedException.class),
+        arguments(FakeMarketDataSource.NOT_IN_PLAN, TickerNotInPlanException.class));
+  }
+
+  @ParameterizedTest
+  @MethodSource("sourceErrors")
+  void propagates_source_errors_without_storing_anything(
+      String symbol, Class<? extends RuntimeException> expected) {
+    Throwable error = catchThrowable(() -> importer.importTicker(symbol, FROM, TO));
+
+    assertThat(error).isExactlyInstanceOf(expected);
+    if (error instanceof TickerNotInPlanException notInPlan) {
+      assertThat(notInPlan.symbol()).isEqualTo("NOPLAN");
+    }
+    assertThat(simulations.findAll()).isEmpty();
+  }
+
+  // La falta de clave solo se señala cuando el formulario es válido.
+  @Test
+  void checks_the_period_before_asking_the_source() {
+    InvalidTickerImportException error =
+        catchThrowableOfType(
+            InvalidTickerImportException.class,
+            () -> importer.importTicker(FakeMarketDataSource.NOT_CONFIGURED, TO, FROM));
+
+    assertThat(error).isNotNull();
+    assertThat(error.field()).isEqualTo("to");
+    assertThat(source.calls(FakeMarketDataSource.NOT_CONFIGURED)).isZero();
   }
 
   @Test

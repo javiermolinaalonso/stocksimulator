@@ -1,11 +1,10 @@
 package com.simulator.support;
 
+import com.simulator.domain.market.ImportedSeries;
 import com.simulator.domain.market.MarketHistory;
 import com.simulator.domain.market.MarketSession;
 import com.simulator.domain.model.AssetOrigin;
 import com.simulator.domain.model.Candle;
-import com.simulator.domain.model.SimulatedPath;
-import com.simulator.domain.model.SimulationConfig;
 import com.simulator.domain.model.SimulationResult;
 import com.simulator.service.IdGenerator;
 import java.time.Clock;
@@ -83,17 +82,9 @@ public final class TestMarketData {
     return imported(id, symbol, AAPL_CANDLES);
   }
 
-  // Forma con la que TickerImportService guarda una serie real: un camino, la primera vela como
-  // fecha y precio inicial, y seed, deriva y volatilidad a 0 porque no aplican.
   public static SimulationResult imported(UUID id, String symbol, List<Candle> candles) {
-    Candle first = candles.getFirst();
-    SimulationConfig config =
-        new SimulationConfig(symbol, first.date(), candles.size(), 1, 0L, first.open(), 0.0, 0.0);
-    return new SimulationResult(
-        id,
-        config,
-        List.of(new SimulatedPath(0, candles)),
-        new AssetOrigin.Imported(symbol, NAME, CURRENCY));
+    return ImportedSeries.toResult(
+        id, symbol, new AssetOrigin.Imported(symbol, NAME, CURRENCY), candles);
   }
 
   public static MarketSession session(
