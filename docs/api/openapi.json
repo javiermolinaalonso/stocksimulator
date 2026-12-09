@@ -362,17 +362,17 @@
             "example": "Apple Inc."
           },
           "currency": {
-            "type": "string",
+            "type": ["string", "null"],
             "description": "Trading currency as reported by the source; may be null",
             "example": "USD"
           },
           "annualizedReturn": {
-            "type": "number",
+            "type": ["number", "null"],
             "format": "double",
-            "description": "Annualized return of the period as a fraction (0.18 is 18%); null with fewer than 2 sessions"
+            "description": "Annualized return of the period as a fraction (0.18 is 18%); null with fewer than 2 sessions or when the value overflows"
           },
           "annualizedVolatility": {
-            "type": "number",
+            "type": ["number", "null"],
             "format": "double",
             "description": "Realized annualized volatility as a fraction (0.25 is 25%); null with fewer than 3 sessions"
           }
@@ -399,7 +399,7 @@
             "enum": ["SIMULATED", "YAHOO_FINANCE"]
           },
           "market": {
-            "type": "null",
+            "type": ["object", "null"],
             "$ref": "#/components/schemas/MarketDataDto",
             "description": "Real-market data; null for simulated assets"
           },

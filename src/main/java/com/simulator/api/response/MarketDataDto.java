@@ -7,15 +7,18 @@ public record MarketDataDto(
     @Schema(description = "Instrument name", example = "Apple Inc.") String name,
     @Schema(
             description = "Trading currency as reported by the source; may be null",
-            example = "USD")
+            example = "USD",
+            types = {"string", "null"})
         String currency,
     @Schema(
             description =
                 "Annualized return of the period as a fraction (0.18 is 18%); null with fewer than"
-                    + " 2 sessions")
+                    + " 2 sessions or when the value overflows",
+            types = {"number", "null"})
         Double annualizedReturn,
     @Schema(
             description =
                 "Realized annualized volatility as a fraction (0.25 is 25%); null with fewer than"
-                    + " 3 sessions")
+                    + " 3 sessions",
+            types = {"number", "null"})
         Double annualizedVolatility) {}

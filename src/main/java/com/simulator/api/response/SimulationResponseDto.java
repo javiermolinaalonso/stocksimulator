@@ -13,7 +13,10 @@ public record SimulationResponseDto(
                 "Origin of the series. For YAHOO_FINANCE, seed, annualDrift and annualVolatility do"
                     + " not apply and are 0")
         AssetSourceDto source,
-    @Schema(description = "Real-market data; null for simulated assets", nullable = true)
+    @Schema(
+            description = "Real-market data; null for simulated assets",
+            types = {"object", "null"},
+            implementation = MarketDataDto.class)
         MarketDataDto market,
     LocalDate startDate,
     int days,
