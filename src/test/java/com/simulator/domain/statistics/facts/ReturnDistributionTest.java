@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.within;
 import com.simulator.domain.model.Candle;
 import com.simulator.domain.statistics.LogReturns;
 import com.simulator.domain.statistics.Moments;
+import com.simulator.domain.statistics.MomentsTest;
 import com.simulator.domain.statistics.RealizedStatistics;
 import com.simulator.support.TestCandles;
 import java.util.Arrays;
@@ -161,6 +162,68 @@ class ReturnDistributionTest {
           .isNotEmpty()
           .allSatisfy(bin -> assertThat(bin.normalShare()).isNaN());
     }
+  }
+
+  private static void assertShapeAndNormalNotComputable(ReturnDistribution distribution) {
+    assertThat(distribution.skewness()).as("skewness").isNaN();
+    assertThat(distribution.kurtosis()).as("kurtosis").isNaN();
+    assertThat(distribution.tailShare()).as("tailShare").isNaN();
+    assertThat(distribution.histogram().bins())
+        .isNotEmpty()
+        .allSatisfy(bin -> assertThat(bin.normalShare()).as("normalShare").isNaN());
+  }
+
+  @Test
+  void rounding_noise_is_not_computable() {
+    // CA-9: desviación cero salvo redondeo. Hoy da asimetría y curtosis espurias, una cola muy
+    // por encima del 0,27 % y una normal de anchura ~1e-17.
+    List<Candle> candles = MomentsTest.exponentialTrend();
+    MomentsTest.assertOnlyRoundingNoise(LogReturns.of(candles));
+
+    ReturnDistribution distribution = of(candles);
+
+    assertShapeAndNormalNotComputable(distribution);
+    assertThat(distribution.annualizedMean()).isCloseTo(252 * MomentsTest.DAILY_TREND, TOLERANCE);
+    // La volatilidad sigue saliendo de RealizedStatistics, bit a bit, aunque sea diminuta.
+    assertThat(distribution.annualizedVolatility())
+        .isEqualTo(RealizedStatistics.annualizedVolatility(candles).getAsDouble())
+        .isLessThan(1e-12);
+    assertThat(distribution.worstDay()).isFinite();
+    assertThat(distribution.bestDay()).isFinite();
+  }
+
+  @Test
+  void zero_volatility_simulation_is_not_computable() {
+    // La reproducción de #95: asimetría −1,57, curtosis 14,33 y cola 6,8 % con volatilidad 0.
+    List<Candle> candles = MomentsTest.zeroVolatilityPath();
+    MomentsTest.assertOnlyRoundingNoise(LogReturns.of(candles));
+
+    ReturnDistribution distribution = of(candles);
+
+    assertShapeAndNormalNotComputable(distribution);
+    assertThat(distribution.annualizedMean()).isFinite();
+    assertThat(distribution.annualizedVolatility()).isFinite().isLessThan(1e-12);
+  }
+
+  @Test
+  void small_real_variation_is_computable() {
+    // Rendimientos 0,0003 ± ~1e-9: ocho órdenes por debajo de una desviación realista, pero tres
+    // por encima de la cota de 1e-12, así que todo sigue siendo calculable.
+    double[] returns = MomentsTest.smallRealVariation(17, 59, 1e-9);
+    double[] closes = new double[returns.length + 1];
+    closes[0] = 100;
+    for (int t = 0; t < returns.length; t++) {
+      closes[t + 1] = closes[t] * Math.exp(returns[t]);
+    }
+
+    ReturnDistribution distribution = of(TestCandles.closingAt(closes));
+
+    assertThat(distribution.skewness()).as("skewness").isFinite();
+    assertThat(distribution.kurtosis()).as("kurtosis").isFinite();
+    assertThat(distribution.tailShare()).as("tailShare").isFinite();
+    assertThat(distribution.histogram().bins())
+        .isNotEmpty()
+        .allSatisfy(bin -> assertThat(bin.normalShare()).as("normalShare").isFinite());
   }
 
   @Test

@@ -67,12 +67,14 @@ public record ReturnDistribution(
       return TRADING_DAYS_PER_YEAR * moments.mean();
     }
 
-    // Con desviación cero o no calculable no hay umbral de 3σ con sentido.
+    // Sin dispersión (desviación cero o de solo redondeo) o con desviación no calculable no hay
+    // umbral de 3σ con sentido.
     private static double tailShare(double[] returns, Moments moments) {
-      double threshold = TAIL_SIGMAS * moments.sampleStandardDeviation();
-      if (!(threshold > 0)) {
+      double deviation = moments.sampleStandardDeviation();
+      if (!Moments.hasDispersion(deviation)) {
         return Double.NaN;
       }
+      double threshold = TAIL_SIGMAS * deviation;
       long beyond =
           Arrays.stream(returns).filter(r -> Math.abs(r - moments.mean()) > threshold).count();
       return (double) beyond / returns.length;

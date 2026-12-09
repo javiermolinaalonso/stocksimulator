@@ -4,20 +4,123 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 import com.simulator.domain.engine.SeededRandomProvider;
+import com.simulator.domain.model.Candle;
+import com.simulator.domain.model.SimulationConfig;
+import com.simulator.support.TestCandles;
+import com.simulator.support.TestSimulations;
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.IntStream;
 import org.assertj.core.data.Offset;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-class MomentsTest {
+// Pública porque CorrelationTest y ReturnDistributionTest comparten sus series de ruido de
+// redondeo (#95); support/ quedaba fuera del alcance de la tarea.
+public class MomentsTest {
 
   // Valores de orden 1 obtenidos con unas pocas sumas y una potencia: el error de redondeo queda
   // muy por debajo de 1e-12.
   private static final Offset<Double> TOLERANCE = within(1e-12);
 
+  public static final double DAILY_TREND = 0.0003;
+
+  // El ruido de redondeo de ln(c_t / c_{t−1}) es de unos pocos ulp del cociente ≈ 1 (2,2e-16
+  // cada uno); 1e-15 lo acota y queda tres órdenes por debajo de la cota de 1e-12 de #95.
+  private static final double NOISE_RANGE = 1e-15;
+
+  // Cierres 100·e^(0,0003·t), t = 0..59: los cocientes no son idénticos bit a bit, así que los
+  // rendimientos son 0,0003 más un ruido de redondeo (#95). TestCandles.flat da 0 exacto.
+  public static List<Candle> exponentialTrend() {
+    return TestCandles.closingAt(
+        IntStream.range(0, 60).mapToDouble(t -> 100 * Math.exp(DAILY_TREND * t)).toArray());
+  }
+
+  // La reproducción de #95: volatilidad anual 0 y deriva 0,08, una entrada válida de la API.
+  public static List<Candle> zeroVolatilityPath() {
+    SimulationConfig config =
+        new SimulationConfig(
+            "ZVOL", TestSimulations.START, 60, 1, TestSimulations.SEED, 100.0, 0.08, 0.0);
+    return TestSimulations.engine().simulatePath(config, 0).candles();
+  }
+
+  // Premisa de los tests de #95: la serie no es constante bit a bit, pero solo por redondeo.
+  public static void assertOnlyRoundingNoise(double[] values) {
+    double range =
+        Arrays.stream(values).max().orElseThrow() - Arrays.stream(values).min().orElseThrow();
+    assertThat(range).as("range of the series").isPositive().isLessThan(NOISE_RANGE);
+  }
+
+  // Serie con dispersión real, unos 1e-9 de desviación (tres órdenes sobre la cota de 1e-12),
+  // alrededor de la tendencia diaria.
+  public static double[] smallRealVariation(long seed, int n, double scale) {
+    SeededRandomProvider random = new SeededRandomProvider(seed);
+    double[] values = new double[n];
+    for (int i = 0; i < n; i++) {
+      values[i] = DAILY_TREND + scale * random.nextGaussian();
+    }
+    return values;
+  }
+
   private static void assertShapeNotComputable(Moments moments) {
     assertThat(moments.skewness()).as("skewness").isNaN();
     assertThat(moments.kurtosis()).as("kurtosis").isNaN();
+  }
+
+  @Test
+  void rounding_noise_has_no_shape() {
+    double[] returns = LogReturns.of(exponentialTrend());
+    assertOnlyRoundingNoise(returns);
+
+    assertShapeNotComputable(Moments.of(returns));
+  }
+
+  @Test
+  void rounding_noise_keeps_its_tiny_sample_variance() {
+    // RealizedStatistics usa sampleVariance: tiene que seguir dando el valor diminuto actual, no 0
+    // ni NaN, para que la volatilidad mostrada no cambie bit a bit.
+    Moments moments = Moments.of(LogReturns.of(exponentialTrend()));
+
+    assertThat(moments.mean()).isCloseTo(DAILY_TREND, TOLERANCE);
+    assertThat(moments.sampleVariance()).isPositive().isFinite();
+    assertThat(moments.sampleStandardDeviation()).isLessThan(NOISE_RANGE);
+  }
+
+  // 0,1 no es exacto en binario: la media de n copias no es 0,1 y las desviaciones salen ~1e-17,
+  // todas iguales, que hoy dan asimetría ±1 y curtosis 1.
+  @ParameterizedTest
+  @CsvSource({"0.1, 10", "0.1, 3", "0.0003, 59"})
+  void constant_with_an_inexact_mean_has_no_shape(double value, int count) {
+    double[] values = new double[count];
+    Arrays.fill(values, value);
+    assertThat(Moments.mean(values)).as("premise: inexact mean").isNotEqualTo(value);
+
+    Moments moments = Moments.of(values);
+
+    assertThat(moments.sampleVariance()).isPositive().isLessThan(1e-30);
+    assertShapeNotComputable(moments);
+  }
+
+  @Test
+  void zero_volatility_simulation_has_no_shape() {
+    double[] returns = LogReturns.of(zeroVolatilityPath());
+    assertOnlyRoundingNoise(returns);
+
+    assertShapeNotComputable(Moments.of(returns));
+  }
+
+  @ParameterizedTest
+  @ValueSource(doubles = {1e-9, 1e-6})
+  void small_real_variation_keeps_its_shape(double scale) {
+    // Escalar y desplazar no cambia asimetría ni curtosis. Error relativo de las desviaciones:
+    // ulp(3e-4) / 1e-9 ≈ 5e-11, así que 1e-6 de tolerancia es holgada.
+    Moments unscaled = Moments.of(smallRealVariation(11, 1000, 1.0));
+    Moments scaled = Moments.of(smallRealVariation(11, 1000, scale));
+
+    assertThat(scaled.skewness()).isFinite().isCloseTo(unscaled.skewness(), within(1e-6));
+    assertThat(scaled.kurtosis()).isFinite().isCloseTo(unscaled.kurtosis(), within(1e-6));
   }
 
   @Test

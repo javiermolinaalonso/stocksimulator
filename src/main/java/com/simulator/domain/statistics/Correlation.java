@@ -1,6 +1,6 @@
 package com.simulator.domain.statistics;
 
-// Una correlación no calculable (pocos pares, serie constante o valor no finito) vale NaN en
+// Una correlación no calculable (pocos pares, serie sin dispersión o valor no finito) vale NaN en
 // lugar de lanzar, como los momentos de Moments.
 public final class Correlation {
 
@@ -28,8 +28,11 @@ public final class Correlation {
       sxx += dx * dx;
       syy += dy * dy;
     }
-    // Una serie constante da 0/0 = NaN. Cauchy-Schwarz acota el cociente a [−1, 1], pero el
-    // redondeo puede dar 1,0000000000000002 con series exactamente lineales.
+    if (!Moments.hasDispersion(sxx, x.length) || !Moments.hasDispersion(syy, y.length)) {
+      return Double.NaN;
+    }
+    // Cauchy-Schwarz acota el cociente a [−1, 1], pero el redondeo puede dar 1,0000000000000002
+    // con series exactamente lineales.
     return Math.clamp(sxy / Math.sqrt(sxx * syy), -1.0, 1.0);
   }
 
@@ -52,7 +55,9 @@ public final class Correlation {
       double deviation = value - mean;
       variance += deviation * deviation;
     }
-    // Una serie constante da 0/0 = NaN.
+    if (!Moments.hasDispersion(variance, x.length)) {
+      return Double.NaN;
+    }
     return covariance / variance;
   }
 }

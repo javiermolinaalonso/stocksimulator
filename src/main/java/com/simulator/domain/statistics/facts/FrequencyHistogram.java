@@ -2,6 +2,7 @@ package com.simulator.domain.statistics.facts;
 
 import com.simulator.domain.statistics.Histogram;
 import com.simulator.domain.statistics.HistogramBin;
+import com.simulator.domain.statistics.Moments;
 import java.util.Arrays;
 import java.util.List;
 
@@ -47,7 +48,7 @@ public record FrequencyHistogram(List<FrequencyBin> bins) {
   // la aproximación basta para dibujar la curva de referencia sobre el histograma.
   private static double normalShare(
       double lower, double upper, double mean, double standardDeviation) {
-    if (!(Double.isFinite(standardDeviation) && standardDeviation > 0)) {
+    if (!(Double.isFinite(standardDeviation) && Moments.hasDispersion(standardDeviation))) {
       return Double.NaN;
     }
     double z = ((lower + upper) / 2 - mean) / standardDeviation;

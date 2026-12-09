@@ -5,10 +5,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
 import com.simulator.domain.engine.SeededRandomProvider;
+import com.simulator.domain.statistics.facts.ReturnSeries;
+import java.util.Arrays;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.assertj.core.data.Offset;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class CorrelationTest {
@@ -146,6 +152,66 @@ class CorrelationTest {
   void autocorrelation_rejects_non_positive_lags(int lag) {
     assertThatThrownBy(() -> Correlation.autocorrelation(new double[] {1, 2, 3, 4, 5, 6}, lag))
         .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  private static double[] oneToN(int n) {
+    return IntStream.rangeClosed(1, n).asDoubleStream().toArray();
+  }
+
+  // Rendimientos de la tendencia exponencial (#95) y 0,1 repetido, cuya media no es exacta.
+  static Stream<Arguments> noiseOnlySeries() {
+    double[] tenTimesOneTenth = new double[10];
+    Arrays.fill(tenTimesOneTenth, 0.1);
+    return Stream.of(
+        Arguments.of("exponential trend returns", LogReturns.of(MomentsTest.exponentialTrend())),
+        Arguments.of("0.1 repeated", tenTimesOneTenth));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("noiseOnlySeries")
+  void pearson_with_a_noise_only_series_is_not_computable(String label, double[] noise) {
+    double[] x = oneToN(noise.length);
+
+    assertThat(Correlation.pearson(x, noise)).isNaN();
+    assertThat(Correlation.pearson(noise, x)).isNaN();
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("noiseOnlySeries")
+  void autocorrelation_of_a_noise_only_series_is_not_computable(String label, double[] noise) {
+    assertThat(Correlation.autocorrelation(noise, 1)).isNaN();
+  }
+
+  @Test
+  void zero_volatility_simulation_has_no_correlations() {
+    // La reproducción de #95: hoy da ACF ≈ −0,018 en los 20 retardos y corr(volumen, |r|) −0,043.
+    // El volumen sí varía (ruido propio del motor), así que el NaN lo decide |r|.
+    ReturnSeries series = ReturnSeries.of(MomentsTest.zeroVolatilityPath());
+    MomentsTest.assertOnlyRoundingNoise(series.returns());
+    assertThat(Moments.of(series.volumes()).sampleStandardDeviation()).isGreaterThan(1.0);
+
+    assertThat(
+            IntStream.rangeClosed(1, 20)
+                .mapToDouble(lag -> Correlation.autocorrelation(series.returns(), lag)))
+        .allSatisfy(autocorrelation -> assertThat(autocorrelation).isNaN());
+    assertThat(Correlation.pearson(series.volumes(), series.absoluteReturns())).isNaN();
+  }
+
+  @ParameterizedTest
+  @ValueSource(doubles = {1e-9, 1e-6})
+  void small_real_variation_keeps_its_correlations(double scale) {
+    // Escalar y desplazar no cambia la correlación; error relativo de las desviaciones ≈ 5e-11
+    // (ulp(3e-4) / 1e-9), así que 1e-6 de tolerancia es holgada.
+    double[] unscaled = MomentsTest.smallRealVariation(13, 200, 1.0);
+    double[] scaled = MomentsTest.smallRealVariation(13, 200, scale);
+    double[] x = oneToN(scaled.length);
+
+    assertThat(Correlation.autocorrelation(scaled, 1))
+        .isFinite()
+        .isCloseTo(Correlation.autocorrelation(unscaled, 1), within(1e-6));
+    assertThat(Correlation.pearson(x, scaled))
+        .isFinite()
+        .isCloseTo(Correlation.pearson(x, unscaled), within(1e-6));
   }
 
   @Test
