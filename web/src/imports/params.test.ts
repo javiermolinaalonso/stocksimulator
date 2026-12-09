@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addYears,
+  DEFAULT_IMPORT_YEARS,
   defaultImportPeriod,
   type ImportFieldName,
   importFieldError,
@@ -35,14 +36,31 @@ describe("addYears", () => {
     ["2026-12-07", -20, "2006-12-07"],
     // Igual que LocalDate.minusYears: el 29 de febrero cae al 28 en un año no bisiesto.
     ["2024-02-29", -1, "2023-02-28"],
+    ["2026-12-07", -10, "2016-12-07"],
   ] as const)("moves %s by %i years to %s", (date, years, expected) => {
     expect(addYears(date, years)).toBe(expected);
   });
 });
 
 describe("defaultImportPeriod", () => {
-  it("covers the last year up to today", () => {
-    expect(defaultImportPeriod(TODAY)).toEqual({ from: "2025-12-07", to: "2026-12-07" });
+  it("covers the last ten years up to today", () => {
+    expect(defaultImportPeriod(TODAY)).toEqual({ from: "2016-12-07", to: "2026-12-07" });
+  });
+
+  it("moves February 29 to February 28 ten years earlier", () => {
+    expect(defaultImportPeriod("2024-02-29")).toEqual({ from: "2014-02-28", to: "2024-02-29" });
+  });
+
+  it("is accepted by parseImportForm within the 20-year limit", () => {
+    const period = defaultImportPeriod(TODAY);
+    expect(parse(period)).toEqual({ ok: true, value: { ticker: "AAPL", ...period } });
+  });
+});
+
+describe("DEFAULT_IMPORT_YEARS", () => {
+  it("is ten years and does not exceed the import limit", () => {
+    expect(DEFAULT_IMPORT_YEARS).toBe(10);
+    expect(DEFAULT_IMPORT_YEARS).toBeLessThanOrEqual(MAX_IMPORT_YEARS);
   });
 });
 
