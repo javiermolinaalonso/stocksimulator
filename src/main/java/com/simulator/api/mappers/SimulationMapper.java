@@ -73,7 +73,7 @@ public final class SimulationMapper {
         sourceOf(result.origin()));
   }
 
-  private static AssetSourceDto sourceOf(AssetOrigin origin) {
+  static AssetSourceDto sourceOf(AssetOrigin origin) {
     return switch (origin) {
       case AssetOrigin.Simulated simulated -> AssetSourceDto.SIMULATED;
       case AssetOrigin.Imported imported -> AssetSourceDto.TWELVE_DATA;
