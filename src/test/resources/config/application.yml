@@ -1,0 +1,5 @@
+# Fuerza una clave vacía en todos los tests aunque TWELVEDATA_API_KEY esté exportada: ningún test
+# puede ver una clave real (ADR 0006).
+simulator:
+  twelve-data:
+    api-key: ""

@@ -25,3 +25,5 @@ simulator:
   simulation:
     max-paths: 100
     max-days: 5040
+  twelve-data:
+    api-key: ${TWELVEDATA_API_KEY:}

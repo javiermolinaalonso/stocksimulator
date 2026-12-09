@@ -7,6 +7,10 @@ import com.simulator.domain.model.AssetOrigin;
 import com.simulator.domain.model.Candle;
 import com.simulator.domain.model.SimulationResult;
 import com.simulator.service.IdGenerator;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -30,8 +34,8 @@ public final class TestMarketData {
   public static final MarketSession EMPTY_SESSION =
       session(LocalDate.of(2025, 1, 6), null, null, null, null, null, null);
 
-  // Mismas cifras que la respuesta grabada chart-aapl.json: split 2:1 entre el 3 y el 7 de enero
-  // (factor 0,5 antes, 1 después) y una sesión vacía el 6.
+  // Sesiones sin ajustar de una fuente con cierre ajustado aparte: split 2:1 entre el 3 y el 7 de
+  // enero (factor 0,5 antes, 1 después) y una sesión vacía el 6.
   public static final List<MarketSession> AAPL_SESSIONS =
       List.of(
           session(LocalDate.of(2025, 1, 2), 200.0, 220.0, 190.0, 210.0, 105.0, 1000L),
@@ -47,6 +51,21 @@ public final class TestMarketData {
           new Candle(LocalDate.of(2025, 1, 3), 105.0, 108.0, 100.0, 102.0, 2000L),
           new Candle(LocalDate.of(2025, 1, 7), 102.0, 106.0, 101.0, 106.0, 1500L),
           new Candle(LocalDate.of(2025, 1, 8), 106.0, 112.0, 104.0, 110.0, 0L));
+
+  // Mismas cifras que la respuesta grabada twelvedata/time-series-aapl.json: con adjust=all los
+  // OHLC ya llegan ajustados y el adaptador entrega adjustedClose = close (factor 1 exacto).
+  public static final List<MarketSession> AAPL_ADJUSTED_SESSIONS =
+      AAPL_CANDLES.stream()
+          .map(candle ->
+              session(
+                  candle.date(),
+                  candle.open(),
+                  candle.high(),
+                  candle.low(),
+                  candle.close(),
+                  candle.close(),
+                  candle.volume()))
+          .toList();
 
   // Métricas de AAPL_CANDLES calculadas en #62: (110/105)^(252/3) − 1 y la desviación muestral
   // de los tres log-rendimientos × √252.
@@ -85,6 +104,18 @@ public final class TestMarketData {
   public static SimulationResult imported(UUID id, String symbol, List<Candle> candles) {
     return ImportedSeries.toResult(
         id, symbol, new AssetOrigin.Imported(symbol, NAME, CURRENCY), candles);
+  }
+
+  // Respuesta grabada de Twelve Data en src/test/resources/twelvedata/.
+  public static String recordedResponse(String name) {
+    try (InputStream input = TestMarketData.class.getResourceAsStream("/twelvedata/" + name)) {
+      if (input == null) {
+        throw new IllegalArgumentException("missing recorded response: " + name);
+      }
+      return new String(input.readAllBytes(), StandardCharsets.UTF_8);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
   }
 
   public static MarketSession session(

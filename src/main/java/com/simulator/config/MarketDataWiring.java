@@ -1,21 +1,19 @@
 package com.simulator.config;
 
 import com.simulator.domain.port.MarketDataSource;
-import com.simulator.persistence.yahoo.YahooFinanceMarketDataSource;
+import com.simulator.persistence.twelvedata.TwelveDataMarketDataSource;
 import com.simulator.service.IdGenerator;
 import com.simulator.service.SimulationService;
 import com.simulator.service.TickerImportService;
-import java.net.URI;
+import com.simulator.service.properties.TwelveDataProperties;
 import java.time.Clock;
-import java.time.Duration;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
+@EnableConfigurationProperties(TwelveDataProperties.class)
 public class MarketDataWiring {
-
-  private static final URI YAHOO_BASE_URI = URI.create("https://query1.finance.yahoo.com");
-  private static final Duration YAHOO_TIMEOUT = Duration.ofSeconds(10);
 
   @Bean
   Clock clock() {
@@ -23,8 +21,9 @@ public class MarketDataWiring {
   }
 
   @Bean
-  MarketDataSource marketDataSource() {
-    return new YahooFinanceMarketDataSource(YAHOO_BASE_URI, YAHOO_TIMEOUT);
+  MarketDataSource marketDataSource(TwelveDataProperties properties) {
+    return new TwelveDataMarketDataSource(
+        properties.baseUrl(), properties.apiKey(), properties.timeout());
   }
 
   @Bean

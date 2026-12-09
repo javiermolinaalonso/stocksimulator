@@ -51,13 +51,13 @@ class ArchitectureTest {
     rule.check(CLASSES);
   }
 
-  // ADR 0005: el HttpClient del JDK queda aislado en el adaptador de Yahoo Finance.
+  // ADR 0006: el HttpClient del JDK queda aislado en el adaptador de Twelve Data.
   @Test
-  void only_the_yahoo_adapter_uses_the_jdk_http_client() {
+  void only_the_twelve_data_adapter_uses_the_jdk_http_client() {
     ArchRule rule =
         noClasses()
             .that()
-            .resideOutsideOfPackage("com.simulator.persistence.yahoo..")
+            .resideOutsideOfPackage("com.simulator.persistence.twelvedata..")
             .should()
             .dependOnClassesThat()
             .resideInAPackage("java.net.http..");
