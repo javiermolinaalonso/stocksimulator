@@ -3,3 +3,7 @@
 simulator:
   twelve-data:
     api-key: ""
+  # Un fichero nuevo por contexto de Spring, dentro de target/: los tests no comparten estado a
+  # través del disco ni dejan bases de datos fuera del build (ADR 0007).
+  database:
+    file: target/test-data/${random.uuid}.db

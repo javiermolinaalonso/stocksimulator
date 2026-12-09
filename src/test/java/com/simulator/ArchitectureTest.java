@@ -65,6 +65,25 @@ class ArchitectureTest {
     rule.check(CLASSES);
   }
 
+  // ADR 0007: JDBC, Flyway y el driver de SQLite quedan en el adaptador y en el cableado.
+  @Test
+  void only_the_sqlite_adapter_and_config_use_jdbc() {
+    ArchRule rule =
+        noClasses()
+            .that()
+            .resideOutsideOfPackages("com.simulator.persistence.sqlite..", "com.simulator.config..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage(
+                "java.sql..",
+                "javax.sql..",
+                "org.springframework.jdbc..",
+                "org.flywaydb..",
+                "org.sqlite..");
+
+    rule.check(CLASSES);
+  }
+
   @Test
   void transfer_objects_are_named_dto_and_live_in_request_or_response() {
     ArchRule namedDto =

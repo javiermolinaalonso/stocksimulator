@@ -11,8 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import com.simulator.support.FakeMarketDataSource;
+import com.simulator.support.OfflineMarketData;
 import com.simulator.support.TestMarketData;
-import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import org.hamcrest.Matchers;
@@ -22,18 +22,15 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 // El repositorio en memoria se comparte dentro del contexto: cada test usa su propio ticker.
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(TickerImportControllerTest.OfflineMarketData.class)
+@Import(OfflineMarketData.class)
 class TickerImportControllerTest {
 
   private static final String IMPORTS = "/api/v1/ticker-imports";
@@ -47,24 +44,6 @@ class TickerImportControllerTest {
       "parameters":{"maType":"SMA","shortWindow":"2","longWindow":"3"},\
       "initialCapital":10000,"commissionPercent":0}
       """;
-
-  // Nombres de método distintos a los de MarketDataWiring: Spring Boot no permite sobrescribir
-  // beans por nombre, y @Primary hace que el adaptador real exista pero nunca se use.
-  @TestConfiguration
-  static class OfflineMarketData {
-
-    @Bean
-    @Primary
-    FakeMarketDataSource fakeMarketDataSource() {
-      return new FakeMarketDataSource();
-    }
-
-    @Bean
-    @Primary
-    Clock fixedTestClock() {
-      return TestMarketData.CLOCK;
-    }
-  }
 
   @Autowired private MockMvc mockMvc;
   @Autowired private FakeMarketDataSource fake;
