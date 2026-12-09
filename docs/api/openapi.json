@@ -294,7 +294,7 @@
       "get": {
         "tags": ["Statistics"],
         "summary": "Stylized facts averaged over all scenarios; computed on demand",
-        "operationId": "mean",
+        "operationId": "getMeanStatistics",
         "parameters": [
           {
             "name": "simulationId",
@@ -327,7 +327,7 @@
       "get": {
         "tags": ["Statistics"],
         "summary": "Stylized facts of one scenario; computed on demand, not stored",
-        "operationId": "path",
+        "operationId": "getPathStatistics",
         "parameters": [
           {
             "name": "simulationId",

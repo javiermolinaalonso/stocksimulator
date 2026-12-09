@@ -27,7 +27,9 @@ public class StatisticsController {
   }
 
   @GetMapping("/paths/{pathIndex}/statistics")
-  @Operation(summary = "Stylized facts of one scenario; computed on demand, not stored")
+  @Operation(
+      operationId = "getPathStatistics",
+      summary = "Stylized facts of one scenario; computed on demand, not stored")
   @ApiResponse(
       responseCode = "200",
       description = "Statistics report of the scenario",
@@ -47,7 +49,9 @@ public class StatisticsController {
   }
 
   @GetMapping("/statistics")
-  @Operation(summary = "Stylized facts averaged over all scenarios; computed on demand")
+  @Operation(
+      operationId = "getMeanStatistics",
+      summary = "Stylized facts averaged over all scenarios; computed on demand")
   @ApiResponse(
       responseCode = "200",
       description = "Statistics report of the mean of all scenarios",
