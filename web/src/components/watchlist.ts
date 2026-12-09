@@ -1,4 +1,5 @@
 import type { SimulationSummary } from "../api/client";
+import { REAL_TAG, isReal } from "../asset/source";
 import { escapeHtml } from "../dom";
 import { formatPercent, formatPrice, formatShortDate, trendClass } from "../format";
 
@@ -27,7 +28,7 @@ export function createWatchlist(onSelect: (id: string) => void): Watchlist {
     if (items.length === 0) {
       element.innerHTML = `
         <p class="empty-state">
-          Todavía no hay acciones. Genera la primera con el formulario.
+          Todavía no hay acciones. Genera o importa la primera con el formulario.
         </p>
       `;
       return;
@@ -41,7 +42,11 @@ export function createWatchlist(onSelect: (id: string) => void): Watchlist {
           <button type="button" class="stock-row${selected ? " selected" : ""}"
                   data-id="${escapeHtml(item.id)}" aria-pressed="${String(selected)}">
             <span class="stock-top">
-              <span class="stock-ticker">${escapeHtml(item.ticker)}</span>
+              <span class="stock-name">
+                <span class="stock-ticker">${escapeHtml(item.ticker)}</span>${
+                  isReal(item) ? `<span class="source-tag">${REAL_TAG}</span>` : ""
+                }
+              </span>
               <span class="trend ${tone}">${formatPercent(item.changePercent)}</span>
             </span>
             <span class="stock-bottom">

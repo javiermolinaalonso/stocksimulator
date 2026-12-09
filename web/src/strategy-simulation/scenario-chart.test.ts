@@ -69,6 +69,8 @@ describe("toChartDetail", () => {
     const expected: SimulationResponse = {
       id: "scenario-2",
       ticker: "Escenario 3",
+      source: "SIMULATED",
+      market: null,
       startDate: "2026-12-05",
       days: 3,
       pathCount: 1,

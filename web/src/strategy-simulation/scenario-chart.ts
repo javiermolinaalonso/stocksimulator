@@ -11,6 +11,8 @@ export function toChartDetail(
   return {
     id: `scenario-${detail.index}`,
     ticker: `Escenario ${detail.index + 1}`,
+    source: "SIMULATED",
+    market: null,
     startDate: request.startDate,
     days: detail.candles.length,
     pathCount: 1,
