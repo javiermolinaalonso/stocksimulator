@@ -38,7 +38,8 @@ ROLE_GLOBS = {
     "test-designer": ["src/test/**", "web/src/**/*.test.ts"],
     "domain-engineer": [f"{JAVA}/domain/**", f"{JAVA}/service/**", "src/main/resources/events*.yml"],
     "api-engineer": [f"{JAVA}/api/**", f"{JAVA}/config/**", f"{JAVA}/persistence/**",
-                     "src/main/resources/application*.yml", "docs/api/**"],
+                     "src/main/resources/application*.yml", "src/main/resources/db/migration/**",
+                     "docs/api/**"],
     "ui-designer": ["web/src/**", "web/index.html"],
 }
 ROLE_DENY = {"ui-designer": ["web/src/**/*.test.ts", "web/src/api/schema.d.ts"]}
