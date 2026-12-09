@@ -399,7 +399,7 @@ export function mountApp(root: HTMLElement): void {
     heroChange.className = `hero-change trend ${trendClass(change)}`;
     if (isReal(detail)) {
       const facts = marketFacts(detail);
-      heroEyebrow.textContent = "Ticker real · Yahoo Finance";
+      heroEyebrow.textContent = "Ticker real · Twelve Data";
       setHeroMeta(facts, ["Moneda", "Rent. anual", "Vol. realizada"]);
     } else {
       heroEyebrow.textContent = "Acción simulada";

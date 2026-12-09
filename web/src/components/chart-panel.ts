@@ -29,7 +29,7 @@ export interface ChartPanel {
 const NO_OVERLAY: ChartOverlay = { lines: [], markers: [] };
 const DEFAULT_EMPTY = "Genera una acción para ver su gráfico de velas.";
 const SIMULATED_NOTE = "Calendario de lunes a viernes · datos sintéticos";
-const REAL_NOTE = "Yahoo Finance · precios ajustados por splits y dividendos";
+const REAL_NOTE = "Twelve Data · precios ajustados por splits y dividendos";
 
 export function createChartPanel(onPathChange: (index: number) => void): ChartPanel {
   const element = document.createElement("section");

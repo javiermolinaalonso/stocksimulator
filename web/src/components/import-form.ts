@@ -27,7 +27,7 @@ export function createImportForm(onSubmit: (request: TickerImportRequest) => voi
   form.innerHTML = `
     <header class="form-head">
       <h2>Importar ticker</h2>
-      <p>Histórico diario real de Yahoo Finance, ajustado por splits y dividendos.</p>
+      <p>Histórico diario real de Twelve Data, ajustado por splits y dividendos.</p>
     </header>
     <div class="field-grid">
       <div class="field field-wide">

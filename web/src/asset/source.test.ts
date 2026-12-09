@@ -78,7 +78,7 @@ describe("isReal", () => {
   it.each([
     ["YAHOO_FINANCE", true],
     ["SIMULATED", false],
-  ] as const)("tells whether source %s is a real ticker", (source, expected) => {
+  ] as const)("treats any source other than SIMULATED as real: %s → %s", (source, expected) => {
     expect(isReal({ source })).toBe(expected);
   });
 });
@@ -108,7 +108,7 @@ describe("referenceVolatility", () => {
 describe("marketFacts", () => {
   it("lists origin, currency, period, sessions, annualized return and realized volatility in order", () => {
     expect(marketFacts(realDetail())).toEqual([
-      { label: "Origen", value: "Yahoo Finance" },
+      { label: "Origen", value: "Twelve Data" },
       { label: "Moneda", value: "USD" },
       { label: "Periodo", value: `${formatDate("2025-01-02")} → ${formatDate("2025-01-08")}` },
       { label: "Sesiones", value: "4" },
@@ -137,6 +137,16 @@ describe("marketFacts", () => {
 describe("chartTitle", () => {
   it("joins the symbol and the instrument name for a real ticker", () => {
     expect(chartTitle(realDetail())).toBe("AAPL · Apple Inc.");
+  });
+
+  it("shows only the ticker when the source gives no instrument name", () => {
+    expect(chartTitle(realDetail({ name: "AAPL" }))).toBe("AAPL");
+  });
+
+  it("keeps the stored ticker when the name is the symbol", () => {
+    const detail = { ...realDetail({ symbol: "AAPL", name: "AAPL" }), ticker: "AAPL-001" };
+
+    expect(chartTitle(detail)).toBe("AAPL-001");
   });
 
   it("keeps the bare ticker for a simulated asset", () => {

@@ -130,7 +130,7 @@ describe("importFieldError", () => {
   it.each<ImportFieldName>(["ticker", "from", "to"])(
     "attaches a 400 with parameter %s to its field",
     (parameter) => {
-      const message = "No existe el ticker «ZZZZ» en Yahoo Finance";
+      const message = "No existe el ticker «ZZZZ» en Twelve Data";
       expect(importFieldError({ status: 400, message, parameter })).toEqual({
         field: parameter,
         message,
@@ -143,7 +143,7 @@ describe("importFieldError", () => {
   });
 
   it("returns null for an error without parameter, such as a 502", () => {
-    const message = "No se pudo conectar con Yahoo Finance. Inténtalo de nuevo.";
+    const message = "No se pudo conectar con Twelve Data. Inténtalo de nuevo.";
     expect(importFieldError({ status: 502, message })).toBeNull();
   });
 });

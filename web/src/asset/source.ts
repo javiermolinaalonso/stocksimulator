@@ -5,7 +5,7 @@ import { candlesAt } from "../series";
 export const REAL_TAG = "Real";
 
 const NO_VALUE = "—";
-const ORIGIN_LABEL = "Yahoo Finance";
+const ORIGIN_LABEL = "Twelve Data";
 
 export interface Fact {
   label: string;
@@ -13,7 +13,7 @@ export interface Fact {
 }
 
 export function isReal(item: Pick<SimulationSummary, "source">): boolean {
-  return item.source === "YAHOO_FINANCE";
+  return item.source !== "SIMULATED";
 }
 
 export function referenceVolatility(detail: SimulationResponse): number {
@@ -62,6 +62,9 @@ export function marketFacts(detail: SimulationResponse): Fact[] {
 
 export function chartTitle(detail: SimulationResponse): string {
   if (!isReal(detail) || detail.market === null) {
+    return detail.ticker;
+  }
+  if (detail.market.name === detail.market.symbol) {
     return detail.ticker;
   }
   return `${detail.ticker} · ${detail.market.name}`;
