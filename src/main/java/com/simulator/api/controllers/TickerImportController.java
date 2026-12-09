@@ -34,14 +34,29 @@ public class TickerImportController {
   @Operation(summary = "Import the daily history of a real ticker into the watchlist")
   @ApiResponse(
       responseCode = "400",
-      description = "Invalid ticker or period, or unknown ticker",
+      description =
+          "Invalid ticker or period, unknown ticker or ticker outside the plan of the key",
+      content =
+          @Content(
+              mediaType = "application/problem+json",
+              schema = @Schema(implementation = ProblemDetail.class)))
+  @ApiResponse(
+      responseCode = "429",
+      description = "Twelve Data rate limit reached",
+      content =
+          @Content(
+              mediaType = "application/problem+json",
+              schema = @Schema(implementation = ProblemDetail.class)))
+  @ApiResponse(
+      responseCode = "503",
+      description = "Twelve Data API key not configured",
       content =
           @Content(
               mediaType = "application/problem+json",
               schema = @Schema(implementation = ProblemDetail.class)))
   @ApiResponse(
       responseCode = "502",
-      description = "Yahoo Finance unavailable",
+      description = "Twelve Data unavailable",
       content =
           @Content(
               mediaType = "application/problem+json",

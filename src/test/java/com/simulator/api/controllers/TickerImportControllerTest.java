@@ -120,7 +120,7 @@ class TickerImportControllerTest {
         .andExpect(status().isCreated())
         .andExpect(content().contentTypeCompatibleWith(APPLICATION_JSON))
         .andExpect(jsonPath("$.ticker").value("AAPL"))
-        .andExpect(jsonPath("$.source").value("YAHOO_FINANCE"))
+        .andExpect(jsonPath("$.source").value("TWELVE_DATA"))
         .andExpect(jsonPath("$.pathCount").value(1))
         .andExpect(jsonPath("$.days").value(4))
         .andExpect(jsonPath("$.startDate").value("2025-01-02"))
@@ -159,13 +159,13 @@ class TickerImportControllerTest {
     List<String> realSource = JsonPath.read(list, "$[?(@.id == '%s')].source".formatted(realId));
     List<String> generatedSource =
         JsonPath.read(list, "$[?(@.id == '%s')].source".formatted(generatedId));
-    assertThat(realSource).containsExactly("YAHOO_FINANCE");
+    assertThat(realSource).containsExactly("TWELVE_DATA");
     assertThat(generatedSource).containsExactly("SIMULATED");
 
     mockMvc
         .perform(get(SIMULATIONS + "/{id}", realId))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.source").value("YAHOO_FINANCE"))
+        .andExpect(jsonPath("$.source").value("TWELVE_DATA"))
         .andExpect(jsonPath("$.market.symbol").value("LIST"))
         .andExpect(jsonPath("$.market.name").value(TestMarketData.NAME));
     mockMvc
@@ -217,6 +217,16 @@ class TickerImportControllerTest {
   }
 
   @Test
+  void imported_ticker_reports_twelve_data_as_source() throws Exception {
+    String id =
+        createdId(importTicker("TDAT").andExpect(jsonPath("$.source").value("TWELVE_DATA")));
+
+    List<String> listedSource =
+        JsonPath.read(listBody(), "$[?(@.id == '%s')].source".formatted(id));
+    assertThat(listedSource).containsExactly("TWELVE_DATA");
+  }
+
+  @Test
   void unknown_ticker_is_a_field_error() throws Exception {
     int before = listSize();
 
@@ -224,10 +234,43 @@ class TickerImportControllerTest {
         .andExpect(status().isBadRequest())
         .andExpect(content().contentTypeCompatibleWith(APPLICATION_PROBLEM_JSON))
         .andExpect(jsonPath("$.title").value("Ticker desconocido"))
-        .andExpect(jsonPath("$.detail").value("No existe el ticker «ZZZZ» en Yahoo Finance"))
+        .andExpect(jsonPath("$.detail").value("No existe el ticker «ZZZZ» en Twelve Data"))
         .andExpect(jsonPath("$.parameter").value("ticker"));
 
     assertThat(listSize()).isEqualTo(before);
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      nullValues = "-",
+      value = {
+        "NOKEY | 503 | Twelve Data sin configurar | "
+            + "Falta configurar la clave de Twelve Data (TWELVEDATA_API_KEY). | -",
+        "BUSY | 429 | Twelve Data limita las peticiones | "
+            + "Twelve Data está limitando las peticiones. "
+            + "Espera un minuto y vuelve a intentarlo. | -",
+        "NOPLAN | 400 | Ticker fuera del plan | "
+            + "Tu plan de Twelve Data no incluye el ticker «NOPLAN». | ticker",
+        "ZZZZ | 400 | Ticker desconocido | No existe el ticker «ZZZZ» en Twelve Data | ticker",
+        "DOWN | 502 | Twelve Data no disponible | "
+            + "No se pudo conectar con Twelve Data. Inténtalo de nuevo. | -"
+      })
+  void source_errors_are_reported_without_storing(
+      String ticker, int httpStatus, String title, String detail, String parameter)
+      throws Exception {
+    importTicker(ticker)
+        .andExpect(status().is(httpStatus))
+        .andExpect(content().contentTypeCompatibleWith(APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value(title))
+        .andExpect(jsonPath("$.detail").value(detail))
+        .andExpect(
+            parameter == null
+                ? jsonPath("$.parameter").doesNotExist()
+                : jsonPath("$.parameter").value(parameter));
+
+    List<Object> stored = JsonPath.read(listBody(), "$[?(@.ticker == '%s')]".formatted(ticker));
+    assertThat(stored).isEmpty();
   }
 
   @ParameterizedTest
@@ -277,10 +320,9 @@ class TickerImportControllerTest {
     importTicker(FakeMarketDataSource.UNAVAILABLE)
         .andExpect(status().isBadGateway())
         .andExpect(content().contentTypeCompatibleWith(APPLICATION_PROBLEM_JSON))
-        .andExpect(jsonPath("$.title").value("Yahoo Finance no disponible"))
+        .andExpect(jsonPath("$.title").value("Twelve Data no disponible"))
         .andExpect(
-            jsonPath("$.detail")
-                .value("No se pudo conectar con Yahoo Finance. Inténtalo de nuevo."))
+            jsonPath("$.detail").value("No se pudo conectar con Twelve Data. Inténtalo de nuevo."))
         .andExpect(jsonPath("$.parameter").doesNotExist());
   }
 }

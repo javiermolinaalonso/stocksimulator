@@ -3,8 +3,11 @@ package com.simulator.api.response;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 public record MarketDataDto(
-    @Schema(description = "Symbol as Yahoo Finance knows it", example = "AAPL") String symbol,
-    @Schema(description = "Instrument name", example = "Apple Inc.") String name,
+    @Schema(description = "Symbol as Twelve Data knows it", example = "AAPL") String symbol,
+    @Schema(
+            description = "Instrument name; Twelve Data does not provide it, so it is the symbol",
+            example = "AAPL")
+        String name,
     @Schema(
             description = "Trading currency as reported by the source; may be null",
             example = "USD",

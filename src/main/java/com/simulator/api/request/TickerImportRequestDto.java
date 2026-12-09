@@ -8,7 +8,7 @@ import java.time.LocalDate;
 public record TickerImportRequestDto(
     @NotBlank
         @Schema(
-            description = "Yahoo Finance symbol, case-insensitive: AAPL, SAN.MC, ^GSPC, BRK-B",
+            description = "Twelve Data symbol, case-insensitive: AAPL, MSFT, SPY",
             example = "AAPL")
         String ticker,
     @NotNull @Schema(description = "First day of the period, inclusive", example = "2025-12-07")

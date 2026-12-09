@@ -34,7 +34,7 @@ function realDetail(market: Partial<MarketData> = {}): SimulationResponse {
   return {
     id: "6f1c2a8e-3b0d-4c7a-9e51-2d4f8b6a1c03",
     ticker: "AAPL",
-    source: "YAHOO_FINANCE",
+    source: "TWELVE_DATA",
     market: { ...MARKET, ...market },
     startDate: "2025-01-02",
     days: REAL_CANDLES.length,
@@ -76,7 +76,7 @@ const NO_VALUE = "—";
 
 describe("isReal", () => {
   it.each([
-    ["YAHOO_FINANCE", true],
+    ["TWELVE_DATA", true],
     ["SIMULATED", false],
   ] as const)("treats any source other than SIMULATED as real: %s → %s", (source, expected) => {
     expect(isReal({ source })).toBe(expected);

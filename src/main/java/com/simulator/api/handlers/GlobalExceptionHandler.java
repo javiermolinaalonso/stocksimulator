@@ -1,6 +1,9 @@
 package com.simulator.api.handlers;
 
+import com.simulator.domain.market.MarketDataNotConfiguredException;
+import com.simulator.domain.market.MarketDataRateLimitedException;
 import com.simulator.domain.market.MarketDataUnavailableException;
+import com.simulator.domain.market.TickerNotInPlanException;
 import com.simulator.domain.market.UnknownTickerException;
 import com.simulator.domain.strategy.InvalidStrategyParameterException;
 import com.simulator.service.exceptions.InvalidTickerImportException;
@@ -84,17 +87,44 @@ public class GlobalExceptionHandler {
         problem(
             HttpStatus.BAD_REQUEST,
             "Ticker desconocido",
-            "No existe el ticker «%s» en Yahoo Finance".formatted(exception.symbol()));
+            "No existe el ticker «%s» en Twelve Data".formatted(exception.symbol()));
     problem.setProperty("parameter", "ticker");
     return problem;
+  }
+
+  @ExceptionHandler(TickerNotInPlanException.class)
+  ProblemDetail handleTickerNotInPlan(TickerNotInPlanException exception) {
+    ProblemDetail problem =
+        problem(
+            HttpStatus.BAD_REQUEST,
+            "Ticker fuera del plan",
+            "Tu plan de Twelve Data no incluye el ticker «%s».".formatted(exception.symbol()));
+    problem.setProperty("parameter", "ticker");
+    return problem;
+  }
+
+  @ExceptionHandler(MarketDataNotConfiguredException.class)
+  ProblemDetail handleMarketDataNotConfigured(MarketDataNotConfiguredException exception) {
+    return problem(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        "Twelve Data sin configurar",
+        "Falta configurar la clave de Twelve Data (TWELVEDATA_API_KEY).");
+  }
+
+  @ExceptionHandler(MarketDataRateLimitedException.class)
+  ProblemDetail handleMarketDataRateLimited(MarketDataRateLimitedException exception) {
+    return problem(
+        HttpStatus.TOO_MANY_REQUESTS,
+        "Twelve Data limita las peticiones",
+        "Twelve Data está limitando las peticiones. Espera un minuto y vuelve a intentarlo.");
   }
 
   @ExceptionHandler(MarketDataUnavailableException.class)
   ProblemDetail handleMarketDataUnavailable(MarketDataUnavailableException exception) {
     return problem(
         HttpStatus.BAD_GATEWAY,
-        "Yahoo Finance no disponible",
-        "No se pudo conectar con Yahoo Finance. Inténtalo de nuevo.");
+        "Twelve Data no disponible",
+        "No se pudo conectar con Twelve Data. Inténtalo de nuevo.");
   }
 
   private static ProblemDetail problem(HttpStatus status, String title, String detail) {

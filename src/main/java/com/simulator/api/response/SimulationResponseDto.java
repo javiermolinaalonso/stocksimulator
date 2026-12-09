@@ -10,7 +10,7 @@ public record SimulationResponseDto(
     String ticker,
     @Schema(
             description =
-                "Origin of the series. For YAHOO_FINANCE, seed, annualDrift and annualVolatility do"
+                "Origin of the series. For TWELVE_DATA, seed, annualDrift and annualVolatility do"
                     + " not apply and are 0")
         AssetSourceDto source,
     @Schema(

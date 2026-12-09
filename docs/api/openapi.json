@@ -26,7 +26,23 @@
         },
         "responses": {
           "400": {
-            "description": "Invalid ticker or period, or unknown ticker",
+            "description": "Invalid ticker or period, unknown ticker or ticker outside the plan of the key",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          },
+          "429": {
+            "description": "Twelve Data rate limit reached",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          },
+          "503": {
+            "description": "Twelve Data API key not configured",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/ProblemDetail" }
@@ -34,7 +50,7 @@
             }
           },
           "502": {
-            "description": "Yahoo Finance unavailable",
+            "description": "Twelve Data unavailable",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/ProblemDetail" }
@@ -307,7 +323,7 @@
         "properties": {
           "ticker": {
             "type": "string",
-            "description": "Yahoo Finance symbol, case-insensitive: AAPL, SAN.MC, ^GSPC, BRK-B",
+            "description": "Twelve Data symbol, case-insensitive: AAPL, MSFT, SPY",
             "example": "AAPL",
             "minLength": 1
           },
@@ -353,13 +369,13 @@
         "properties": {
           "symbol": {
             "type": "string",
-            "description": "Symbol as Yahoo Finance knows it",
+            "description": "Symbol as Twelve Data knows it",
             "example": "AAPL"
           },
           "name": {
             "type": "string",
-            "description": "Instrument name",
-            "example": "Apple Inc."
+            "description": "Instrument name; Twelve Data does not provide it, so it is the symbol",
+            "example": "AAPL"
           },
           "currency": {
             "type": ["string", "null"],
@@ -395,8 +411,8 @@
           "ticker": { "type": "string" },
           "source": {
             "type": "string",
-            "description": "Origin of the series. For YAHOO_FINANCE, seed, annualDrift and annualVolatility do not apply and are 0",
-            "enum": ["SIMULATED", "YAHOO_FINANCE"]
+            "description": "Origin of the series. For TWELVE_DATA, seed, annualDrift and annualVolatility do not apply and are 0",
+            "enum": ["SIMULATED", "TWELVE_DATA"]
           },
           "market": {
             "type": ["object", "null"],
@@ -807,7 +823,7 @@
           "firstClose": { "type": "number", "format": "double" },
           "lastClose": { "type": "number", "format": "double" },
           "changePercent": { "type": "number", "format": "double" },
-          "source": { "type": "string", "enum": ["SIMULATED", "YAHOO_FINANCE"] }
+          "source": { "type": "string", "enum": ["SIMULATED", "TWELVE_DATA"] }
         }
       }
     }

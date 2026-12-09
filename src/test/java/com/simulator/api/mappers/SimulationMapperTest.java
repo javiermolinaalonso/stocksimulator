@@ -111,11 +111,11 @@ class SimulationMapperTest {
   }
 
   @Test
-  void summary_reports_yahoo_source() {
+  void summary_reports_twelve_data_source() {
     SimulationSummaryDto summary =
         SimulationMapper.toSummary(TestMarketData.imported(TestSimulations.ID, "AAPL"));
 
-    assertThat(summary.source()).isEqualTo(AssetSourceDto.YAHOO_FINANCE);
+    assertThat(summary.source()).isEqualTo(AssetSourceDto.TWELVE_DATA);
   }
 
   @Test
@@ -131,7 +131,7 @@ class SimulationMapperTest {
     SimulationResponseDto response =
         SimulationMapper.toResponse(TestMarketData.imported(TestSimulations.ID, "AAPL"));
 
-    assertThat(response.source()).isEqualTo(AssetSourceDto.YAHOO_FINANCE);
+    assertThat(response.source()).isEqualTo(AssetSourceDto.TWELVE_DATA);
     MarketDataDto market = response.market();
     assertThat(market.symbol()).isEqualTo("AAPL");
     assertThat(market.name()).isEqualTo(TestMarketData.NAME);
