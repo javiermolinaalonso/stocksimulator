@@ -54,7 +54,7 @@ public final class TestCandles {
   }
 
   public static List<List<Candle>> simulated(int paths, int days, PriceModelSettings settings) {
-    return TestSimulations.engineWithGjrGarch()
+    return TestSimulations.engine()
         .simulate(TestSimulations.ID, TestSimulations.config(paths, days, settings))
         .paths()
         .stream()

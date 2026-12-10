@@ -10,7 +10,6 @@ import com.simulator.domain.engine.TradingCalendar;
 import com.simulator.domain.model.PriceModelSettings;
 import com.simulator.domain.model.SimulationConfig;
 import java.time.LocalDate;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -44,20 +43,10 @@ public final class TestSimulations {
   }
 
   public static SimulationEngine engine() {
-    return engine(PriceModels.standard());
-  }
-
-  // Hasta que el GJR-GARCH esté en PriceModels.standard(), los tests lo registran a mano.
-  public static SimulationEngine engineWithGjrGarch() {
-    return engine(
-        new PriceModels(List.of(new GeometricBrownianMotionModel(), new GjrGarchModel())));
-  }
-
-  private static SimulationEngine engine(PriceModels models) {
     return new SimulationEngine(
         TradingCalendar.weekdays(),
         new BrownianBridgeIntradayGenerator(),
         SeededRandomProvider::new,
-        models);
+        PriceModels.standard());
   }
 }

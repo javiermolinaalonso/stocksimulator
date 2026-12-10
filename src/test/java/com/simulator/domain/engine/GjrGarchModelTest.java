@@ -134,7 +134,7 @@ class GjrGarchModelTest {
 
   @Test
   void simulation_is_deterministic_and_each_path_is_reproducible() {
-    SimulationEngine engine = TestSimulations.engineWithGjrGarch();
+    SimulationEngine engine = TestSimulations.engine();
     SimulationConfig config = TestSimulations.config(3, 250, TestSimulations.gjr(Map.of()));
 
     SimulationResult first = engine.simulate(TestSimulations.ID, config);
