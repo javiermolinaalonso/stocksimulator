@@ -5,6 +5,7 @@ import com.simulator.api.response.StrategyParameterDto;
 import com.simulator.domain.strategy.ChoiceParameter;
 import com.simulator.domain.strategy.IntegerParameter;
 import com.simulator.domain.strategy.ParameterSpec;
+import com.simulator.domain.strategy.PercentParameter;
 import com.simulator.domain.strategy.StrategyDescriptor;
 import java.util.List;
 
@@ -19,7 +20,7 @@ public final class StrategyMapper {
         descriptor.parameters().stream().map(StrategyMapper::toDto).toList());
   }
 
-  private static StrategyParameterDto toDto(ParameterSpec spec) {
+  static StrategyParameterDto toDto(ParameterSpec spec) {
     return switch (spec) {
       case IntegerParameter p ->
           new StrategyParameterDto(
@@ -33,10 +34,15 @@ public final class StrategyMapper {
       case ChoiceParameter p ->
           new StrategyParameterDto(
               p.name(), p.label(), "CHOICE", p.defaultValue(), null, null, p.options());
-      // Temporal: mantiene compilable el mapper cuando el dominio añada tipos nuevos; #106 la
-      // sustituye por el caso explícito PERCENT.
-      default ->
-          throw new IllegalArgumentException("Tipo de parámetro no soportado: " + spec.name());
+      case PercentParameter p ->
+          new StrategyParameterDto(
+              p.name(),
+              p.label(),
+              "PERCENT",
+              Double.toString(p.defaultValue()),
+              p.min(),
+              p.max(),
+              List.of());
     };
   }
 }

@@ -386,6 +386,26 @@
           }
         }
       }
+    },
+    "/api/v1/price-models": {
+      "get": {
+        "tags": ["Price models"],
+        "summary": "List available price models with their parameters",
+        "operationId": "listPriceModels",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/PriceModelDto" }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1019,6 +1039,17 @@
           "correlograms": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/CorrelogramDto" }
+          }
+        }
+      },
+      "PriceModelDto": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "parameters": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/StrategyParameterDto" }
           }
         }
       }
