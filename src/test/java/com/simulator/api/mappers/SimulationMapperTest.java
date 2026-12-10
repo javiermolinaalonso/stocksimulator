@@ -1,14 +1,18 @@
 package com.simulator.api.mappers;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
+import com.simulator.api.request.PriceModelRequestDto;
 import com.simulator.api.request.SimulationRequestDto;
 import com.simulator.api.response.AssetSourceDto;
 import com.simulator.api.response.CandleDto;
 import com.simulator.api.response.MarketDataDto;
 import com.simulator.api.response.SimulationResponseDto;
 import com.simulator.api.response.SimulationSummaryDto;
+import com.simulator.domain.engine.PriceModels;
+import com.simulator.domain.engine.UnknownPriceModelException;
 import com.simulator.domain.model.AssetOrigin;
 import com.simulator.domain.model.Candle;
 import com.simulator.domain.model.SimulatedPath;
@@ -18,18 +22,23 @@ import com.simulator.support.TestMarketData;
 import com.simulator.support.TestSimulations;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class SimulationMapperTest {
 
   private static final LocalDate DATE = LocalDate.of(2026, 1, 5);
+  private static final PriceModels MODELS = PriceModels.standard();
+  private static final Map<String, String> PARAMETERS =
+      Map.of("annualDrift", "0.08", "annualVolatility", "0.25");
+  private static final PriceModelRequestDto GBM = new PriceModelRequestDto("gbm", PARAMETERS);
 
   @Test
   void maps_the_request_to_a_domain_config() {
     SimulationRequestDto request =
-        new SimulationRequestDto("ACME", LocalDate.of(2026, 1, 2), 10, 2, 7L, 100.0, 0.08, 0.25);
+        new SimulationRequestDto("ACME", LocalDate.of(2026, 1, 2), 10, 2, 7L, 100.0, GBM);
 
-    SimulationConfig config = SimulationMapper.toConfig(request);
+    SimulationConfig config = SimulationMapper.toConfig(request, MODELS);
 
     assertThat(config.ticker()).isEqualTo("ACME");
     assertThat(config.startDate()).isEqualTo("2026-01-02");
@@ -37,25 +46,64 @@ class SimulationMapperTest {
     assertThat(config.paths()).isEqualTo(2);
     assertThat(config.seed()).isEqualTo(7L);
     assertThat(config.initialPrice()).isEqualTo(100.0);
-    assertThat(config.annualDrift()).isEqualTo(0.08);
-    assertThat(config.annualVolatility()).isEqualTo(0.25);
+    assertThat(config.model()).isEqualTo(MODELS.settings("gbm", PARAMETERS));
+  }
+
+  @Test
+  void a_model_without_parameters_gets_the_defaults() {
+    SimulationRequestDto request =
+        new SimulationRequestDto(
+            "ACME",
+            LocalDate.of(2026, 1, 2),
+            10,
+            2,
+            7L,
+            100.0,
+            new PriceModelRequestDto("gbm", null));
+
+    assertThat(SimulationMapper.toConfig(request, MODELS).model())
+        .isEqualTo(MODELS.settings("gbm", Map.of()));
+  }
+
+  @Test
+  void a_missing_model_uses_the_default_model() {
+    SimulationRequestDto request =
+        new SimulationRequestDto("ACME", LocalDate.of(2026, 1, 2), 10, 2, 7L, 100.0, null);
+
+    assertThat(SimulationMapper.toConfig(request, MODELS).model())
+        .isEqualTo(MODELS.defaultSettings());
+  }
+
+  @Test
+  void an_unknown_model_is_rejected() {
+    SimulationRequestDto request =
+        new SimulationRequestDto(
+            "ACME",
+            LocalDate.of(2026, 1, 2),
+            10,
+            2,
+            7L,
+            100.0,
+            new PriceModelRequestDto("foo", null));
+
+    assertThatThrownBy(() -> SimulationMapper.toConfig(request, MODELS))
+        .isInstanceOf(UnknownPriceModelException.class);
   }
 
   @Test
   void defaults_a_missing_seed_to_zero() {
     SimulationRequestDto request =
-        new SimulationRequestDto("ACME", LocalDate.of(2026, 1, 2), 10, 2, null, 100.0, 0.08, 0.25);
+        new SimulationRequestDto("ACME", LocalDate.of(2026, 1, 2), 10, 2, null, 100.0, GBM);
 
-    assertThat(SimulationMapper.toConfig(request).seed()).isZero();
+    assertThat(SimulationMapper.toConfig(request, MODELS).seed()).isZero();
   }
 
   @Test
   void defaults_to_one_trading_year_and_one_path() {
     SimulationRequestDto request =
-        new SimulationRequestDto(
-            "ACME", LocalDate.of(2026, 1, 2), null, null, null, 100.0, 0.08, 0.25);
+        new SimulationRequestDto("ACME", LocalDate.of(2026, 1, 2), null, null, null, 100.0, GBM);
 
-    SimulationConfig config = SimulationMapper.toConfig(request);
+    SimulationConfig config = SimulationMapper.toConfig(request, MODELS);
 
     assertThat(config.days()).isEqualTo(252);
     assertThat(config.paths()).isEqualTo(1);

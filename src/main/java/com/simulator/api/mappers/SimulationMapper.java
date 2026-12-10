@@ -1,5 +1,6 @@
 package com.simulator.api.mappers;
 
+import com.simulator.api.request.PriceModelRequestDto;
 import com.simulator.api.request.SimulationRequestDto;
 import com.simulator.api.response.AssetSourceDto;
 import com.simulator.api.response.CandleDto;
@@ -7,8 +8,10 @@ import com.simulator.api.response.MarketDataDto;
 import com.simulator.api.response.PathDto;
 import com.simulator.api.response.SimulationResponseDto;
 import com.simulator.api.response.SimulationSummaryDto;
+import com.simulator.domain.engine.PriceModels;
 import com.simulator.domain.model.AssetOrigin;
 import com.simulator.domain.model.Candle;
+import com.simulator.domain.model.PriceModelSettings;
 import com.simulator.domain.model.SimulatedPath;
 import com.simulator.domain.model.SimulationConfig;
 import com.simulator.domain.model.SimulationResult;
@@ -16,6 +19,7 @@ import com.simulator.domain.statistics.RealizedStatistics;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
+import java.util.Map;
 
 public final class SimulationMapper {
 
@@ -27,7 +31,7 @@ public final class SimulationMapper {
 
   private SimulationMapper() {}
 
-  public static SimulationConfig toConfig(SimulationRequestDto request) {
+  public static SimulationConfig toConfig(SimulationRequestDto request, PriceModels models) {
     return new SimulationConfig(
         request.ticker(),
         request.startDate(),
@@ -35,8 +39,12 @@ public final class SimulationMapper {
         request.paths() == null ? DEFAULT_PATHS : request.paths(),
         request.seed() == null ? 0L : request.seed(),
         request.initialPrice(),
-        request.annualDrift(),
-        request.annualVolatility());
+        request.model() == null ? models.defaultSettings() : toSettings(request.model(), models));
+  }
+
+  static PriceModelSettings toSettings(PriceModelRequestDto model, PriceModels models) {
+    return models.settings(
+        model.modelId(), model.parameters() == null ? Map.of() : model.parameters());
   }
 
   public static SimulationResponseDto toResponse(SimulationResult result) {

@@ -12,6 +12,7 @@ import com.simulator.domain.backtest.ScenarioBacktest;
 import com.simulator.domain.backtest.ScenarioOutcome;
 import com.simulator.domain.backtest.StrategySimulationResult;
 import com.simulator.domain.backtest.StrategySimulationSummary;
+import com.simulator.domain.engine.PriceModels;
 import com.simulator.domain.model.SimulationConfig;
 import com.simulator.domain.statistics.Distribution;
 import com.simulator.domain.statistics.HistogramBin;
@@ -25,7 +26,8 @@ public final class StrategySimulationMapper {
 
   private StrategySimulationMapper() {}
 
-  public static SimulationConfig toConfig(StrategySimulationRequestDto request) {
+  public static SimulationConfig toConfig(
+      StrategySimulationRequestDto request, PriceModels models) {
     return new SimulationConfig(
         SCENARIO,
         request.startDate(),
@@ -33,8 +35,7 @@ public final class StrategySimulationMapper {
         request.paths(),
         request.seed(),
         request.initialPrice(),
-        request.annualDrift(),
-        request.annualVolatility());
+        SimulationMapper.toSettings(request.model(), models));
   }
 
   public static StrategySimulationResponseDto toResponse(StrategySimulationResult result) {

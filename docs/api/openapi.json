@@ -557,6 +557,24 @@
         },
         "required": ["commissionPercent", "initialCapital", "strategyId"]
       },
+      "PriceModelRequestDto": {
+        "type": "object",
+        "properties": {
+          "modelId": {
+            "type": "string",
+            "description": "Price model id from the catalog",
+            "example": "gbm",
+            "minLength": 1
+          },
+          "parameters": {
+            "type": "object",
+            "additionalProperties": { "type": "string" },
+            "description": "Model parameters by name; missing ones use the model default. Percent values are fractions",
+            "example": { "annualDrift": "0.08", "annualVolatility": "0.25" }
+          }
+        },
+        "required": ["modelId"]
+      },
       "StrategySimulationRequestDto": {
         "type": "object",
         "properties": {
@@ -593,26 +611,16 @@
             "example": 100.0,
             "exclusiveMinimum": 0
           },
-          "annualDrift": {
-            "type": "number",
-            "format": "double",
-            "description": "Expected annual log drift (0.08 means 8%)",
-            "example": 0.08
-          },
-          "annualVolatility": {
-            "type": "number",
-            "format": "double",
-            "description": "Annualized volatility (0.25 means 25%)",
-            "example": 0.25,
-            "minimum": 0
+          "model": {
+            "$ref": "#/components/schemas/PriceModelRequestDto",
+            "description": "Price model and its parameters"
           },
           "strategy": { "$ref": "#/components/schemas/BacktestRequestDto" }
         },
         "required": [
-          "annualDrift",
-          "annualVolatility",
           "days",
           "initialPrice",
+          "model",
           "paths",
           "seed",
           "startDate",
@@ -848,18 +856,9 @@
             "example": 100.0,
             "exclusiveMinimum": 0
           },
-          "annualDrift": {
-            "type": "number",
-            "format": "double",
-            "description": "Expected annual log drift (0.08 means 8%)",
-            "example": 0.08
-          },
-          "annualVolatility": {
-            "type": "number",
-            "format": "double",
-            "description": "Annualized volatility (0.25 means 25%)",
-            "example": 0.25,
-            "minimum": 0
+          "model": {
+            "$ref": "#/components/schemas/PriceModelRequestDto",
+            "description": "Price model; defaults to the first model of the catalog"
           }
         },
         "required": ["startDate", "ticker"]

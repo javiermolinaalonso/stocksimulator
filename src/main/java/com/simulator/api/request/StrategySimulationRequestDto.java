@@ -5,7 +5,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.PositiveOrZero;
 import java.time.LocalDate;
 
 public record StrategySimulationRequestDto(
@@ -27,10 +26,6 @@ public record StrategySimulationRequestDto(
     @NotNull @Schema(description = "Base seed; scenario i uses seed + i", example = "42") Long seed,
     @NotNull @Positive @Schema(description = "Initial price in account currency", example = "100.0")
         Double initialPrice,
-    @NotNull @Schema(description = "Expected annual log drift (0.08 means 8%)", example = "0.08")
-        Double annualDrift,
-    @NotNull
-        @PositiveOrZero
-        @Schema(description = "Annualized volatility (0.25 means 25%)", example = "0.25")
-        Double annualVolatility,
+    @NotNull @Valid @Schema(description = "Price model and its parameters")
+        PriceModelRequestDto model,
     @NotNull @Valid BacktestRequestDto strategy) {}

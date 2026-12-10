@@ -1,11 +1,11 @@
 package com.simulator.api.request;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.PositiveOrZero;
 import java.time.LocalDate;
 
 public record SimulationRequestDto(
@@ -33,8 +33,5 @@ public record SimulationRequestDto(
         Long seed,
     @Positive @Schema(description = "Initial price in account currency", example = "100.0")
         double initialPrice,
-    @Schema(description = "Expected annual log drift (0.08 means 8%)", example = "0.08")
-        double annualDrift,
-    @PositiveOrZero
-        @Schema(description = "Annualized volatility (0.25 means 25%)", example = "0.25")
-        double annualVolatility) {}
+    @Valid @Schema(description = "Price model; defaults to the first model of the catalog")
+        PriceModelRequestDto model) {}

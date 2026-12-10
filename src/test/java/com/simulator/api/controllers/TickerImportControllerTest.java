@@ -73,7 +73,8 @@ class TickerImportControllerTest {
     String request =
         """
         {"ticker":"%s","startDate":"2026-01-02","days":5,"paths":1,"seed":7,\
-        "initialPrice":100.0,"annualDrift":0.08,"annualVolatility":0.25}
+        "initialPrice":100.0,"model":{"modelId":"gbm",\
+        "parameters":{"annualDrift":"0.08","annualVolatility":"0.25"}}}
         """
             .formatted(ticker);
     return createdId(

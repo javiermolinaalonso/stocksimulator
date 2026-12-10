@@ -4,6 +4,7 @@ import com.simulator.api.mappers.SimulationMapper;
 import com.simulator.api.request.SimulationRequestDto;
 import com.simulator.api.response.SimulationResponseDto;
 import com.simulator.api.response.SimulationSummaryDto;
+import com.simulator.domain.engine.PriceModels;
 import com.simulator.service.SimulationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -30,8 +31,11 @@ public class SimulationController {
 
   private final SimulationService service;
 
-  public SimulationController(SimulationService service) {
+  private final PriceModels models;
+
+  public SimulationController(SimulationService service, PriceModels models) {
     this.service = service;
+    this.models = models;
   }
 
   @PostMapping
@@ -45,7 +49,8 @@ public class SimulationController {
               mediaType = "application/problem+json",
               schema = @Schema(implementation = ProblemDetail.class)))
   public SimulationResponseDto simulate(@Valid @RequestBody SimulationRequestDto request) {
-    return SimulationMapper.toResponse(service.simulate(SimulationMapper.toConfig(request)));
+    return SimulationMapper.toResponse(
+        service.simulate(SimulationMapper.toConfig(request, models)));
   }
 
   @GetMapping

@@ -1,5 +1,6 @@
 package com.simulator.api.controllers;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -7,15 +8,29 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.simulator.api.mappers.SimulationMapper;
+import com.simulator.api.response.CandleDto;
+import com.simulator.api.response.PathDto;
+import com.simulator.domain.engine.PriceModels;
+import com.simulator.domain.model.SimulationConfig;
+import com.simulator.support.TestSimulations;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 class SimulationControllerTest {
+
+  private static final String GBM_MODEL =
+      """
+      {"modelId":"gbm","parameters":{"annualDrift":"0.08","annualVolatility":"0.25"}}\
+      """;
 
   private static final String VALID_REQUEST =
       """
@@ -26,10 +41,10 @@ class SimulationControllerTest {
         "paths": 2,
         "seed": 42,
         "initialPrice": 100.0,
-        "annualDrift": 0.08,
-        "annualVolatility": 0.25
+        "model": %s
       }
-      """;
+      """
+          .formatted(GBM_MODEL);
 
   @Autowired private MockMvc mockMvc;
 
@@ -66,10 +81,10 @@ class SimulationControllerTest {
           "startDate": "2026-01-02",
           "seed": 7,
           "initialPrice": 100.0,
-          "annualDrift": 0.08,
-          "annualVolatility": 0.25
+          "model": %s
         }
-        """;
+        """
+            .formatted(GBM_MODEL);
 
     mockMvc
         .perform(post("/api/v1/simulations").contentType(APPLICATION_JSON).content(request))
@@ -120,8 +135,7 @@ class SimulationControllerTest {
           "paths": 1,
           "seed": 1,
           "initialPrice": 100.0,
-          "annualDrift": 0.0,
-          "annualVolatility": 0.2
+          "model": {"modelId": "gbm", "parameters": {"annualVolatility": "0.2"}}
         }
         """;
 
@@ -150,6 +164,126 @@ class SimulationControllerTest {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.title").value("Simulation limit exceeded"))
         .andExpect(jsonPath("$.detail").value("paths must be <= 100"));
+  }
+
+  private static String request(String ticker, String modelField) {
+    return """
+    {"ticker":"%s","startDate":"2026-01-02","days":5,"paths":3,"seed":42,\
+    "initialPrice":100.0%s}
+    """
+        .formatted(ticker, modelField);
+  }
+
+  private String createdBody(String request) throws Exception {
+    return mockMvc
+        .perform(post("/api/v1/simulations").contentType(APPLICATION_JSON).content(request))
+        .andExpect(status().isCreated())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
+  }
+
+  private ResultActions rejected(String modelField) throws Exception {
+    return mockMvc
+        .perform(
+            post("/api/v1/simulations")
+                .contentType(APPLICATION_JSON)
+                .content(request("BADMODEL", modelField)))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void gbm_request_reproduces_the_engine_candles() throws Exception {
+    SimulationConfig config =
+        new SimulationConfig(
+            "CATWO",
+            TestSimulations.START,
+            5,
+            3,
+            42L,
+            100.0,
+            PriceModels.standard()
+                .settings("gbm", Map.of("annualDrift", "0.08", "annualVolatility", "0.25")));
+    List<PathDto> expected =
+        SimulationMapper.toResponse(TestSimulations.engine().simulate(TestSimulations.ID, config))
+            .paths();
+
+    String body = createdBody(request("CATWO", ",\"model\":" + GBM_MODEL));
+
+    assertThat((Integer) JsonPath.read(body, "$.paths.length()")).isEqualTo(3);
+    for (PathDto path : expected) {
+      for (int day = 0; day < 5; day++) {
+        String candle = "$.paths[%d].candles[%d]".formatted(path.index(), day);
+        CandleDto want = path.candles().get(day);
+        assertThat((String) JsonPath.read(body, candle + ".date"))
+            .isEqualTo(want.date().toString());
+        assertThat(((Number) JsonPath.read(body, candle + ".open")).doubleValue())
+            .isEqualTo(want.open());
+        assertThat(((Number) JsonPath.read(body, candle + ".high")).doubleValue())
+            .isEqualTo(want.high());
+        assertThat(((Number) JsonPath.read(body, candle + ".low")).doubleValue())
+            .isEqualTo(want.low());
+        assertThat(((Number) JsonPath.read(body, candle + ".close")).doubleValue())
+            .isEqualTo(want.close());
+        assertThat(((Number) JsonPath.read(body, candle + ".volume")).longValue())
+            .isEqualTo(want.volume());
+      }
+    }
+  }
+
+  @Test
+  void omitting_model_gives_the_same_candles_as_default_gbm() throws Exception {
+    String withModel = createdBody(request("CAWITH", ",\"model\":" + GBM_MODEL));
+    String without = createdBody(request("CAWITHOUT", ""));
+
+    Object expected = JsonPath.read(withModel, "$.paths");
+    assertThat((Object) JsonPath.read(without, "$.paths")).isEqualTo(expected);
+  }
+
+  @Test
+  void omitted_parameters_take_their_defaults() throws Exception {
+    String withDefaults = createdBody(request("CAPARAMS", ",\"model\":{\"modelId\":\"gbm\"}"));
+    String explicit = createdBody(request("CAEXPLICIT", ",\"model\":" + GBM_MODEL));
+
+    Object expected = JsonPath.read(explicit, "$.paths");
+    assertThat((Object) JsonPath.read(withDefaults, "$.paths")).isEqualTo(expected);
+  }
+
+  @Test
+  void rejects_a_volatility_out_of_range() throws Exception {
+    rejected(",\"model\":{\"modelId\":\"gbm\",\"parameters\":{\"annualVolatility\":\"2.5\"}}")
+        .andExpect(jsonPath("$.title").value("Parámetros de estrategia no válidos"))
+        .andExpect(jsonPath("$.parameter").value("annualVolatility"))
+        .andExpect(jsonPath("$.detail").value("Debe estar entre 0 % y 200 %"));
+  }
+
+  @Test
+  void rejects_an_unknown_model_parameter() throws Exception {
+    rejected(",\"model\":{\"modelId\":\"gbm\",\"parameters\":{\"beta\":\"1\"}}")
+        .andExpect(jsonPath("$.title").value("Parámetros de estrategia no válidos"))
+        .andExpect(jsonPath("$.parameter").value("beta"))
+        .andExpect(jsonPath("$.detail").value("Parámetro desconocido"));
+  }
+
+  @Test
+  void rejects_a_non_numeric_model_parameter() throws Exception {
+    rejected(",\"model\":{\"modelId\":\"gbm\",\"parameters\":{\"annualDrift\":\"alto\"}}")
+        .andExpect(jsonPath("$.title").value("Parámetros de estrategia no válidos"))
+        .andExpect(jsonPath("$.parameter").value("annualDrift"))
+        .andExpect(jsonPath("$.detail").value("Debe ser un número"));
+  }
+
+  @Test
+  void rejects_an_unknown_model() throws Exception {
+    rejected(",\"model\":{\"modelId\":\"foo\"}")
+        .andExpect(jsonPath("$.title").value("Modelo desconocido"));
+  }
+
+  @Test
+  void rejects_a_blank_model_id() throws Exception {
+    rejected(",\"model\":{\"modelId\":\"\"}")
+        .andExpect(jsonPath("$.title").value("Validation failed"))
+        .andExpect(jsonPath("$.errors").isArray());
   }
 
   @Test
