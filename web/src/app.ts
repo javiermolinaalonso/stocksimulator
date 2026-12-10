@@ -256,6 +256,8 @@ export function mountApp(root: HTMLElement): void {
         showToast(`El ticker ${request.ticker} ya existía: se guardó como ${created.ticker}.`);
       }
     } catch (error) {
+      // Un campo deshabilitado no admite foco: hay que rehabilitar antes de enfocar el error del servidor.
+      form.setBusy(false);
       if (!form.showModelErrors(error)) {
         form.showError(messageOf(error));
       }

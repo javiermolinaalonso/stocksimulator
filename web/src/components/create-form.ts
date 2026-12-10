@@ -126,6 +126,7 @@ export function createCreateForm(onSubmit: (request: SimulationRequest) => void)
     const values = model.read();
     if (selected === null || values === null) {
       model.showErrors({});
+      openFor("model");
       showError("Elige un modelo para generar la acción.");
       return null;
     }

@@ -154,6 +154,9 @@ export function createStrategySimulationView(): StrategySimulationView {
     } catch (failure) {
       scenarioChart = null;
       batchSeed = null;
+      // Un campo deshabilitado no admite foco: se rehabilita antes de enfocar el error del servidor.
+      // setBusy sustituye resultsSlot, así que va antes de pintar la nota vacía.
+      setBusy(false, request.paths);
       resultsSlot.replaceChildren(emptyNote());
       showFailure(failure);
     } finally {
@@ -175,6 +178,7 @@ export function createStrategySimulationView(): StrategySimulationView {
     const modelValues = model.read();
     if (priceModel === null || modelValues === null) {
       model.showErrors({});
+      openFor("model");
       showError("Elige un modelo para simular.");
       return null;
     }
@@ -191,14 +195,17 @@ export function createStrategySimulationView(): StrategySimulationView {
     const strategyErrors = validateForm(strategy, values);
     fields.showErrors(strategyErrors);
 
+    // Se abre aunque el foco vaya a otro campo: los errores pintados en el panel cerrado quedarían ocultos.
+    const invalidModel = Object.keys(modelErrors).at(0);
+    if (invalidModel !== undefined) {
+      openFor("model");
+    }
     if (!parsed.ok) {
       openFor(parsed.field);
       query<HTMLElement>(form, `[name='${parsed.field}']`).focus();
       return null;
     }
-    const invalidModel = Object.keys(modelErrors).at(0);
     if (invalidModel !== undefined) {
-      openFor("model");
       model.focusField(invalidModel);
       return null;
     }
