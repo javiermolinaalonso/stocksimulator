@@ -3,6 +3,7 @@ package com.simulator.api.mappers;
 import com.simulator.api.response.StrategyDto;
 import com.simulator.api.response.StrategyParameterDto;
 import com.simulator.domain.strategy.ChoiceParameter;
+import com.simulator.domain.strategy.DecimalParameter;
 import com.simulator.domain.strategy.IntegerParameter;
 import com.simulator.domain.strategy.ParameterSpec;
 import com.simulator.domain.strategy.PercentParameter;
@@ -35,18 +36,15 @@ public final class StrategyMapper {
           new StrategyParameterDto(
               p.name(), p.label(), "CHOICE", p.defaultValue(), null, null, p.options());
       case PercentParameter p ->
-          new StrategyParameterDto(
-              p.name(),
-              p.label(),
-              "PERCENT",
-              Double.toString(p.defaultValue()),
-              p.min(),
-              p.max(),
-              List.of());
-      // Transitorio (#57): deja que el dominio añada un tipo a ParameterSpec; la tarea de api de
-      // DECIMAL lo sustituye.
-      default ->
-          throw new IllegalArgumentException("Tipo de parámetro no soportado: " + spec.name());
+          decimalDto(p.name(), p.label(), "PERCENT", p.defaultValue(), p.min(), p.max());
+      case DecimalParameter p ->
+          decimalDto(p.name(), p.label(), "DECIMAL", p.defaultValue(), p.min(), p.max());
     };
+  }
+
+  private static StrategyParameterDto decimalDto(
+      String name, String label, String type, double defaultValue, double min, double max) {
+    return new StrategyParameterDto(
+        name, label, type, Double.toString(defaultValue), min, max, List.of());
   }
 }

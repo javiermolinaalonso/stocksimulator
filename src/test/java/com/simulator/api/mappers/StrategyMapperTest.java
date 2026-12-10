@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.simulator.api.response.StrategyDto;
 import com.simulator.api.response.StrategyParameterDto;
 import com.simulator.domain.strategy.ChoiceParameter;
+import com.simulator.domain.strategy.DecimalParameter;
 import com.simulator.domain.strategy.IntegerParameter;
 import com.simulator.domain.strategy.ParameterSpec;
 import com.simulator.domain.strategy.PercentParameter;
@@ -94,6 +95,27 @@ class StrategyMapperTest {
     assertThat(parameter.defaultValue()).isEqualTo(Double.toString(0.25));
     assertThat(parameter.min()).isZero();
     assertThat(parameter.max()).isEqualTo(2.0);
+    assertThat(parameter.options()).isEmpty();
+  }
+
+  @Test
+  void maps_a_decimal_parameter() {
+    StrategyDto dto = map(new DecimalParameter("degreesOfFreedom", "ν (colas)", 7.0, 2.0, 100.0));
+
+    assertThat(dto.parameters())
+        .containsExactly(
+            new StrategyParameterDto(
+                "degreesOfFreedom", "ν (colas)", "DECIMAL", "7.0", 2.0, 100.0, List.of()));
+  }
+
+  @Test
+  void maps_decimal_bounds_and_default_without_scaling() {
+    StrategyParameterDto parameter =
+        map(new DecimalParameter("alpha", "α (reacción)", 0.05, 0.0, 1.0)).parameters().getFirst();
+
+    assertThat(parameter.defaultValue()).isEqualTo("0.05");
+    assertThat(parameter.min()).isZero();
+    assertThat(parameter.max()).isEqualTo(1.0);
     assertThat(parameter.options()).isEmpty();
   }
 
