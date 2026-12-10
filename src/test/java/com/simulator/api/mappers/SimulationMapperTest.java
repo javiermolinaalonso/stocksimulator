@@ -113,7 +113,8 @@ class SimulationMapperTest {
   @Test
   void summarizes_a_simulation() {
     SimulationConfig config =
-        new SimulationConfig("ACME", LocalDate.of(2026, 1, 2), 2, 1, 7L, 100.0, 0.08, 0.25);
+        new SimulationConfig(
+            "ACME", LocalDate.of(2026, 1, 2), 2, 1, 7L, 100.0, TestSimulations.gbm(0.08, 0.25));
     Candle first = new Candle(DATE, 100.0, 105.0, 95.0, 100.0, 1_000L);
     Candle last = new Candle(DATE.plusDays(1), 110.0, 115.0, 105.0, 110.0, 2_000L);
     SimulationResult result =
@@ -135,7 +136,8 @@ class SimulationMapperTest {
   @Test
   void maps_the_result_and_rounds_prices_to_four_decimals() {
     SimulationConfig config =
-        new SimulationConfig("ACME", LocalDate.of(2026, 1, 2), 1, 1, 7L, 100.0, 0.08, 0.25);
+        new SimulationConfig(
+            "ACME", LocalDate.of(2026, 1, 2), 1, 1, 7L, 100.0, TestSimulations.gbm(0.08, 0.25));
     Candle candle = new Candle(DATE, 100.123456, 101.987654, 99.111111, 100.555555, 1_000L);
     SimulationResult result =
         new SimulationResult(
@@ -249,7 +251,8 @@ class SimulationMapperTest {
 
   private static SimulationResult generated() {
     SimulationConfig config =
-        new SimulationConfig("ACME", LocalDate.of(2026, 1, 2), 1, 1, 7L, 100.0, 0.08, 0.25);
+        new SimulationConfig(
+            "ACME", LocalDate.of(2026, 1, 2), 1, 1, 7L, 100.0, TestSimulations.gbm(0.08, 0.25));
     Candle candle = new Candle(DATE, 100.0, 105.0, 95.0, 100.0, 1_000L);
     return new SimulationResult(
         TestSimulations.ID, config, List.of(new SimulatedPath(0, List.of(candle))));

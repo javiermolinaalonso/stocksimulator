@@ -1,9 +1,11 @@
 package com.simulator.support;
 
 import com.simulator.domain.engine.BrownianBridgeIntradayGenerator;
+import com.simulator.domain.engine.GeometricBrownianMotionModel;
 import com.simulator.domain.engine.SeededRandomProvider;
 import com.simulator.domain.engine.SimulationEngine;
 import com.simulator.domain.engine.TradingCalendar;
+import com.simulator.domain.model.PriceModelSettings;
 import com.simulator.domain.model.SimulationConfig;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -21,7 +23,11 @@ public final class TestSimulations {
   }
 
   public static SimulationConfig config(int paths, int days) {
-    return new SimulationConfig("ACME", START, days, paths, SEED, 100.0, 0.08, 0.25);
+    return new SimulationConfig("ACME", START, days, paths, SEED, 100.0, gbm(0.08, 0.25));
+  }
+
+  public static PriceModelSettings gbm(double annualDrift, double annualVolatility) {
+    return new GeometricBrownianMotionModel().settings(annualDrift, annualVolatility);
   }
 
   public static SimulationEngine engine() {

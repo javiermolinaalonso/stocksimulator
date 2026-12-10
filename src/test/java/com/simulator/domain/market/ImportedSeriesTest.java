@@ -11,6 +11,7 @@ import com.simulator.domain.model.AssetOrigin;
 import com.simulator.domain.model.SimulatedPath;
 import com.simulator.domain.model.SimulationConfig;
 import com.simulator.domain.model.SimulationResult;
+import com.simulator.support.TestSimulations;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Stream;
@@ -33,7 +34,14 @@ class ImportedSeriesTest {
     // El ticker es el nombre guardado en la watchlist, no el símbolo de la fuente.
     assertThat(result.config())
         .isEqualTo(
-            new SimulationConfig("AAPL-001", LocalDate.of(2025, 1, 2), 4, 1, 0L, 100.0, 0.0, 0.0));
+            new SimulationConfig(
+                "AAPL-001",
+                LocalDate.of(2025, 1, 2),
+                4,
+                1,
+                0L,
+                100.0,
+                TestSimulations.gbm(0.0, 0.0)));
     assertThat(result.paths()).containsExactly(new SimulatedPath(0, AAPL_CANDLES));
     assertThat(result.origin()).isSameAs(APPLE);
   }

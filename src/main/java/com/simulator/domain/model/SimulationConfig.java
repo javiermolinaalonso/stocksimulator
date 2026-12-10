@@ -1,6 +1,5 @@
 package com.simulator.domain.model;
 
-import com.simulator.domain.engine.GeometricBrownianMotionModel;
 import java.time.LocalDate;
 import java.util.Objects;
 
@@ -28,34 +27,6 @@ public record SimulationConfig(
       throw new IllegalArgumentException("initialPrice must be finite and positive");
     }
     Objects.requireNonNull(model, "model");
-  }
-
-  // Transición de #56: api sigue construyendo y leyendo deriva y volatilidad hasta #109.
-  public SimulationConfig(
-      String ticker,
-      LocalDate startDate,
-      int days,
-      int paths,
-      long seed,
-      double initialPrice,
-      double annualDrift,
-      double annualVolatility) {
-    this(
-        ticker,
-        startDate,
-        days,
-        paths,
-        seed,
-        initialPrice,
-        new GeometricBrownianMotionModel().settings(annualDrift, annualVolatility));
-  }
-
-  public double annualDrift() {
-    return Double.parseDouble(model.parameters().get("annualDrift"));
-  }
-
-  public double annualVolatility() {
-    return Double.parseDouble(model.parameters().get("annualVolatility"));
   }
 
   public SimulationConfig withTicker(String newTicker) {

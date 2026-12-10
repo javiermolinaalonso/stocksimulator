@@ -1,5 +1,7 @@
 package com.simulator;
 
+import static com.tngtech.archunit.base.DescribedPredicate.not;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
@@ -150,6 +152,21 @@ class ArchitectureTest {
 
     annotatedWithConfigurationProperties.check(CLASSES);
     onlyConfigurationPropertiesInside.check(CLASSES);
+  }
+
+  // Fija la dirección engine -> model: el modelo no puede volver a importar el motor.
+  @Test
+  void domain_model_does_not_depend_on_other_domain_packages() {
+    ArchRule rule =
+        noClasses()
+            .that()
+            .resideInAPackage("com.simulator.domain.model..")
+            .should()
+            .dependOnClassesThat(
+                resideInAPackage("com.simulator.domain..")
+                    .and(not(resideInAPackage("com.simulator.domain.model.."))));
+
+    rule.check(CLASSES);
   }
 
   @Test

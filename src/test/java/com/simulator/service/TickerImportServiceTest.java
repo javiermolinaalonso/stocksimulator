@@ -70,8 +70,7 @@ class TickerImportServiceTest {
     assertThat(result.config().paths()).isEqualTo(1);
     assertThat(result.config().seed()).isZero();
     assertThat(result.config().initialPrice()).isEqualTo(100.0);
-    assertThat(result.config().annualDrift()).isZero();
-    assertThat(result.config().annualVolatility()).isZero();
+    assertThat(result.config().model()).isEqualTo(TestSimulations.gbm(0.0, 0.0));
     assertThat(result.paths().getFirst().candles()).isEqualTo(TestMarketData.AAPL_CANDLES);
     assertThat(simulations.findById(result.id())).isEqualTo(result);
   }

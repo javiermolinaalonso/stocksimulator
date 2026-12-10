@@ -115,8 +115,7 @@ class SimulationEngineTest {
             first.paths(),
             first.seed() + 1,
             first.initialPrice(),
-            first.annualDrift(),
-            first.annualVolatility());
+            first.model());
 
     SimulationResult firstResult = TestSimulations.engine().simulate(TestSimulations.ID, first);
     SimulationResult secondResult = TestSimulations.engine().simulate(TestSimulations.ID, second);
@@ -147,7 +146,8 @@ class SimulationEngineTest {
             seed -> new FixedRandom(0.0));
     double drift = 0.08;
     SimulationConfig config =
-        new SimulationConfig("ACME", TestSimulations.START, 3, 1, 0L, 100.0, drift, 0.0);
+        new SimulationConfig(
+            "ACME", TestSimulations.START, 3, 1, 0L, 100.0, TestSimulations.gbm(drift, 0.0));
 
     List<Candle> candles = engine.simulate(TestSimulations.ID, config).paths().getFirst().candles();
 
@@ -202,7 +202,8 @@ class SimulationEngineTest {
         new SimulationEngine(
             TradingCalendar.weekdays(), new BrownianBridgeIntradayGenerator(2), seed -> random);
     SimulationConfig config =
-        new SimulationConfig("ACME", TestSimulations.START, 2, 1, 0L, 100.0, 0.0, 0.25);
+        new SimulationConfig(
+            "ACME", TestSimulations.START, 2, 1, 0L, 100.0, TestSimulations.gbm(0.0, 0.25));
 
     List<Candle> candles = engine.simulate(TestSimulations.ID, config).paths().getFirst().candles();
 
@@ -281,8 +282,7 @@ class SimulationEngineTest {
         1,
         seed,
         config.initialPrice(),
-        config.annualDrift(),
-        config.annualVolatility());
+        config.model());
   }
 
   @Test

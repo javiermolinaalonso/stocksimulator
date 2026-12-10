@@ -13,7 +13,8 @@ class SimulationResultTest {
   private static final Candle CANDLE =
       new Candle(LocalDate.of(2026, 1, 5), 100.0, 105.0, 95.0, 102.0, 1_000L);
   private static final SimulationConfig CONFIG =
-      new SimulationConfig("ACME", LocalDate.of(2026, 1, 2), 1, 1, 0L, 100.0, 0.0, 0.2);
+      new SimulationConfig(
+          "ACME", LocalDate.of(2026, 1, 2), 1, 1, 0L, 100.0, TestSimulations.gbm(0.0, 0.2));
   private static final SimulatedPath PATH = new SimulatedPath(0, List.of(CANDLE));
   private static final AssetOrigin IMPORTED = new AssetOrigin.Imported("AAPL", "Apple Inc.", "USD");
 

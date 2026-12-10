@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.simulator.domain.engine.GeometricBrownianMotionModel;
 import com.simulator.domain.strategy.InvalidStrategyParameterException;
+import com.simulator.support.TestSimulations;
 import java.time.LocalDate;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -17,7 +18,7 @@ class SimulationConfigTest {
 
   @Test
   void keeps_valid_configuration() {
-    SimulationConfig config = new SimulationConfig("ACME", START, 10, 3, 7L, 100.0, 0.05, 0.2);
+    SimulationConfig config = config(0.05, 0.2);
 
     assertThat(config.ticker()).isEqualTo("ACME");
     assertThat(config.startDate()).isEqualTo(START);
@@ -25,13 +26,14 @@ class SimulationConfigTest {
     assertThat(config.paths()).isEqualTo(3);
     assertThat(config.seed()).isEqualTo(7L);
     assertThat(config.initialPrice()).isEqualTo(100.0);
-    assertThat(config.annualDrift()).isEqualTo(0.05);
-    assertThat(config.annualVolatility()).isEqualTo(0.2);
+    assertThat(config.model().parameters())
+        .containsEntry("annualDrift", "0.05")
+        .containsEntry("annualVolatility", "0.2");
   }
 
   @Test
   void copies_the_configuration_with_a_new_ticker() {
-    SimulationConfig config = new SimulationConfig("ACME", START, 10, 3, 7L, 100.0, 0.05, 0.2);
+    SimulationConfig config = config(0.05, 0.2);
 
     SimulationConfig renamed = config.withTicker("ACME-001");
 
@@ -41,8 +43,6 @@ class SimulationConfigTest {
     assertThat(renamed.paths()).isEqualTo(config.paths());
     assertThat(renamed.seed()).isEqualTo(config.seed());
     assertThat(renamed.initialPrice()).isEqualTo(config.initialPrice());
-    assertThat(renamed.annualDrift()).isEqualTo(config.annualDrift());
-    assertThat(renamed.annualVolatility()).isEqualTo(config.annualVolatility());
     assertThat(renamed.model()).isEqualTo(config.model());
   }
 
@@ -65,7 +65,8 @@ class SimulationConfigTest {
   @ParameterizedTest
   @MethodSource("invalidTickers")
   void rejects_blank_ticker(String ticker) {
-    assertThatThrownBy(() -> new SimulationConfig(ticker, START, 1, 1, 0L, 100.0, 0.0, 0.2))
+    assertThatThrownBy(() ->
+            new SimulationConfig(ticker, START, 1, 1, 0L, 100.0, TestSimulations.gbm(0.0, 0.2)))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("ticker");
   }
@@ -76,21 +77,24 @@ class SimulationConfigTest {
 
   @Test
   void rejects_null_start_date() {
-    assertThatThrownBy(() -> new SimulationConfig("ACME", null, 1, 1, 0L, 100.0, 0.0, 0.2))
+    assertThatThrownBy(() ->
+            new SimulationConfig("ACME", null, 1, 1, 0L, 100.0, TestSimulations.gbm(0.0, 0.2)))
         .isInstanceOf(NullPointerException.class)
         .hasMessageContaining("startDate");
   }
 
   @Test
   void rejects_non_positive_days() {
-    assertThatThrownBy(() -> new SimulationConfig("ACME", START, 0, 1, 0L, 100.0, 0.0, 0.2))
+    assertThatThrownBy(() ->
+            new SimulationConfig("ACME", START, 0, 1, 0L, 100.0, TestSimulations.gbm(0.0, 0.2)))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("days");
   }
 
   @Test
   void rejects_non_positive_paths() {
-    assertThatThrownBy(() -> new SimulationConfig("ACME", START, 1, 0, 0L, 100.0, 0.0, 0.2))
+    assertThatThrownBy(() ->
+            new SimulationConfig("ACME", START, 1, 0, 0L, 100.0, TestSimulations.gbm(0.0, 0.2)))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("paths");
   }
@@ -98,7 +102,9 @@ class SimulationConfigTest {
   @ParameterizedTest
   @MethodSource("invalidPrices")
   void rejects_invalid_initial_price(double initialPrice) {
-    assertThatThrownBy(() -> new SimulationConfig("ACME", START, 1, 1, 0L, initialPrice, 0.0, 0.2))
+    assertThatThrownBy(() ->
+            new SimulationConfig(
+                "ACME", START, 1, 1, 0L, initialPrice, TestSimulations.gbm(0.0, 0.2)))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("initialPrice");
   }
@@ -109,7 +115,7 @@ class SimulationConfigTest {
 
   @Test
   void rejects_non_finite_drift() {
-    assertThatThrownBy(() -> new SimulationConfig("ACME", START, 1, 1, 0L, 100.0, Double.NaN, 0.2))
+    assertThatThrownBy(() -> TestSimulations.gbm(Double.NaN, 0.2))
         .isInstanceOfSatisfying(
             InvalidStrategyParameterException.class,
             e -> assertThat(e.parameter()).isEqualTo("annualDrift"));
@@ -118,7 +124,7 @@ class SimulationConfigTest {
   @ParameterizedTest
   @MethodSource("invalidVolatilities")
   void rejects_invalid_volatility(double volatility) {
-    assertThatThrownBy(() -> new SimulationConfig("ACME", START, 1, 1, 0L, 100.0, 0.0, volatility))
+    assertThatThrownBy(() -> TestSimulations.gbm(0.0, volatility))
         .isInstanceOfSatisfying(
             InvalidStrategyParameterException.class,
             e -> assertThat(e.parameter()).isEqualTo("annualVolatility"));
@@ -131,9 +137,16 @@ class SimulationConfigTest {
   @ParameterizedTest
   @MethodSource("validVolatilities")
   void accepts_finite_non_negative_volatility(double volatility) {
-    SimulationConfig config = new SimulationConfig("ACME", START, 1, 1, 0L, 100.0, 0.0, volatility);
+    SimulationConfig config =
+        new SimulationConfig("ACME", START, 1, 1, 0L, 100.0, TestSimulations.gbm(0.0, volatility));
 
-    assertThat(config.annualVolatility()).isEqualTo(volatility);
+    assertThat(Double.parseDouble(config.model().parameters().get("annualVolatility")))
+        .isEqualTo(volatility);
+  }
+
+  private static SimulationConfig config(double drift, double volatility) {
+    return new SimulationConfig(
+        "ACME", START, 10, 3, 7L, 100.0, TestSimulations.gbm(drift, volatility));
   }
 
   static Stream<Double> validVolatilities() {
