@@ -53,14 +53,21 @@ class StrategySimulationControllerTest {
   private static final String MODEL =
       "{\"modelId\":\"gbm\",\"parameters\":{" + MODEL_PARAMETERS + "}}";
 
-  private static final String ASSET =
+  private static final String GJR_MODEL = "{\"modelId\":\"gjr-garch-t\",\"parameters\":{}}";
+
+  private static final String ASSET_PREFIX =
       """
       "startDate":"2026-01-02","days":60,"paths":5,"seed":42,"initialPrice":100.0,\
       "model":\
-      """
-          + MODEL;
+      """;
 
-  private static final String BASE_REQUEST = "{" + ASSET + ",\"strategy\":" + STRATEGY + "}";
+  private static final String ASSET = ASSET_PREFIX + MODEL;
+
+  private static final String BASE_REQUEST = strategyRequest(MODEL);
+
+  private static String strategyRequest(String model) {
+    return "{" + ASSET_PREFIX + model + ",\"strategy\":" + STRATEGY + "}";
+  }
 
   private static final String INVALID_PARAMETERS = "Parámetros de estrategia no válidos";
   private static final String VALIDATION_FAILED = "Validation failed";
@@ -81,16 +88,20 @@ class StrategySimulationControllerTest {
   }
 
   private String scenarioOk(int index) throws Exception {
-    return bodyOf(scenario(index, BASE_REQUEST).andExpect(status().isOk()));
+    return scenarioOk(index, BASE_REQUEST);
   }
 
-  private String storeSimulation() throws Exception {
+  private String scenarioOk(int index, String request) throws Exception {
+    return bodyOf(scenario(index, request).andExpect(status().isOk()));
+  }
+
+  private String storeSimulation(String ticker, String model) throws Exception {
     return bodyOf(
         mockMvc
             .perform(
                 post("/api/v1/simulations")
                     .contentType(APPLICATION_JSON)
-                    .content("{\"ticker\":\"CAFIVE\"," + ASSET + "}"))
+                    .content("{\"ticker\":\"" + ticker + "\"," + ASSET_PREFIX + model + "}"))
             .andExpect(status().isCreated()));
   }
 
@@ -498,6 +509,41 @@ class StrategySimulationControllerTest {
   }
 
   @Test
+  void scenario_detail_reports_the_gjr_garch_model_of_the_request() throws Exception {
+    scenario(SCENARIO, strategyRequest(GJR_MODEL))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.model.id").value("gjr-garch-t"))
+        .andExpect(jsonPath("$.model.referenceVolatility").value(0.25))
+        .andExpect(jsonPath("$.model.parameters.length()").value(6));
+  }
+
+  static Stream<Arguments> invalidGjrRequests() {
+    return SimulationControllerTest.invalidGjrParameters()
+        .flatMap(arguments -> {
+          Object[] values = arguments.get();
+          String model = "{\"modelId\":\"gjr-garch-t\",\"parameters\":" + values[0] + "}";
+          return Stream.of("", "/scenarios/0")
+              .map(endpoint -> Arguments.of(endpoint, model, values[1], values[2]));
+        });
+  }
+
+  @ParameterizedTest(name = "{0} {2}")
+  @MethodSource("invalidGjrRequests")
+  void rejects_invalid_gjr_garch_parameters_with_the_offending_field(
+      String endpoint, String model, String field, String message) throws Exception {
+    mockMvc
+        .perform(
+            post(STRATEGY_SIMULATIONS + endpoint)
+                .contentType(APPLICATION_JSON)
+                .content(strategyRequest(model)))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value(INVALID_PARAMETERS))
+        .andExpect(jsonPath("$.parameter").value(field))
+        .andExpect(jsonPath("$.detail").value(message));
+  }
+
+  @Test
   void scenario_detail_model_follows_the_requested_volatility() throws Exception {
     String request =
         BASE_REQUEST.replace("\"annualVolatility\":\"0.25\"", "\"annualVolatility\":\"0.4\"");
@@ -508,11 +554,25 @@ class StrategySimulationControllerTest {
         .andExpect(jsonPath("$.model.parameters[1].value").value("0.4"));
   }
 
-  @Test
-  void scenario_candles_match_a_stored_simulation() throws Exception {
-    String simulation = storeSimulation();
+  static Stream<Arguments> modelsWithTheirTicker() {
+    return Stream.of(
+        Arguments.of("gbm", "CAFIVE", MODEL), Arguments.of("gjr", "GJRFIVE", GJR_MODEL));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("modelsWithTheirTicker")
+  void scenario_candles_match_a_stored_simulation(String name, String ticker, String model)
+      throws Exception {
+    String simulation = storeSimulation(ticker, model);
     String backtest = backtestOf(simulation, SCENARIO);
-    String detail = scenarioOk(SCENARIO);
+    String request = strategyRequest(model);
+    String detail = scenarioOk(SCENARIO, request);
+    String summary = simulateOk(request);
+    Object lastClose = JsonPath.read(detail, "$.candles[-1].close");
+    Object finalPrice = JsonPath.read(summary, "$.scenarios[%d].finalPrice".formatted(SCENARIO));
+    assertThat(lastClose).as("final price of the batch").isEqualTo(finalPrice);
+    Object batchMetrics = JsonPath.read(summary, "$.scenarios[%d].metrics".formatted(SCENARIO));
+    assertThat((Object) JsonPath.read(detail, "$.metrics")).isEqualTo(batchMetrics);
 
     List<Object> expectedCandles =
         JsonPath.read(simulation, "$.paths[%d].candles".formatted(SCENARIO));

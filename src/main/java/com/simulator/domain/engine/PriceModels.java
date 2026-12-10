@@ -27,7 +27,7 @@ public final class PriceModels {
   }
 
   public static PriceModels standard() {
-    return new PriceModels(List.of(new GeometricBrownianMotionModel()));
+    return new PriceModels(List.of(new GeometricBrownianMotionModel(), new GjrGarchModel()));
   }
 
   public List<StrategyDescriptor> descriptors() {
