@@ -23,12 +23,13 @@ Documentación de la API: <http://localhost:8080/swagger-ui.html>.
 
 Con el backend y el frontend arrancados, abre <http://localhost:5173>. Desde el formulario
 «Nueva acción» se crean simulaciones con los mismos parámetros que la API; si no se toca nada se
-generan **2520 sesiones (diez años bursátiles)** con una semilla aleatoria.
+generan **2520 sesiones (diez años bursátiles)** con una semilla aleatoria, nueva en cada
+«Generar acción». El resto de ajustes está en el panel «Configuración avanzada».
 
 - **Tickers repetidos:** no se sobrescriben. El segundo `ACME` se guarda como `ACME-001`, el
   siguiente como `ACME-002`, etc., y la respuesta devuelve el ticker final.
 - **Caminos:** cada camino es un escenario Monte Carlo independiente que usa `seed + índice`.
-  El gráfico y la ficha muestran un escenario cada vez; si hay más de uno aparece el selector
+  El gráfico muestra un escenario cada vez; si hay más de uno aparece el selector
   «Escenario».
 - **Volumen:** tiene ruido persistente y sube con el gap nocturno y con el movimiento del día,
   así que los días con huecos o movimientos grandes negocian más.
@@ -41,7 +42,7 @@ generan **2520 sesiones (diez años bursátiles)** con una semilla aleatoria.
 La esquina superior derecha permite cambiar entre tres diseños. La elección se guarda en
 `localStorage`:
 
-- **Terminal** — oscuro y denso, tres columnas: watchlist, gráfico y formulario/ficha.
+- **Terminal** — oscuro y denso, tres columnas: watchlist, gráfico y formulario.
 - **Broker** — claro, con tarjetas, formulario lateral y listado en cuadrícula.
 - **Studio** — editorial, portada grande y gráfico a todo el ancho.
 

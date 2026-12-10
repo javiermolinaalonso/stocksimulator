@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Candle, SimulationResponse } from "../api/client";
 import type { AssetParameters } from "../asset/params";
 import { buildOverlay } from "../backtest/chart-overlay";
-import { toSimulationRequest } from "./config";
+import { toSimulationConfig } from "./config";
 import { scenarioTitle, toChartDetail } from "./scenario-chart";
 
 type ScenarioDetail = Parameters<typeof toChartDetail>[1];
@@ -11,7 +11,6 @@ const ASSET: AssetParameters = {
   startDate: "2026-12-05",
   days: 252,
   paths: 50,
-  seed: 42,
   initialPrice: 100,
 };
 
@@ -30,11 +29,14 @@ const MODEL: ScenarioDetail["model"] = {
   ],
 };
 
-const REQUEST = toSimulationRequest(ASSET, MODEL_REQUEST, "ma-crossover", {
-  parameters: { maType: "SMA", shortWindow: "7", longWindow: "21" },
-  initialCapital: 10000,
-  commissionPercent: 0,
-});
+const REQUEST = {
+  ...toSimulationConfig(ASSET, MODEL_REQUEST, "ma-crossover", {
+    parameters: { maType: "SMA", shortWindow: "7", longWindow: "21" },
+    initialCapital: 10000,
+    commissionPercent: 0,
+  }),
+  seed: 42,
+};
 
 const CANDLES: Candle[] = [
   { date: "2026-12-07", open: 100, high: 102, low: 99, close: 101, volume: 1000 },
