@@ -1,5 +1,19 @@
 import { listPriceModels, type PriceModel } from "../api/client";
-import { type CatalogFields, createCatalogFields, type ExtraFields } from "./catalog-fields";
+import {
+  initialSelection,
+  profileDisplayValues,
+  profileOptions,
+  type ProfileSelection,
+  selectionAfterEdit,
+  selectionForModelChange,
+} from "../asset/profiles";
+import { escapeHtml } from "../dom";
+import {
+  type CatalogFields,
+  createCatalogFields,
+  type ExtraFields,
+  type FieldsBlock,
+} from "./catalog-fields";
 
 export interface ModelFields {
   element: HTMLElement;
@@ -17,6 +31,69 @@ const noExtraFields: ExtraFields<PriceModel, null> = {
   read: () => null,
 };
 
+function createProfileBlock(idPrefix: string): FieldsBlock<PriceModel> {
+  const selectId = `${idPrefix}profile-select`;
+  let selection: ProfileSelection | null = null;
+  let select: HTMLSelectElement | null = null;
+
+  function optionsHtml(model: PriceModel, current: ProfileSelection): string {
+    return profileOptions(model, current)
+      .map(
+        ({ id, name }) =>
+          `<option value="${escapeHtml(id)}"${id === current.current ? " selected" : ""}>${escapeHtml(name)}</option>`,
+      )
+      .join("");
+  }
+
+  return {
+    render(model) {
+      // Al cambiar de modelo manda el perfil con nombre, no las ediciones del anterior.
+      selection = selection === null ? initialSelection(model) : selectionForModelChange(selection);
+      const values = profileDisplayValues(model, selection.current);
+      if (model.profiles.length === 0) {
+        return { html: "", values };
+      }
+      return {
+        html: `
+          <label class="field" for="${selectId}">
+            <span>Perfil</span>
+            <select id="${selectId}" data-role="profile">${optionsHtml(model, selection)}</select>
+          </label>
+        `,
+        values,
+      };
+    },
+    attach(body, model, controls) {
+      select = body.querySelector<HTMLSelectElement>("[data-role='profile']");
+      if (select === null || selection === null) {
+        return;
+      }
+      const picker = select;
+      picker.disabled = controls.isDisabled();
+      picker.addEventListener("change", () => {
+        if (controls.isDisabled()) {
+          return;
+        }
+        selection = { current: picker.value, named: picker.value };
+        controls.fillValues(profileDisplayValues(model, picker.value));
+      });
+      // El cuerpo persiste entre pintados; la rejilla se recrea y no acumula oyentes.
+      body.querySelector(".field-grid")?.addEventListener("input", () => {
+        if (selection === null) {
+          return;
+        }
+        selection = selectionAfterEdit(model, selection, controls.readValues());
+        picker.innerHTML = optionsHtml(model, selection);
+      });
+    },
+    setDisabled(disabled) {
+      if (select !== null) {
+        select.disabled = disabled;
+      }
+    },
+  };
+}
+
 export function createModelFields(idPrefix: string): ModelFields {
   const catalog: CatalogFields<PriceModel, null> = createCatalogFields({
     idPrefix,
@@ -27,6 +104,7 @@ export function createModelFields(idPrefix: string): ModelFields {
     errorText: "No se pudo cargar el catálogo de modelos",
     onRetry: () => void load(),
     extra: noExtraFields,
+    block: createProfileBlock(idPrefix),
   });
 
   async function load(): Promise<void> {

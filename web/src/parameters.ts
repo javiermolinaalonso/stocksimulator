@@ -21,13 +21,15 @@ function isFractional(parameter: StrategyParameter): boolean {
   return parameter.type === PERCENT || parameter.type === DECIMAL;
 }
 
-export function defaultDisplayValue(parameter: StrategyParameter): string {
+export function toDisplayValue(parameter: StrategyParameter, contractValue: string): string {
   if (parameter.type === PERCENT) {
-    return String(toPercentUnits(Number(parameter.defaultValue)));
+    return String(toPercentUnits(Number(contractValue)));
   }
-  return parameter.type === DECIMAL
-    ? String(cleanNumber(Number(parameter.defaultValue)))
-    : parameter.defaultValue;
+  return parameter.type === DECIMAL ? String(cleanNumber(Number(contractValue))) : contractValue;
+}
+
+export function defaultDisplayValue(parameter: StrategyParameter): string {
+  return toDisplayValue(parameter, parameter.defaultValue);
 }
 
 export function defaultDisplayValues(parameters: StrategyParameter[]): Record<string, string> {

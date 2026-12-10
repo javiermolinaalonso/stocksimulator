@@ -6,6 +6,7 @@ import {
   formatParameterValue,
   parameterFieldHtml,
   toContractValue,
+  toDisplayValue,
   validateParameter,
 } from "./parameters";
 
@@ -85,6 +86,19 @@ describe("defaultDisplayValue", () => {
     ["0", "0"],
   ])("shows a PERCENT default of %s as %s without floating point noise", (fraction, expected) => {
     expect(defaultDisplayValue(withDefault(fraction))).toBe(expected);
+  });
+});
+
+describe("toDisplayValue", () => {
+  it.each([
+    [drift, "0.07", "7"],
+    [vol, "0.4", "40"],
+    [nu, "10.0", "10"],
+    [alpha, "0.9", "0.9"],
+    [shortWindow, "10", "10"],
+    [maType, "EMA", "EMA"],
+  ])("shows the contract value of %j as screen units", (parameter, contractValue, expected) => {
+    expect(toDisplayValue(parameter, contractValue)).toBe(expected);
   });
 });
 
