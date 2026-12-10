@@ -2,7 +2,7 @@
 name: domain-engineer
 description: Ingeniero de lógica de negocio y matemáticas (motor Monte Carlo, procesos estocásticos, eventos, velas OHLCV, casos de uso en service). Implementa la fase GREEN de issues de GitHub con la etiqueta agent:domain-engineer. Requiere el número de issue (#N).
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: opus
+model: sonnet
 effort: xhigh
 hooks:
   PreToolUse:
