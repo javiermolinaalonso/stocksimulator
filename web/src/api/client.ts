@@ -26,6 +26,10 @@ export type StrategyParameter = Omit<
 export type StrategyDescriptor = Omit<DeepRequired<Schemas["StrategyDto"]>, "parameters"> & {
   parameters: StrategyParameter[];
 };
+export type PriceModel = Omit<DeepRequired<Schemas["PriceModelDto"]>, "parameters"> & {
+  parameters: StrategyParameter[];
+};
+export type PriceModelRequest = Schemas["PriceModelRequestDto"];
 export type BacktestRequest = Schemas["BacktestRequestDto"];
 export type BacktestResponse = DeepRequired<Schemas["BacktestResponseDto"]>;
 
@@ -92,6 +96,10 @@ export function getSimulation(id: string): Promise<SimulationResponse> {
 
 export function listStrategies(): Promise<StrategyDescriptor[]> {
   return request<StrategyDescriptor[]>("/api/v1/strategies");
+}
+
+export function listPriceModels(): Promise<PriceModel[]> {
+  return request<PriceModel[]>("/api/v1/price-models");
 }
 
 export function runBacktest(

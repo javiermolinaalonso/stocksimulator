@@ -16,8 +16,6 @@ type FormValues = Record<AssetFieldName, string>;
 const VALID: FormValues = {
   startDate: "2026-12-05",
   initialPrice: "100",
-  drift: "8",
-  volatility: "25",
   days: "2520",
   paths: "1",
   seed: "42",
@@ -26,15 +24,7 @@ const VALID: FormValues = {
 // Diez años bursátiles de 252 sesiones; el literal es deliberado para no derivar el test del código.
 const TEN_TRADING_YEARS = 10 * 252;
 
-const FIELDS: readonly AssetFieldName[] = [
-  "startDate",
-  "initialPrice",
-  "drift",
-  "volatility",
-  "days",
-  "paths",
-  "seed",
-];
+const FIELDS: readonly AssetFieldName[] = ["startDate", "initialPrice", "days", "paths", "seed"];
 
 function parse(overrides: Partial<FormValues> = {}) {
   const values: FormValues = { ...VALID, ...overrides };
@@ -51,8 +41,6 @@ describe("asset defaults", () => {
   it("keeps the defaults of the new stock form", () => {
     expect(ASSET_DEFAULTS).toEqual({
       initialPrice: 100,
-      drift: 8,
-      volatility: 25,
       days: 2520,
       paths: 1,
     });
@@ -80,14 +68,24 @@ describe("parseAssetParameters", () => {
         paths: 1,
         seed: 42,
         initialPrice: 100,
-        annualDrift: 0.08,
-        annualVolatility: 0.25,
       },
     });
   });
 
+  it("no longer returns drift or volatility", () => {
+    const result = parse();
+
+    expect(result.ok && Object.keys(result.value).sort()).toEqual([
+      "days",
+      "initialPrice",
+      "paths",
+      "seed",
+      "startDate",
+    ]);
+  });
+
   it("accepts limits", () => {
-    expect(parse({ days: "5040", paths: "100", volatility: "0", drift: "-5" })).toEqual({
+    expect(parse({ days: "5040", paths: "100" })).toEqual({
       ok: true,
       value: {
         startDate: "2026-12-05",
@@ -95,8 +93,6 @@ describe("parseAssetParameters", () => {
         paths: 100,
         seed: 42,
         initialPrice: 100,
-        annualDrift: -0.05,
-        annualVolatility: 0,
       },
     });
   });
@@ -111,8 +107,6 @@ describe("parseAssetParameters", () => {
     ["startDate", "2026-13", "La fecha de inicio no es válida."],
     ["initialPrice", "0", "El precio inicial debe ser mayor que cero."],
     ["initialPrice", "", "El precio inicial debe ser mayor que cero."],
-    ["drift", "abc", "La deriva debe ser un número."],
-    ["volatility", "-1", "La volatilidad no puede ser negativa."],
     ["days", "0", "Las sesiones deben estar entre 1 y 5040."],
     ["days", "5041", "Las sesiones deben estar entre 1 y 5040."],
     ["days", "2.5", "Las sesiones deben estar entre 1 y 5040."],
@@ -136,8 +130,6 @@ describe("parseAssetParameters", () => {
     const allInvalid: FormValues = {
       startDate: "",
       initialPrice: "0",
-      drift: "abc",
-      volatility: "-1",
       days: "0",
       paths: "0",
       seed: "1.5",
@@ -172,8 +164,6 @@ describe("assetFieldsMarkup", () => {
     const markup = assetFieldsMarkup("create-");
 
     expect(inputTag(markup, "initialPrice")).toContain('value="100"');
-    expect(inputTag(markup, "drift")).toContain('value="8"');
-    expect(inputTag(markup, "volatility")).toContain('value="25"');
     expect(inputTag(markup, "days")).toContain('value="2520"');
     expect(inputTag(markup, "days")).toContain('min="1"');
     expect(inputTag(markup, "days")).toContain('max="5040"');
@@ -183,18 +173,30 @@ describe("assetFieldsMarkup", () => {
   it("uses the defaults it receives", () => {
     const defaults: AssetDefaults = {
       initialPrice: 50,
-      drift: -3,
-      volatility: 40,
       days: 504,
       paths: 50,
     };
     const markup = assetFieldsMarkup("strategy-", defaults);
 
     expect(inputTag(markup, "initialPrice")).toContain('value="50"');
-    expect(inputTag(markup, "drift")).toContain('value="-3"');
-    expect(inputTag(markup, "volatility")).toContain('value="40"');
     expect(inputTag(markup, "days")).toContain('value="504"');
     expect(inputTag(markup, "paths")).toContain('value="50"');
+  });
+
+  it("has no fixed drift or volatility inputs and leaves a slot for the model fields", () => {
+    const markup = assetFieldsMarkup("create-");
+
+    expect(markup).not.toMatch(/\bname="drift"/);
+    expect(markup).not.toMatch(/\bname="volatility"/);
+    expect(markup).toContain('data-role="model-fields"');
+  });
+
+  it("places the model slot between the initial price and the sessions", () => {
+    const markup = assetFieldsMarkup("create-");
+    const slot = markup.indexOf('data-role="model-fields"');
+
+    expect(markup.indexOf('name="initialPrice"')).toBeLessThan(slot);
+    expect(slot).toBeLessThan(markup.indexOf('name="days"'));
   });
 
   it("keeps the current limits on sessions and scenarios", () => {
