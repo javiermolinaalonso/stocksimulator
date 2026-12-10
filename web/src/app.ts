@@ -261,7 +261,9 @@ export function mountApp(root: HTMLElement): void {
         showToast(`El ticker ${request.ticker} ya existía: se guardó como ${created.ticker}.`);
       }
     } catch (error) {
-      form.showError(messageOf(error));
+      if (!form.showModelErrors(error)) {
+        form.showError(messageOf(error));
+      }
     } finally {
       form.setBusy(false);
     }

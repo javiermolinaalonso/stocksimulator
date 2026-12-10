@@ -46,6 +46,24 @@ const maType: StrategyParameter = {
   options: ["SMA", "EMA"],
 };
 const withDefault = (defaultValue: string): StrategyParameter => ({ ...drift, defaultValue });
+const alpha: StrategyParameter = {
+  name: "alpha",
+  label: "α (reacción)",
+  type: "DECIMAL",
+  defaultValue: "0.05",
+  min: 0,
+  max: 1,
+  options: [],
+};
+const nu: StrategyParameter = {
+  name: "degreesOfFreedom",
+  label: "ν (grados de libertad)",
+  type: "DECIMAL",
+  defaultValue: "7.0",
+  min: 2,
+  max: 100,
+  options: [],
+};
 
 describe("defaultDisplayValue", () => {
   it.each([
@@ -277,5 +295,89 @@ describe("parameterFieldHtml", () => {
     expect(markup).not.toContain("<b>");
     expect(markup).not.toContain("<script>");
     expect(markup).toContain("&lt;b&gt;x&lt;/b&gt;");
+  });
+});
+
+describe("DECIMAL parameters", () => {
+  const html = (parameter: StrategyParameter, value: string): string =>
+    parameterFieldHtml(parameter, value, "p-");
+
+  it.each([
+    [alpha, "0.05"],
+    [nu, "7"],
+  ])("shows the default of %j unscaled and without trailing zeros", (parameter, expected) => {
+    expect(defaultDisplayValue(parameter)).toBe(expected);
+  });
+
+  it.each(["0.05", "0", "1", " 0.5 ", ".5"])("accepts %j for alpha (limits included)", (raw) => {
+    expect(validateParameter(alpha, raw)).toBeNull();
+  });
+
+  it.each(["1.5", "-0.1", "1.01"])("rejects %j out of range without a percent unit", (raw) => {
+    expect(validateParameter(alpha, raw)).toBe("Debe estar entre 0 y 1");
+  });
+
+  it.each(["abc", "", "   ", "5%", "NaN"])("rejects %j as not a number", (raw) => {
+    expect(validateParameter(alpha, raw)).toBe("Introduce un número");
+  });
+
+  it.each([
+    ["2.5", null],
+    ["2", null],
+    ["100", null],
+    ["1.5", "Debe estar entre 2 y 100"],
+    ["100.5", "Debe estar entre 2 y 100"],
+  ])("validates nu %j as %j", (raw, expected) => {
+    expect(validateParameter(nu, raw)).toBe(expected);
+  });
+
+  it("reports only the missing bound when the range is open", () => {
+    expect(validateParameter({ ...nu, max: null }, "1.5")).toBe("Debe ser como mínimo 2");
+    expect(validateParameter({ ...nu, min: null }, "100.5")).toBe("Debe ser como máximo 100");
+  });
+
+  it.each([
+    [alpha, " 0.05 ", "0.05"],
+    [nu, "7", "7"],
+    [alpha, "0.88", "0.88"],
+    [alpha, "0.07", "0.07"],
+  ])("sends %j value %j unscaled and trimmed as %j", (parameter, raw, expected) => {
+    expect(toContractValue(parameter, raw)).toBe(expected);
+  });
+
+  it.each([
+    [nu, "7.0", "7"],
+    [alpha, "0.88", "0.88"],
+    [alpha, "0.05", "0.05"],
+  ])("formats %j value %j as %j", (parameter, value, expected) => {
+    expect(formatParameterValue(parameter, value)).toBe(expected);
+  });
+
+  it("renders the input unscaled, with step 0.01 and no (%) suffix", () => {
+    const markup = html(alpha, "0.05");
+    expect(markup).toContain('type="number"');
+    expect(markup).toContain('step="0.01"');
+    expect(markup).toContain('inputmode="decimal"');
+    expect(markup).toContain('min="0"');
+    expect(markup).toContain('max="1"');
+    expect(markup).toContain('value="0.05"');
+    expect(markup).toContain("α (reacción)</label>");
+    expect(markup).not.toContain("(%)");
+  });
+
+  it("renders the nu range as 2 to 100", () => {
+    const markup = html(nu, "7");
+    expect(markup).toContain('min="2"');
+    expect(markup).toContain('max="100"');
+  });
+
+  it("maps a 400 for a DECIMAL parameter to its field", () => {
+    expect(
+      fieldErrorsFromProblem([drift, alpha, nu], {
+        status: 400,
+        message: "Debe ser mayor que 2",
+        parameter: "degreesOfFreedom",
+      }),
+    ).toEqual({ degreesOfFreedom: "Debe ser mayor que 2" });
   });
 });
