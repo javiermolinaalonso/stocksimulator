@@ -3,6 +3,8 @@ package com.simulator.domain.model;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.simulator.domain.engine.GeometricBrownianMotionModel;
+import com.simulator.domain.strategy.InvalidStrategyParameterException;
 import java.time.LocalDate;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -41,6 +43,23 @@ class SimulationConfigTest {
     assertThat(renamed.initialPrice()).isEqualTo(config.initialPrice());
     assertThat(renamed.annualDrift()).isEqualTo(config.annualDrift());
     assertThat(renamed.annualVolatility()).isEqualTo(config.annualVolatility());
+    assertThat(renamed.model()).isEqualTo(config.model());
+  }
+
+  @Test
+  void keeps_the_price_model() {
+    PriceModelSettings model = new GeometricBrownianMotionModel().settings(0.05, 0.2);
+
+    SimulationConfig config = new SimulationConfig("ACME", START, 10, 3, 7L, 100.0, model);
+
+    assertThat(config.model()).isEqualTo(model);
+  }
+
+  @Test
+  void rejects_null_model() {
+    assertThatThrownBy(() -> new SimulationConfig("ACME", START, 10, 3, 7L, 100.0, null))
+        .isInstanceOf(NullPointerException.class)
+        .hasMessageContaining("model");
   }
 
   @ParameterizedTest
@@ -91,16 +110,18 @@ class SimulationConfigTest {
   @Test
   void rejects_non_finite_drift() {
     assertThatThrownBy(() -> new SimulationConfig("ACME", START, 1, 1, 0L, 100.0, Double.NaN, 0.2))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("annualDrift");
+        .isInstanceOfSatisfying(
+            InvalidStrategyParameterException.class,
+            e -> assertThat(e.parameter()).isEqualTo("annualDrift"));
   }
 
   @ParameterizedTest
   @MethodSource("invalidVolatilities")
   void rejects_invalid_volatility(double volatility) {
     assertThatThrownBy(() -> new SimulationConfig("ACME", START, 1, 1, 0L, 100.0, 0.0, volatility))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("annualVolatility");
+        .isInstanceOfSatisfying(
+            InvalidStrategyParameterException.class,
+            e -> assertThat(e.parameter()).isEqualTo("annualVolatility"));
   }
 
   static Stream<Double> invalidVolatilities() {

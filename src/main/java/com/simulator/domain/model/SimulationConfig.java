@@ -1,5 +1,6 @@
 package com.simulator.domain.model;
 
+import com.simulator.domain.engine.GeometricBrownianMotionModel;
 import java.time.LocalDate;
 import java.util.Objects;
 
@@ -10,8 +11,7 @@ public record SimulationConfig(
     int paths,
     long seed,
     double initialPrice,
-    double annualDrift,
-    double annualVolatility) {
+    PriceModelSettings model) {
 
   public SimulationConfig {
     if (ticker == null || ticker.isBlank()) {
@@ -27,16 +27,38 @@ public record SimulationConfig(
     if (!Double.isFinite(initialPrice) || initialPrice <= 0) {
       throw new IllegalArgumentException("initialPrice must be finite and positive");
     }
-    if (!Double.isFinite(annualDrift)) {
-      throw new IllegalArgumentException("annualDrift must be finite");
-    }
-    if (!Double.isFinite(annualVolatility) || annualVolatility < 0) {
-      throw new IllegalArgumentException("annualVolatility must be finite and non-negative");
-    }
+    Objects.requireNonNull(model, "model");
+  }
+
+  // Transición de #56: api sigue construyendo y leyendo deriva y volatilidad hasta #109.
+  public SimulationConfig(
+      String ticker,
+      LocalDate startDate,
+      int days,
+      int paths,
+      long seed,
+      double initialPrice,
+      double annualDrift,
+      double annualVolatility) {
+    this(
+        ticker,
+        startDate,
+        days,
+        paths,
+        seed,
+        initialPrice,
+        new GeometricBrownianMotionModel().settings(annualDrift, annualVolatility));
+  }
+
+  public double annualDrift() {
+    return Double.parseDouble(model.parameters().get("annualDrift"));
+  }
+
+  public double annualVolatility() {
+    return Double.parseDouble(model.parameters().get("annualVolatility"));
   }
 
   public SimulationConfig withTicker(String newTicker) {
-    return new SimulationConfig(
-        newTicker, startDate, days, paths, seed, initialPrice, annualDrift, annualVolatility);
+    return new SimulationConfig(newTicker, startDate, days, paths, seed, initialPrice, model);
   }
 }
