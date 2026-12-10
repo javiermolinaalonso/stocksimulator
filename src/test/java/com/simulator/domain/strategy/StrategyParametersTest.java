@@ -20,6 +20,14 @@ class StrategyParametersTest {
               new IntegerParameter("shortWindow", "Ventana corta", 7, 2, 200),
               new IntegerParameter("longWindow", "Ventana larga", 21, 3, 400)));
 
+  private static final StrategyDescriptor PERCENT_DESCRIPTOR =
+      new StrategyDescriptor(
+          "model",
+          "Modelo",
+          List.of(
+              new PercentParameter("annualDrift", "Deriva anual", 0.08, -1.0, 1.0),
+              new IntegerParameter("window", "Ventana", 5, 1, 10)));
+
   @Test
   void fills_defaults_when_values_are_missing() {
     StrategyParameters parameters = StrategyParameters.resolve(DESCRIPTOR, Map.of());
@@ -74,6 +82,44 @@ class StrategyParametersTest {
     StrategyParameters parameters = StrategyParameters.resolve(DESCRIPTOR, Map.of());
 
     assertThatThrownBy(() -> parameters.choice("shortWindow"))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void resolves_decimal_default_and_given_value() {
+    assertThat(StrategyParameters.resolve(PERCENT_DESCRIPTOR, Map.of()).decimal("annualDrift"))
+        .isEqualTo(0.08);
+    assertThat(
+            StrategyParameters.resolve(PERCENT_DESCRIPTOR, Map.of("annualDrift", "-0.05"))
+                .decimal("annualDrift"))
+        .isEqualTo(-0.05);
+  }
+
+  @Test
+  void rejects_out_of_range_percent_naming_the_parameter() {
+    assertThatThrownBy(
+            () -> StrategyParameters.resolve(PERCENT_DESCRIPTOR, Map.of("annualDrift", "1.5")))
+        .isInstanceOfSatisfying(
+            InvalidStrategyParameterException.class,
+            exception -> {
+              assertThat(exception.parameter()).isEqualTo("annualDrift");
+              assertThat(exception).hasMessage("Debe estar entre -100 % y 100 %");
+            });
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"window", "nope"})
+  void rejects_decimal_access_to_undeclared_or_mistyped_parameter(String name) {
+    StrategyParameters parameters = StrategyParameters.resolve(PERCENT_DESCRIPTOR, Map.of());
+
+    assertThatThrownBy(() -> parameters.decimal(name)).isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void rejects_integer_access_to_percent_parameter() {
+    StrategyParameters parameters = StrategyParameters.resolve(PERCENT_DESCRIPTOR, Map.of());
+
+    assertThatThrownBy(() -> parameters.integer("annualDrift"))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
