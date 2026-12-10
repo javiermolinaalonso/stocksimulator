@@ -24,11 +24,23 @@ public final class GjrGarchModel implements PriceModel {
           List.of(
               GeometricBrownianMotionModel.ANNUAL_DRIFT_PARAMETER,
               new PercentParameter(
-                  LONG_RUN_VOLATILITY, "Volatilidad a largo plazo", 0.25, 0.01, 2.0),
-              new DecimalParameter(ALPHA, "α (reacción)", 0.05, 0.0, 1.0),
-              new DecimalParameter(BETA, "β (persistencia)", 0.88, 0.0, 1.0),
-              new DecimalParameter(GAMMA, "γ (asimetría)", 0.06, 0.0, 1.0),
-              new DecimalParameter(DEGREES_OF_FREEDOM, "ν (grados de libertad)", 7.0, 2.0, 100.0)));
+                  LONG_RUN_VOLATILITY,
+                  "Volatilidad a largo plazo",
+                  AssetProfiles.LARGE_CAP.annualVolatility(),
+                  0.01,
+                  2.0),
+              new DecimalParameter(
+                  ALPHA, "α (reacción)", AssetProfiles.LARGE_CAP.alpha(), 0.0, 1.0),
+              new DecimalParameter(
+                  BETA, "β (persistencia)", AssetProfiles.LARGE_CAP.beta(), 0.0, 1.0),
+              new DecimalParameter(
+                  GAMMA, "γ (asimetría)", AssetProfiles.LARGE_CAP.gamma(), 0.0, 1.0),
+              new DecimalParameter(
+                  DEGREES_OF_FREEDOM,
+                  "ν (grados de libertad)",
+                  AssetProfiles.LARGE_CAP.degreesOfFreedom(),
+                  2.0,
+                  100.0)));
 
   @Override
   public StrategyDescriptor descriptor() {
@@ -43,6 +55,23 @@ public final class GjrGarchModel implements PriceModel {
   @Override
   public double referenceAnnualVolatility(StrategyParameters parameters) {
     return parameters.decimal(LONG_RUN_VOLATILITY);
+  }
+
+  @Override
+  public Map<String, String> profileValues(AssetProfile profile) {
+    return Map.of(
+        GeometricBrownianMotionModel.ANNUAL_DRIFT_PARAMETER.name(),
+        Double.toString(profile.annualDrift()),
+        LONG_RUN_VOLATILITY,
+        Double.toString(profile.annualVolatility()),
+        ALPHA,
+        Double.toString(profile.alpha()),
+        BETA,
+        Double.toString(profile.beta()),
+        GAMMA,
+        Double.toString(profile.gamma()),
+        DEGREES_OF_FREEDOM,
+        Double.toString(profile.degreesOfFreedom()));
   }
 
   // Los rangos de DecimalParameter son cerrados: los extremos abiertos y la estacionariedad

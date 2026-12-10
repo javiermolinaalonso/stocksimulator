@@ -10,7 +10,8 @@ import java.util.Map;
 public final class GeometricBrownianMotionModel implements PriceModel {
 
   static final PercentParameter ANNUAL_DRIFT_PARAMETER =
-      new PercentParameter("annualDrift", "Deriva anual", 0.08, -1.0, 1.0);
+      new PercentParameter(
+          "annualDrift", "Deriva anual", AssetProfiles.LARGE_CAP.annualDrift(), -1.0, 1.0);
 
   private static final String ANNUAL_DRIFT = ANNUAL_DRIFT_PARAMETER.name();
   private static final String ANNUAL_VOLATILITY = "annualVolatility";
@@ -21,7 +22,12 @@ public final class GeometricBrownianMotionModel implements PriceModel {
           "Browniano geométrico",
           List.of(
               ANNUAL_DRIFT_PARAMETER,
-              new PercentParameter(ANNUAL_VOLATILITY, "Volatilidad anual", 0.25, 0.0, 2.0)));
+              new PercentParameter(
+                  ANNUAL_VOLATILITY,
+                  "Volatilidad anual",
+                  AssetProfiles.LARGE_CAP.annualVolatility(),
+                  0.0,
+                  2.0)));
 
   @Override
   public StrategyDescriptor descriptor() {
@@ -39,11 +45,19 @@ public final class GeometricBrownianMotionModel implements PriceModel {
     return parameters.decimal(ANNUAL_VOLATILITY);
   }
 
-  // Double.toString vuelve al mismo double al parsearlo, así que la validación no altera el valor.
+  @Override
+  public Map<String, String> profileValues(AssetProfile profile) {
+    return values(profile.annualDrift(), profile.annualVolatility());
+  }
+
   public PriceModelSettings settings(double annualDrift, double annualVolatility) {
-    return settings(
-        Map.of(
-            ANNUAL_DRIFT, Double.toString(annualDrift),
-            ANNUAL_VOLATILITY, Double.toString(annualVolatility)));
+    return settings(values(annualDrift, annualVolatility));
+  }
+
+  // Double.toString vuelve al mismo double al parsearlo, así que la validación no altera el valor.
+  private static Map<String, String> values(double annualDrift, double annualVolatility) {
+    return Map.of(
+        ANNUAL_DRIFT, Double.toString(annualDrift),
+        ANNUAL_VOLATILITY, Double.toString(annualVolatility));
   }
 }

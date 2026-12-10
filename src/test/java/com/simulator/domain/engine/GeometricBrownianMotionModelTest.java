@@ -60,6 +60,15 @@ class GeometricBrownianMotionModelTest {
   }
 
   @Test
+  void profile_values_hold_drift_and_volatility() {
+    Map<String, String> expected = Map.of("annualDrift", "0.1", "annualVolatility", "0.4");
+
+    assertThat(model.profileValues(AssetProfiles.SMALL_CAP)).isEqualTo(expected);
+    assertThat(model.settings(AssetProfiles.SMALL_CAP))
+        .isEqualTo(new PriceModelSettings("gbm", expected));
+  }
+
+  @Test
   void settings_hold_every_parameter_as_canonical_text() {
     assertThat(model.settings(0.08, 0.25))
         .isEqualTo(
