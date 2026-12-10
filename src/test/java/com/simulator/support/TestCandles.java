@@ -1,6 +1,7 @@
 package com.simulator.support;
 
 import com.simulator.domain.model.Candle;
+import com.simulator.domain.model.SimulatedPath;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -26,6 +27,34 @@ public final class TestCandles {
               VOLUME));
     }
     return List.copyOf(candles);
+  }
+
+  // Cada fila es {open, close, volume}; high/low se ajustan como en of.
+  public static List<Candle> openCloseVolume(double[][] rows) {
+    List<Candle> candles = new ArrayList<>(rows.length);
+    for (int i = 0; i < rows.length; i++) {
+      double open = rows[i][0];
+      double close = rows[i][1];
+      candles.add(
+          new Candle(
+              TestSimulations.START.plusDays(i),
+              open,
+              Math.max(open, close),
+              Math.min(open, close),
+              close,
+              (long) rows[i][2]));
+    }
+    return List.copyOf(candles);
+  }
+
+  // Velas de cada camino del motor con la semilla fija de TestSimulations.
+  public static List<List<Candle>> simulated(int paths, int days) {
+    return TestSimulations.engine()
+        .simulate(TestSimulations.ID, TestSimulations.config(paths, days))
+        .paths()
+        .stream()
+        .map(SimulatedPath::candles)
+        .toList();
   }
 
   // Cada fila es {open, high, low, close}; el llamador garantiza las invariantes de vela.

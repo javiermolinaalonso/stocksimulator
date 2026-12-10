@@ -42,6 +42,11 @@ export type StrategySimulationResponse = Omit<
 > & { summary: StrategySimulationSummary };
 export type StrategyScenarioDetail = DeepRequired<Schemas["StrategyScenarioDetailDto"]>;
 
+export type StatisticsReport = DeepRequired<Schemas["StatisticsReportDto"]>;
+export type StatisticsSection = DeepRequired<Schemas["StatisticsSectionDto"]>;
+export type StatisticsBin = DeepRequired<Schemas["StatisticsBinDto"]>;
+export type Correlogram = DeepRequired<Schemas["CorrelogramDto"]>;
+
 export class ApiError extends Error {
   readonly status: number;
   readonly parameter?: string;
@@ -129,6 +134,12 @@ export function importTicker(body: TickerImportRequest): Promise<SimulationRespo
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
+}
+
+export function getStatistics(id: string, pathIndex: number | null): Promise<StatisticsReport> {
+  const base = `/api/v1/simulations/${encodeURIComponent(id)}`;
+  const url = pathIndex === null ? `${base}/statistics` : `${base}/paths/${pathIndex}/statistics`;
+  return request<StatisticsReport>(url);
 }
 
 export function createSimulation(body: SimulationRequest): Promise<SimulationResponse> {

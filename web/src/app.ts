@@ -36,7 +36,7 @@ import { createStrategySimulationView } from "./components/strategy-simulation-v
 import { DESIGNS, loadDesign, saveDesign, type DesignId } from "./designs";
 import { query } from "./dom";
 import { formatDate, formatPercent, formatPrice, trendClass } from "./format";
-import { hashFor, viewFromHash, type ViewId } from "./router";
+import { hashFor, statisticsHash, viewFromHash, type ViewId } from "./router";
 import { candlesAt, seriesStats } from "./series";
 
 const NO_OVERLAY: ChartOverlay = { lines: [], markers: [] };
@@ -157,7 +157,21 @@ export function mountApp(root: HTMLElement): void {
     const ticker = currentDetail?.ticker ?? "";
     strategyDialog.open(`${ticker} · escenario ${activePath + 1}`);
   });
-  query<HTMLElement>(chartPanel.element, ".chart-controls").prepend(strategyButton);
+  const statisticsButton = document.createElement("button");
+  statisticsButton.type = "button";
+  statisticsButton.className = "strategy-button";
+  statisticsButton.textContent = "Ver estadísticas";
+  statisticsButton.disabled = true;
+  statisticsButton.addEventListener("click", () => {
+    if (currentDetail === null) {
+      return;
+    }
+    window.open(statisticsHash(currentDetail.id, 0), "_blank", "noopener");
+  });
+  query<HTMLElement>(chartPanel.element, ".chart-controls").prepend(
+    strategyButton,
+    statisticsButton,
+  );
   document.body.append(strategyDialog.element);
 
   const hero = query<HTMLElement>(root, ".hero");
@@ -361,6 +375,7 @@ export function mountApp(root: HTMLElement): void {
 
   function renderActive(): void {
     strategyButton.disabled = currentDetail === null;
+    statisticsButton.disabled = currentDetail === null;
     renderHero(currentDetail, activePath);
     chartPanel.render(currentDetail, activePath);
     stats.render(currentDetail, activePath);

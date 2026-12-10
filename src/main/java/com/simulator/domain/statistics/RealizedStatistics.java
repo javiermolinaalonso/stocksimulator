@@ -34,34 +34,7 @@ public final class RealizedStatistics {
     if (candles.size() < 3) {
       return OptionalDouble.empty();
     }
-    double[] logReturns = logReturns(candles);
-    double variance = sumOfSquaredDeviations(logReturns) / (logReturns.length - 1);
+    double variance = Moments.of(LogReturns.of(candles)).sampleVariance();
     return OptionalDouble.of(Math.sqrt(variance * TRADING_DAYS_PER_YEAR));
-  }
-
-  // ln(c_t / c_{t−1}) en lugar de ln(c_t) − ln(c_{t−1}): con cierres de orden 100 la resta
-  // cancela casi toda la mantisa y deja un error absoluto de ~1e-15 por rendimiento.
-  private static double[] logReturns(List<Candle> candles) {
-    double[] returns = new double[candles.size() - 1];
-    for (int t = 1; t < candles.size(); t++) {
-      returns[t - 1] = Math.log(candles.get(t).close() / candles.get(t - 1).close());
-    }
-    return returns;
-  }
-
-  // Dos pasadas (media y luego desviaciones) en lugar de Σx² − n·x̄², que cancela cuando los
-  // rendimientos son casi iguales y puede dar una varianza negativa.
-  private static double sumOfSquaredDeviations(double[] values) {
-    double sum = 0;
-    for (double value : values) {
-      sum += value;
-    }
-    double mean = sum / values.length;
-    double squares = 0;
-    for (double value : values) {
-      double deviation = value - mean;
-      squares += deviation * deviation;
-    }
-    return squares;
   }
 }

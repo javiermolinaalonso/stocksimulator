@@ -290,6 +290,78 @@
         }
       }
     },
+    "/api/v1/simulations/{simulationId}/statistics": {
+      "get": {
+        "tags": ["Statistics"],
+        "summary": "Stylized facts averaged over all scenarios; computed on demand",
+        "operationId": "getMeanStatistics",
+        "parameters": [
+          {
+            "name": "simulationId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Statistics report of the mean of all scenarios",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/StatisticsReportDto" }
+              }
+            }
+          },
+          "404": {
+            "description": "Simulation not found",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/simulations/{simulationId}/paths/{pathIndex}/statistics": {
+      "get": {
+        "tags": ["Statistics"],
+        "summary": "Stylized facts of one scenario; computed on demand, not stored",
+        "operationId": "getPathStatistics",
+        "parameters": [
+          {
+            "name": "simulationId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "pathIndex",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer", "format": "int32" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Statistics report of the scenario",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/StatisticsReportDto" }
+              }
+            }
+          },
+          "404": {
+            "description": "Simulation or scenario not found",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/simulations/{id}": {
       "get": {
         "tags": ["Simulations"],
@@ -824,6 +896,130 @@
           "lastClose": { "type": "number", "format": "double" },
           "changePercent": { "type": "number", "format": "double" },
           "source": { "type": "string", "enum": ["SIMULATED", "TWELVE_DATA"] }
+        }
+      },
+      "CorrelationPointDto": {
+        "type": "object",
+        "properties": {
+          "lag": { "type": "integer", "format": "int32" },
+          "value": {
+            "type": ["number", "null"],
+            "format": "double",
+            "description": "Null when not computable"
+          }
+        }
+      },
+      "CorrelogramDto": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "band": {
+            "type": ["number", "null"],
+            "format": "double",
+            "description": "White-noise band (plus or minus); null when it does not apply"
+          },
+          "points": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CorrelationPointDto" }
+          }
+        }
+      },
+      "StatisticsBinDto": {
+        "type": "object",
+        "description": "Equal-width range of a frequency histogram",
+        "properties": {
+          "lower": { "type": "number", "format": "double" },
+          "upper": { "type": "number", "format": "double" },
+          "share": {
+            "type": "number",
+            "format": "double",
+            "description": "Fraction of the observations in the range"
+          },
+          "normalShare": {
+            "type": ["number", "null"],
+            "format": "double",
+            "description": "Fraction a normal distribution would put in the range; null if undefined"
+          }
+        }
+      },
+      "StatisticsHistogramDto": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "bins": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/StatisticsBinDto" }
+          }
+        }
+      },
+      "StatisticsMetricDto": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "unit": { "type": "string", "enum": ["FRACTION", "NUMBER"] },
+          "value": {
+            "type": ["number", "null"],
+            "format": "double",
+            "description": "Null when not computable"
+          },
+          "reference": {
+            "type": ["number", "null"],
+            "format": "double",
+            "description": "Value expected under a normal distribution, if any"
+          }
+        }
+      },
+      "StatisticsReportDto": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "ticker": { "type": "string" },
+          "source": { "type": "string", "enum": ["SIMULATED", "TWELVE_DATA"] },
+          "firstDate": { "type": "string", "format": "date" },
+          "lastDate": { "type": "string", "format": "date" },
+          "sessions": { "type": "integer", "format": "int32" },
+          "returns": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Daily returns the statistics are computed from"
+          },
+          "pathCount": { "type": "integer", "format": "int32" },
+          "pathIndex": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "Scenario analysed; null for the mean of all paths"
+          },
+          "shortSample": {
+            "type": "boolean",
+            "description": "True when there are too few returns for reliable tail statistics"
+          },
+          "reliableReturns": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Returns from which the sample is no longer short"
+          },
+          "sections": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/StatisticsSectionDto" }
+          }
+        }
+      },
+      "StatisticsSectionDto": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "metrics": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/StatisticsMetricDto" }
+          },
+          "histograms": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/StatisticsHistogramDto" }
+          },
+          "correlograms": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CorrelogramDto" }
+          }
         }
       }
     }
