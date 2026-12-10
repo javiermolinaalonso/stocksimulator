@@ -19,6 +19,22 @@ export const ASSET_DEFAULTS: AssetDefaults = {
 
 export type AssetFieldName = "startDate" | "initialPrice" | "days" | "paths";
 
+export const ASSET_FIELD_NAMES: readonly AssetFieldName[] = [
+  "startDate",
+  "initialPrice",
+  "days",
+  "paths",
+];
+
+export type ErrorOrigin = AssetFieldName | "ticker" | "model" | "strategy";
+
+// Lista explícita de lo que vive en el panel plegable: un campo nuevo no lo abre por omisión.
+const ADVANCED_ORIGINS: readonly ErrorOrigin[] = ["days", "paths", "startDate", "model"];
+
+export function opensAdvancedSettings(origin: ErrorOrigin): boolean {
+  return ADVANCED_ORIGINS.includes(origin);
+}
+
 export type AssetParameters = Omit<SimulationRequest, "ticker" | "model" | "seed">;
 
 export type AssetParseResult =

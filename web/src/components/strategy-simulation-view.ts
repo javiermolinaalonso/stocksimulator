@@ -7,7 +7,13 @@ import {
   type StrategySimulationResponse,
 } from "../api/client";
 import { toModelRequest, validateModelValues } from "../asset/model";
-import { type AssetFieldName, MAX_PATHS, parseAssetParameters } from "../asset/params";
+import {
+  type AssetFieldName,
+  type ErrorOrigin,
+  MAX_PATHS,
+  opensAdvancedSettings,
+  parseAssetParameters,
+} from "../asset/params";
 import { fieldErrorsFromProblem, validateForm } from "../backtest/form";
 import { fieldErrorsFromProblem as modelErrorsFromProblem } from "../parameters";
 import { buildOverlay } from "../backtest/chart-overlay";
@@ -22,7 +28,7 @@ import {
   type SimulationConfig,
 } from "../strategy-simulation/config";
 import { nextSeed } from "../asset/seed";
-import { assetFieldsMarkup } from "./asset-fields";
+import { assetFieldsMarkup, bindAdvancedSettings, showAssetFieldErrors } from "./asset-fields";
 import { createBacktestResults } from "./backtest-results";
 import { createChartPanel, type ChartPanel } from "./chart-panel";
 import { createModelFields } from "./model-fields";
@@ -76,7 +82,7 @@ export function createStrategySimulationView(): StrategySimulationView {
   form.innerHTML = `
     <fieldset class="strategy-fieldset" data-role="fieldset">
       <legend class="visually-hidden">Parámetros de la simulación</legend>
-      <div class="field-grid asset-grid">${assetFieldsMarkup(ID_PREFIX, STRATEGY_SIMULATION_DEFAULTS)}</div>
+      <div class="asset-fields">${assetFieldsMarkup(ID_PREFIX, STRATEGY_SIMULATION_DEFAULTS)}</div>
       <div data-role="strategy-fields"></div>
     </fieldset>
     <p class="form-error" role="alert" hidden></p>
@@ -93,6 +99,8 @@ export function createStrategySimulationView(): StrategySimulationView {
   query<HTMLElement>(form, "[data-role='model-fields']").append(model.element);
   const fields = createStrategyFields({ idPrefix: ID_PREFIX, onRetry: () => void loadCatalog() });
   query<HTMLElement>(form, "[data-role='strategy-fields']").append(fields.element);
+
+  const advanced = bindAdvancedSettings(form);
 
   updateButtonLabel();
 
@@ -161,7 +169,7 @@ export function createStrategySimulationView(): StrategySimulationView {
     if (!parsed.ok) {
       assetErrors[parsed.field] = parsed.message;
     }
-    showAssetErrors(assetErrors);
+    showAssetFieldErrors(form, assetErrors);
 
     const priceModel = model.selected();
     const modelValues = model.read();
@@ -184,11 +192,13 @@ export function createStrategySimulationView(): StrategySimulationView {
     fields.showErrors(strategyErrors);
 
     if (!parsed.ok) {
+      openFor(parsed.field);
       query<HTMLElement>(form, `[name='${parsed.field}']`).focus();
       return null;
     }
     const invalidModel = Object.keys(modelErrors).at(0);
     if (invalidModel !== undefined) {
+      openFor("model");
       model.focusField(invalidModel);
       return null;
     }
@@ -245,6 +255,7 @@ export function createStrategySimulationView(): StrategySimulationView {
       const firstModel = Object.keys(modelErrors).at(0);
       if (firstModel !== undefined) {
         model.showErrors(modelErrors);
+        openFor("model");
         model.focusField(firstModel);
         return;
       }
@@ -261,18 +272,9 @@ export function createStrategySimulationView(): StrategySimulationView {
     showError(simulationErrorMessage(failure));
   }
 
-  function showAssetErrors(errors: Partial<Record<AssetFieldName, string>>): void {
-    for (const slot of form.querySelectorAll<HTMLElement>(".asset-grid [data-field-error]")) {
-      const name = slot.dataset["fieldError"] ?? "";
-      const message = errors[name as AssetFieldName];
-      slot.textContent = message ?? "";
-      slot.hidden = message === undefined;
-      const control = form.querySelector<HTMLElement>(`[name='${name}']`);
-      if (message === undefined) {
-        control?.removeAttribute("aria-invalid");
-      } else {
-        control?.setAttribute("aria-invalid", "true");
-      }
+  function openFor(origin: ErrorOrigin): void {
+    if (opensAdvancedSettings(origin)) {
+      advanced.open();
     }
   }
 
@@ -285,6 +287,7 @@ export function createStrategySimulationView(): StrategySimulationView {
     fieldset.disabled = busy;
     fields.setDisabled(busy);
     model.setDisabled(busy);
+    advanced.setDisabled(busy);
     button.disabled = busy;
     form.setAttribute("aria-busy", String(busy));
     if (busy) {

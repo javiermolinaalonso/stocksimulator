@@ -3,11 +3,14 @@ import { assetFieldsMarkup } from "../components/asset-fields";
 import { STRATEGY_SIMULATION_DEFAULTS } from "../strategy-simulation/config";
 import {
   ASSET_DEFAULTS,
+  ASSET_FIELD_NAMES,
   type AssetDefaults,
   type AssetFieldName,
   DEFAULT_DAYS,
+  type ErrorOrigin,
   MAX_DAYS,
   MAX_PATHS,
+  opensAdvancedSettings,
   parseAssetParameters,
 } from "./params";
 
@@ -24,8 +27,6 @@ const VALID: FormValues = {
 // Diez años bursátiles de 252 sesiones; el literal es deliberado para no derivar el test del código.
 const TEN_TRADING_YEARS = 10 * 252;
 
-const FIELDS: readonly AssetFieldName[] = ["startDate", "initialPrice", "days", "paths"];
-
 function parse(overrides: Partial<FormValues> = {}) {
   const values: FormValues = { ...VALID, ...overrides };
   return parseAssetParameters((name) => values[name]);
@@ -35,6 +36,22 @@ function inputTag(markup: string, name: string): string {
   const tag = new RegExp(`<input\\b[^>]*\\bname="${name}"[^>]*>`).exec(markup);
   expect(tag, `input ${name}`).not.toBeNull();
   return tag?.[0] ?? "";
+}
+
+function advancedPanel(markup: string): string {
+  const start = markup.indexOf("<details");
+  const end = markup.indexOf("</details>");
+  expect(start, "<details").toBeGreaterThanOrEqual(0);
+  expect(end, "</details>").toBeGreaterThan(start);
+  return markup.slice(start, end);
+}
+
+function expectInOrder(text: string, needles: readonly string[]): void {
+  const positions = needles.map((needle) => text.indexOf(needle));
+  for (const [index, position] of positions.entries()) {
+    expect(position, needles[index]).toBeGreaterThanOrEqual(0);
+  }
+  expect(positions).toEqual([...positions].sort((a, b) => a - b));
 }
 
 describe("asset defaults", () => {
@@ -203,7 +220,7 @@ describe("assetFieldsMarkup", () => {
   it("renders every asset field with its error slot and no ticker", () => {
     const markup = assetFieldsMarkup("create-");
 
-    for (const field of FIELDS) {
+    for (const field of ASSET_FIELD_NAMES) {
       inputTag(markup, field);
       expect(markup).toMatch(
         new RegExp(`<p\\b[^>]*class="field-error"[^>]*data-field-error="${field}"[^>]*hidden`),
@@ -219,5 +236,69 @@ describe("assetFieldsMarkup", () => {
     expect(markup).not.toContain('name="seed"');
     expect(markup).not.toContain('data-role="random-seed"');
     expect(markup).not.toContain("Semilla");
+  });
+});
+
+describe("ASSET_FIELD_NAMES", () => {
+  it("lists the four asset fields without a seed", () => {
+    expect(ASSET_FIELD_NAMES).toEqual(["startDate", "initialPrice", "days", "paths"]);
+  });
+});
+
+describe("opensAdvancedSettings", () => {
+  it.each<[ErrorOrigin, boolean]>([
+    ["days", true],
+    ["paths", true],
+    ["startDate", true],
+    ["model", true],
+    ["initialPrice", false],
+    ["ticker", false],
+    ["strategy", false],
+  ])("for an error in %s returns %s", (origin, expected) => {
+    expect(opensAdvancedSettings(origin)).toBe(expected);
+  });
+});
+
+describe("advanced settings panel", () => {
+  const forms = [
+    ["new stock", () => assetFieldsMarkup("create-")],
+    ["strategies", () => assetFieldsMarkup("strategy-", STRATEGY_SIMULATION_DEFAULTS)],
+  ] as const;
+
+  it.each(forms)("has one closed advanced-settings details in the %s form", (_form, build) => {
+    const markup = build();
+    const tags = markup.match(/<details\b[^>]*>/g) ?? [];
+
+    expect(markup.match(/<details/g)).toHaveLength(1);
+    expect(tags[0]).toContain('data-role="advanced-settings"');
+    expect(tags[0]).not.toMatch(/\sopen\b/);
+  });
+
+  it.each(forms)("titles the panel and splits the fields in the %s form", (_form, build) => {
+    const markup = build();
+    const panel = advancedPanel(markup);
+
+    expect(panel).toMatch(/<summary\b[^>]*>\s*Configuración avanzada\s*<\/summary>/);
+    expect(markup.indexOf('name="initialPrice"')).toBeLessThan(markup.indexOf("<details"));
+    expect(panel).not.toContain('name="initialPrice"');
+    expectInOrder(panel, [
+      'data-role="model-fields"',
+      'name="days"',
+      'name="paths"',
+      'name="startDate"',
+    ]);
+    expect(markup).not.toContain('name="ticker"');
+  });
+
+  it("puts the leading field and the initial price in the primary row before the panel", () => {
+    const markup = assetFieldsMarkup("create-", ASSET_DEFAULTS, '<input name="ticker" />');
+
+    expectInOrder(markup, [
+      'data-role="primary-fields"',
+      'name="ticker"',
+      'name="initialPrice"',
+      "<details",
+    ]);
+    expect(advancedPanel(markup)).not.toContain('name="ticker"');
   });
 });

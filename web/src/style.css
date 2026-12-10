@@ -789,6 +789,63 @@ body {
   font-size: 12px;
 }
 
+.asset-fields {
+  display: grid;
+  gap: 12px;
+}
+
+.advanced-settings {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.advanced-settings summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.advanced-settings summary::-webkit-details-marker {
+  display: none;
+}
+
+.advanced-settings summary::before {
+  content: "▸";
+  display: inline-block;
+  transition: transform 140ms ease;
+}
+
+.advanced-settings[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.advanced-settings summary:hover {
+  color: var(--text);
+}
+
+.advanced-settings summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 8px;
+}
+
+.advanced-settings summary[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.advanced-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 4px 10px 10px;
+  border: 0;
+}
+
 .strategy-button,
 .secondary-button {
   padding: 7px 12px;
