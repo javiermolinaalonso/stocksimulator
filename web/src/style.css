@@ -681,7 +681,7 @@ body {
   color: var(--chart-sell);
 }
 
-/* ---------- Side panel: form + stats ---------- */
+/* ---------- Side panel: form ---------- */
 
 .side-panel {
   display: flex;
@@ -697,8 +697,7 @@ body {
   gap: 12px;
 }
 
-.form-head h2,
-.stats-head h2 {
+.form-head h2 {
   margin: 0;
   font-size: 13px;
   text-transform: uppercase;
@@ -946,18 +945,6 @@ body {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-}
-
-.stats-panel {
-  border-top: 1px solid var(--border);
-  padding-top: 14px;
-}
-
-.stats-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 10px;
 }
 
 .stats-grid {
