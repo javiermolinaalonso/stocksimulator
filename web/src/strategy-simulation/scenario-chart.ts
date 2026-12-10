@@ -18,8 +18,7 @@ export function toChartDetail(
     pathCount: 1,
     seed: detail.seed,
     initialPrice: request.initialPrice,
-    annualDrift: request.annualDrift,
-    annualVolatility: request.annualVolatility,
+    model: detail.model,
     paths: [{ index: 0, candles: detail.candles }],
   };
 }

@@ -1,5 +1,5 @@
 import type { SimulationResponse } from "../api/client";
-import { isReal, marketFacts } from "../asset/source";
+import { isReal, marketFacts, modelFacts } from "../asset/source";
 import { escapeHtml } from "../dom";
 import { formatPercent, formatPrice, formatVolume, trendClass } from "../format";
 import { candlesAt, seriesStats } from "../series";
@@ -61,8 +61,7 @@ function simulatedFacts(detail: SimulationResponse, pathIndex: number, sessions:
     stat("Sesiones", String(sessions)),
     stat("Escenario", `${pathIndex + 1} / ${detail.paths.length}`),
     stat("Semilla", String(detail.seed)),
-    stat("Deriva", formatPercent(detail.annualDrift * 100)),
-    stat("Volatilidad", formatPercent(detail.annualVolatility * 100)),
+    ...modelFacts(detail).map((fact) => stat(fact.label, escapeHtml(fact.value))),
   ].join("");
 }
 

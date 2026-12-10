@@ -13,11 +13,24 @@ const ASSET: AssetParameters = {
   paths: 50,
   seed: 42,
   initialPrice: 100,
-  annualDrift: 0.08,
-  annualVolatility: 0.25,
 };
 
-const REQUEST = toSimulationRequest(ASSET, "ma-crossover", {
+const MODEL_REQUEST = {
+  modelId: "gbm",
+  parameters: { annualDrift: "0.08", annualVolatility: "0.25" },
+};
+
+const MODEL: ScenarioDetail["model"] = {
+  id: "gbm",
+  name: "Browniano geométrico",
+  referenceVolatility: 0.25,
+  parameters: [
+    { name: "annualDrift", label: "Deriva anual", type: "PERCENT", value: "0.08" },
+    { name: "annualVolatility", label: "Volatilidad anual", type: "PERCENT", value: "0.25" },
+  ],
+};
+
+const REQUEST = toSimulationRequest(ASSET, MODEL_REQUEST, "ma-crossover", {
   parameters: { maType: "SMA", shortWindow: "7", longWindow: "21" },
   initialCapital: 10000,
   commissionPercent: 0,
@@ -33,6 +46,7 @@ function detail(index = 2, seed = 44): ScenarioDetail {
   return {
     index,
     seed,
+    model: MODEL,
     candles: CANDLES,
     metrics: {
       initialCapital: 10000,
@@ -76,8 +90,7 @@ describe("toChartDetail", () => {
       pathCount: 1,
       seed: 44,
       initialPrice: 100,
-      annualDrift: 0.08,
-      annualVolatility: 0.25,
+      model: MODEL,
       paths: [{ index: 0, candles: CANDLES }],
     };
 
@@ -104,16 +117,26 @@ describe("toChartDetail", () => {
       ...REQUEST,
       seed: 7,
       initialPrice: 50,
-      annualDrift: -0.02,
-      annualVolatility: 0.4,
     };
 
     const chart = toChartDetail(request, detail(2, 9));
 
     expect(chart.seed).toBe(9);
     expect(chart.initialPrice).toBe(50);
-    expect(chart.annualDrift).toBe(-0.02);
-    expect(chart.annualVolatility).toBe(0.4);
+  });
+
+  it("takes the model from the scenario detail, so the header and the chart read the model used", () => {
+    const model = {
+      ...MODEL,
+      referenceVolatility: 0.4,
+      parameters: [
+        { name: "annualVolatility", label: "Volatilidad anual", type: "PERCENT", value: "0.4" },
+      ],
+    };
+
+    const chart = toChartDetail(REQUEST, { ...detail(), model });
+
+    expect(chart.model).toEqual(model);
   });
 
   it("counts the days from the candles of the detail, not from the request", () => {

@@ -12,7 +12,7 @@ import {
   type SimulationSummary,
   type TickerImportRequest,
 } from "./api/client";
-import { type Fact, chartTitle, isReal, marketFacts } from "./asset/source";
+import { type Fact, chartTitle, isReal, marketFacts, referenceVolatility } from "./asset/source";
 import { buildOverlay, type ChartOverlay } from "./backtest/chart-overlay";
 import { backtestErrorMessage } from "./backtest/presentation";
 import {
@@ -35,7 +35,7 @@ import { createWatchlist } from "./components/watchlist";
 import { createStrategySimulationView } from "./components/strategy-simulation-view";
 import { DESIGNS, loadDesign, saveDesign, type DesignId } from "./designs";
 import { query } from "./dom";
-import { formatDate, formatPercent, formatPrice, trendClass } from "./format";
+import { formatDate, formatPercent, formatPrice, formatVolatility, trendClass } from "./format";
 import { hashFor, statisticsHash, viewFromHash, type ViewId } from "./router";
 import { candlesAt, seriesStats } from "./series";
 
@@ -70,8 +70,8 @@ export function mountApp(root: HTMLElement): void {
         </div>
         <dl class="hero-meta">
           <div><dt data-role="hero-seed-label">Semilla</dt><dd data-role="hero-seed">—</dd></div>
-          <div><dt data-role="hero-drift-label">Deriva</dt><dd data-role="hero-drift">—</dd></div>
-          <div><dt data-role="hero-vol-label">Volatilidad</dt><dd data-role="hero-vol">—</dd></div>
+          <div><dt data-role="hero-drift-label">Modelo</dt><dd data-role="hero-drift">—</dd></div>
+          <div><dt data-role="hero-vol-label">Vol. del modelo</dt><dd data-role="hero-vol">—</dd></div>
         </dl>
       </section>
 
@@ -390,8 +390,8 @@ export function mountApp(root: HTMLElement): void {
       heroChange.className = "hero-change trend flat";
       heroEyebrow.textContent = "Acción simulada";
       heroSeedLabel.textContent = "Semilla";
-      heroDriftLabel.textContent = "Deriva";
-      heroVolLabel.textContent = "Volatilidad";
+      heroDriftLabel.textContent = "Modelo";
+      heroVolLabel.textContent = "Vol. del modelo";
       heroSeed.textContent = "—";
       heroDrift.textContent = "—";
       heroVol.textContent = "—";
@@ -419,11 +419,11 @@ export function mountApp(root: HTMLElement): void {
     } else {
       heroEyebrow.textContent = "Acción simulada";
       heroSeedLabel.textContent = "Semilla";
-      heroDriftLabel.textContent = "Deriva";
-      heroVolLabel.textContent = "Volatilidad";
+      heroDriftLabel.textContent = "Modelo";
+      heroVolLabel.textContent = "Vol. del modelo";
       heroSeed.textContent = String(detail.seed);
-      heroDrift.textContent = formatPercent(detail.annualDrift * 100);
-      heroVol.textContent = formatPercent(detail.annualVolatility * 100);
+      heroDrift.textContent = detail.model?.name ?? "—";
+      heroVol.textContent = formatVolatility(referenceVolatility(detail));
     }
   }
 

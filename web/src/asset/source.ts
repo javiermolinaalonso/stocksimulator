@@ -1,5 +1,6 @@
 import type { SimulationResponse, SimulationSummary } from "../api/client";
 import { formatDate, formatPercent, formatVolatility } from "../format";
+import { formatParameterValue } from "../parameters";
 import { candlesAt } from "../series";
 
 export const REAL_TAG = "Real";
@@ -18,9 +19,27 @@ export function isReal(item: Pick<SimulationSummary, "source">): boolean {
 
 export function referenceVolatility(detail: SimulationResponse): number {
   if (!isReal(detail)) {
-    return detail.annualVolatility;
+    return detail.model?.referenceVolatility ?? 0;
   }
   return detail.market?.annualizedVolatility ?? 0;
+}
+
+export function modelFacts(detail: SimulationResponse): Fact[] {
+  const model = detail.model;
+  if (model === null) {
+    return [];
+  }
+  return [
+    { label: "Modelo", value: model.name },
+    ...model.parameters.map((parameter) => ({
+      label: parameter.label,
+      // formatParameterValue solo lee `type`; el resto del descriptor no aplica a un valor guardado.
+      value: formatParameterValue(
+        { ...parameter, defaultValue: parameter.value, min: null, max: null, options: [] },
+        parameter.value,
+      ),
+    })),
+  ];
 }
 
 export function marketFacts(detail: SimulationResponse): Fact[] {

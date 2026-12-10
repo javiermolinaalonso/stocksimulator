@@ -12,8 +12,14 @@ export type SimulationRequest = Schemas["SimulationRequestDto"];
 export type TickerImportRequest = Schemas["TickerImportRequestDto"];
 export type MarketData = DeepRequired<Schemas["MarketDataDto"]>;
 // openapi-typescript descarta el null de `market` porque el schema lo declara junto a un $ref.
-export type SimulationResponse = Omit<DeepRequired<Schemas["SimulationResponseDto"]>, "market"> & {
+export type GenerationModel = DeepRequired<Schemas["GenerationModelDto"]>;
+// Lo mismo ocurre con `model`, que es null en las acciones reales.
+export type SimulationResponse = Omit<
+  DeepRequired<Schemas["SimulationResponseDto"]>,
+  "market" | "model"
+> & {
   market: MarketData | null;
+  model: GenerationModel | null;
 };
 export type SimulationSummary = DeepRequired<Schemas["SimulationSummaryDto"]>;
 export type AssetSource = SimulationSummary["source"];
