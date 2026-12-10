@@ -746,52 +746,6 @@ body {
   outline-offset: 1px;
 }
 
-.seed-row {
-  display: flex;
-  gap: 6px;
-}
-
-.seed-row input {
-  flex: 1;
-  min-width: 0;
-}
-
-.dice-button {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 38px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel-2);
-  color: var(--muted);
-  cursor: pointer;
-  transition:
-    color 140ms ease,
-    border-color 140ms ease,
-    transform 100ms ease;
-}
-
-.dice-button:hover {
-  color: var(--accent);
-  border-color: var(--accent);
-}
-
-.dice-button:active {
-  transform: scale(0.94);
-}
-
-.dice-button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.dice-button svg {
-  width: 18px;
-  height: 18px;
-}
-
 .primary-button {
   padding: 10px 14px;
   border: 0;

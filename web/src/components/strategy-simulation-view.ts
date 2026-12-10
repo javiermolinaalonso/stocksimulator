@@ -18,9 +18,11 @@ import {
   configSummary,
   loadingMessage,
   simulationErrorMessage,
-  toSimulationRequest,
+  toSimulationConfig,
+  type SimulationConfig,
 } from "../strategy-simulation/config";
-import { assetFieldsMarkup, bindSeedField } from "./asset-fields";
+import { nextSeed } from "../asset/seed";
+import { assetFieldsMarkup } from "./asset-fields";
 import { createBacktestResults } from "./backtest-results";
 import { createChartPanel, type ChartPanel } from "./chart-panel";
 import { createModelFields } from "./model-fields";
@@ -65,6 +67,8 @@ export function createStrategySimulationView(): StrategySimulationView {
   const summary = query<HTMLElement>(element, "[data-role='summary']");
   const collapse = query<HTMLButtonElement>(element, "[data-role='collapse']");
   let scenarioChart: ChartPanel | null = null;
+  let lastSeed: number | null = null;
+  let batchSeed: number | null = null;
 
   const form = document.createElement("form");
   form.className = "create-form strategy-form";
@@ -90,7 +94,6 @@ export function createStrategySimulationView(): StrategySimulationView {
   const fields = createStrategyFields({ idPrefix: ID_PREFIX, onRetry: () => void loadCatalog() });
   query<HTMLElement>(form, "[data-role='strategy-fields']").append(fields.element);
 
-  bindSeedField(form);
   updateButtonLabel();
 
   pathsInput.addEventListener("input", updateButtonLabel);
@@ -121,10 +124,13 @@ export function createStrategySimulationView(): StrategySimulationView {
 
   async function submit(): Promise<void> {
     showError(null);
-    const request = readRequest();
-    if (request === null) {
+    const config = readConfig();
+    if (config === null) {
       return;
     }
+    lastSeed = nextSeed(lastSeed);
+    // Los escenarios a demanda reutilizan esta misma petición, con la semilla del lote.
+    const request: StrategySimulationRequest = { ...config, seed: lastSeed };
     // El fieldset deshabilitado le quita el foco al botón, así que se anota antes.
     const hadFocus = configSlot.contains(document.activeElement);
     setBusy(true, request.paths);
@@ -134,10 +140,12 @@ export function createStrategySimulationView(): StrategySimulationView {
       scenarioChart = detail.chartPanel;
       resultsSlot.replaceChildren(createStrategySummary(response), detail.slot);
       detail.table.select(0);
+      batchSeed = request.seed ?? null;
       renderSummary(request);
       setCollapsed(true, hadFocus);
     } catch (failure) {
       scenarioChart = null;
+      batchSeed = null;
       resultsSlot.replaceChildren(emptyNote());
       showFailure(failure);
     } finally {
@@ -145,7 +153,7 @@ export function createStrategySimulationView(): StrategySimulationView {
     }
   }
 
-  function readRequest(): StrategySimulationRequest | null {
+  function readConfig(): SimulationConfig | null {
     const assetErrors: Partial<Record<AssetFieldName, string>> = {};
     const parsed = parseAssetParameters(
       (name) => query<HTMLInputElement>(form, `[name='${name}']`).value,
@@ -189,7 +197,7 @@ export function createStrategySimulationView(): StrategySimulationView {
       fields.focusField(firstInvalid);
       return null;
     }
-    return toSimulationRequest(
+    return toSimulationConfig(
       parsed.value,
       toModelRequest(priceModel, modelValues),
       strategy.id,
@@ -197,7 +205,7 @@ export function createStrategySimulationView(): StrategySimulationView {
     );
   }
 
-  function currentRequest(): StrategySimulationRequest | null {
+  function currentRequest(): SimulationConfig | null {
     const parsed = parseAssetParameters(
       (name) => query<HTMLInputElement>(form, `[name='${name}']`).value,
     );
@@ -220,7 +228,7 @@ export function createStrategySimulationView(): StrategySimulationView {
     ) {
       return null;
     }
-    return toSimulationRequest(
+    return toSimulationConfig(
       parsed.value,
       toModelRequest(priceModel, modelValues),
       strategy.id,
@@ -297,14 +305,14 @@ export function createStrategySimulationView(): StrategySimulationView {
         : `Simular ${paths} escenarios`;
   }
 
-  function renderSummary(request: StrategySimulationRequest): void {
+  function renderSummary(request: SimulationConfig): void {
     const priceModel = model.selected();
     if (priceModel === null) {
       return;
     }
     const name = fields.selected()?.name ?? request.strategy.strategyId;
     summary.replaceChildren(
-      ...configSummary(request, name, priceModel).map(({ label, value }) => {
+      ...configSummary(request, name, priceModel, batchSeed).map(({ label, value }) => {
         const item = document.createElement("div");
         const term = document.createElement("dt");
         term.textContent = label;

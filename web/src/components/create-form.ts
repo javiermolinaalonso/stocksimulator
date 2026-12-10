@@ -1,9 +1,10 @@
 import { ApiError, type SimulationRequest } from "../api/client";
 import { toModelRequest, validateModelValues } from "../asset/model";
 import { DEFAULT_DAYS, parseAssetParameters } from "../asset/params";
+import { nextSeed } from "../asset/seed";
 import { query } from "../dom";
 import { fieldErrorsFromProblem } from "../parameters";
-import { assetFieldsMarkup, bindSeedField } from "./asset-fields";
+import { assetFieldsMarkup } from "./asset-fields";
 import { createModelFields, type ModelFields } from "./model-fields";
 
 export interface CreateForm {
@@ -41,7 +42,7 @@ export function createCreateForm(onSubmit: (request: SimulationRequest) => void)
   const model = createModelFields("create-");
   query<HTMLElement>(form, "[data-role='model-fields']").append(model.element);
 
-  bindSeedField(form);
+  let lastSeed: number | null = null;
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -54,7 +55,8 @@ export function createCreateForm(onSubmit: (request: SimulationRequest) => void)
       return;
     }
     showError(null);
-    onSubmit(request);
+    lastSeed = nextSeed(lastSeed);
+    onSubmit({ ...request, seed: lastSeed });
   });
 
   function setBusy(busy: boolean): void {
@@ -88,7 +90,10 @@ export function createCreateForm(onSubmit: (request: SimulationRequest) => void)
   return { element: form, setBusy, showError, showModelErrors };
 }
 
-function readRequest(form: HTMLFormElement, modelFields: ModelFields): SimulationRequest | string {
+function readRequest(
+  form: HTMLFormElement,
+  modelFields: ModelFields,
+): Omit<SimulationRequest, "seed"> | string {
   const data = new FormData(form);
   const read = (name: string): string => {
     const raw = data.get(name);

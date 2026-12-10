@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assetFieldsMarkup } from "../components/asset-fields";
+import { STRATEGY_SIMULATION_DEFAULTS } from "../strategy-simulation/config";
 import {
   ASSET_DEFAULTS,
   type AssetDefaults,
@@ -18,13 +19,12 @@ const VALID: FormValues = {
   initialPrice: "100",
   days: "2520",
   paths: "1",
-  seed: "42",
 };
 
 // Diez años bursátiles de 252 sesiones; el literal es deliberado para no derivar el test del código.
 const TEN_TRADING_YEARS = 10 * 252;
 
-const FIELDS: readonly AssetFieldName[] = ["startDate", "initialPrice", "days", "paths", "seed"];
+const FIELDS: readonly AssetFieldName[] = ["startDate", "initialPrice", "days", "paths"];
 
 function parse(overrides: Partial<FormValues> = {}) {
   const values: FormValues = { ...VALID, ...overrides };
@@ -66,20 +66,18 @@ describe("parseAssetParameters", () => {
         startDate: "2026-12-05",
         days: 2520,
         paths: 1,
-        seed: 42,
         initialPrice: 100,
       },
     });
   });
 
-  it("no longer returns drift or volatility", () => {
+  it("returns neither drift, volatility nor seed", () => {
     const result = parse();
 
     expect(result.ok && Object.keys(result.value).sort()).toEqual([
       "days",
       "initialPrice",
       "paths",
-      "seed",
       "startDate",
     ]);
   });
@@ -91,7 +89,6 @@ describe("parseAssetParameters", () => {
         startDate: "2026-12-05",
         days: 5040,
         paths: 100,
-        seed: 42,
         initialPrice: 100,
       },
     });
@@ -112,8 +109,6 @@ describe("parseAssetParameters", () => {
     ["days", "2.5", "Las sesiones deben estar entre 1 y 5040."],
     ["paths", "0", "Los escenarios deben estar entre 1 y 100."],
     ["paths", "101", "Los escenarios deben estar entre 1 y 100."],
-    ["seed", "1.5", "La semilla debe ser un número entero."],
-    ["seed", "", "La semilla debe ser un número entero."],
   ])("rejects invalid field %s = %j", (field, raw, message) => {
     expect(parse({ [field]: raw })).toEqual({ ok: false, field, message });
   });
@@ -132,7 +127,6 @@ describe("parseAssetParameters", () => {
       initialPrice: "0",
       days: "0",
       paths: "0",
-      seed: "1.5",
     };
     expect(parse(allInvalid)).toMatchObject({ ok: false, field: "startDate" });
   });
@@ -216,5 +210,14 @@ describe("assetFieldsMarkup", () => {
       );
     }
     expect(markup).not.toContain('name="ticker"');
+  });
+
+  it.each([
+    ["new stock", assetFieldsMarkup("create-")],
+    ["strategies", assetFieldsMarkup("strategy-", STRATEGY_SIMULATION_DEFAULTS)],
+  ])("has no seed field, dice or seed label in the %s form", (_form, markup) => {
+    expect(markup).not.toContain('name="seed"');
+    expect(markup).not.toContain('data-role="random-seed"');
+    expect(markup).not.toContain("Semilla");
   });
 });

@@ -8,16 +8,17 @@ import {
   configSummary,
   loadingMessage,
   simulationErrorMessage,
-  toSimulationRequest,
+  toSimulationConfig,
 } from "./config";
 
 const ASSET: AssetParameters = {
   startDate: "2026-12-05",
   days: 252,
   paths: 50,
-  seed: 42,
   initialPrice: 100,
 };
+
+const SEED = 42;
 
 const MODEL_REQUEST: PriceModelRequest = {
   modelId: "gbm",
@@ -64,7 +65,7 @@ function strategyValues(overrides: Partial<BacktestFormValues> = {}): BacktestFo
 }
 
 function build(values: BacktestFormValues = strategyValues()) {
-  return toSimulationRequest(ASSET, MODEL_REQUEST, STRATEGY_ID, values);
+  return toSimulationConfig(ASSET, MODEL_REQUEST, STRATEGY_ID, values);
 }
 
 const GENERIC_ERROR = "No se pudo completar la simulación. Inténtalo de nuevo.";
@@ -96,9 +97,13 @@ describe("STRATEGY_SIMULATION_DEFAULTS", () => {
   });
 });
 
-describe("toSimulationRequest", () => {
+describe("toSimulationConfig", () => {
+  it("has no seed property", () => {
+    expect(build()).not.toHaveProperty("seed");
+  });
+
   it("returns the asset with the model and the strategy nested", () => {
-    expect(build()).toEqual({
+    expect({ ...build(), seed: SEED }).toEqual({
       startDate: "2026-12-05",
       days: 252,
       paths: 50,
@@ -147,7 +152,7 @@ describe("toSimulationRequest", () => {
 
 describe("configSummary", () => {
   it("summarizes the collapsed configuration with the model after the seed", () => {
-    expect(configSummary(build(), STRATEGY_NAME, GBM)).toEqual([
+    expect(configSummary(build(), STRATEGY_NAME, GBM, SEED)).toEqual([
       { label: "Escenarios", value: "50" },
       { label: "Sesiones", value: "252" },
       { label: "Semilla", value: "42" },
@@ -161,12 +166,35 @@ describe("configSummary", () => {
     ]);
   });
 
+  it("omits the seed row when there is no seed yet", () => {
+    const labels = configSummary(build(), STRATEGY_NAME, GBM, null).map((row) => row.label);
+
+    expect(labels).toEqual([
+      "Escenarios",
+      "Sesiones",
+      "Modelo",
+      "Deriva anual",
+      "Volatilidad anual",
+      "Estrategia",
+      "Parámetros",
+      "Capital",
+      "Comisión",
+    ]);
+  });
+
+  it("shows a seed of zero", () => {
+    expect(configSummary(build(), STRATEGY_NAME, GBM, 0)).toContainEqual({
+      label: "Semilla",
+      value: "0",
+    });
+  });
+
   it("lists the parameters in the order of the object", () => {
     const request = build(
       strategyValues({ parameters: { longWindow: "21", shortWindow: "7", maType: "EMA" } }),
     );
 
-    expect(configSummary(request, STRATEGY_NAME, GBM)).toContainEqual({
+    expect(configSummary(request, STRATEGY_NAME, GBM, SEED)).toContainEqual({
       label: "Parámetros",
       value: "21 · 7 · EMA",
     });
@@ -175,7 +203,7 @@ describe("configSummary", () => {
   it("shows a fractional commission as typed", () => {
     const request = build(strategyValues({ commissionPercent: 0.1 }));
 
-    expect(configSummary(request, STRATEGY_NAME, GBM)).toContainEqual({
+    expect(configSummary(request, STRATEGY_NAME, GBM, SEED)).toContainEqual({
       label: "Comisión",
       value: "0.1 %",
     });
