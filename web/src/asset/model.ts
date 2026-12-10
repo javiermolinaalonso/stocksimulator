@@ -1,6 +1,10 @@
 import type { PriceModel, PriceModelRequest } from "../api/client";
 import { defaultDisplayValues, toContractValue, validateParameter } from "../parameters";
 
+// El catálogo de la API conserva su orden (decide el modelo por defecto sin `model`, el browniano);
+// la preferencia del formulario vive aquí para no cambiar el contrato.
+export const FORM_DEFAULT_MODEL_ID = "gjr-garch-t";
+
 export function modelDefaults(model: PriceModel): Record<string, string> {
   return defaultDisplayValues(model.parameters);
 }

@@ -9,6 +9,7 @@ import {
   selectionAfterPick,
   selectionForModelChange,
 } from "../asset/profiles";
+import { FORM_DEFAULT_MODEL_ID } from "../asset/model";
 import { escapeHtml } from "../dom";
 import {
   type CatalogFields,
@@ -110,6 +111,7 @@ export function createModelFields(idPrefix: string): ModelFields {
     onRetry: () => void load(),
     extra: noExtraFields,
     block: createProfileBlock(idPrefix),
+    initialId: FORM_DEFAULT_MODEL_ID,
   });
 
   async function load(): Promise<void> {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PriceModel } from "../api/client";
-import { modelDefaults } from "./model";
+import { pickCatalogItem } from "../catalog";
+import { FORM_DEFAULT_MODEL_ID, modelDefaults } from "./model";
 import {
   CUSTOM_PROFILE_ID,
   initialSelection,
@@ -94,6 +95,37 @@ describe("initialSelection", () => {
       annualDrift: "8",
       annualVolatility: "25",
     });
+  });
+});
+
+// CA-3: el formulario abre con GJR-GARCH y el perfil de gran capitalización.
+describe("form default model", () => {
+  it("picks GJR-GARCH from the catalog order, whatever that order is", () => {
+    expect(pickCatalogItem([GBM, GJR_GARCH], FORM_DEFAULT_MODEL_ID)).toBe(GJR_GARCH);
+    expect(pickCatalogItem([GJR_GARCH, GBM], FORM_DEFAULT_MODEL_ID)).toBe(GJR_GARCH);
+    expect(GJR_GARCH.name).toBe("GJR-GARCH (t de Student)");
+  });
+
+  it("falls back to the first model when the catalog has no GJR-GARCH", () => {
+    expect(pickCatalogItem([GBM], FORM_DEFAULT_MODEL_ID)).toBe(GBM);
+  });
+
+  it("starts GJR-GARCH on the large-cap profile as current and named", () => {
+    expect(initialSelection(GJR_GARCH)).toEqual(LARGE_CAP);
+  });
+
+  it("fills the six GJR-GARCH fields with the unchanged defaults", () => {
+    const values = profileDisplayValues(GJR_GARCH, "large-cap");
+
+    expect(values).toEqual({
+      annualDrift: "8",
+      longRunVolatility: "25",
+      alpha: "0.05",
+      beta: "0.88",
+      gamma: "0.06",
+      degreesOfFreedom: "7",
+    });
+    expect(values).toEqual(modelDefaults(GJR_GARCH));
   });
 });
 
