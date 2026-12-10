@@ -1,7 +1,8 @@
-import type { SimulationRequest } from "../api/client";
+import { ApiError, type SimulationRequest } from "../api/client";
 import { toModelRequest, validateModelValues } from "../asset/model";
 import { DEFAULT_DAYS, parseAssetParameters } from "../asset/params";
 import { query } from "../dom";
+import { fieldErrorsFromProblem } from "../parameters";
 import { assetFieldsMarkup, bindSeedField } from "./asset-fields";
 import { createModelFields, type ModelFields } from "./model-fields";
 
@@ -9,6 +10,7 @@ export interface CreateForm {
   element: HTMLFormElement;
   setBusy(busy: boolean): void;
   showError(message: string | null): void;
+  showModelErrors(failure: unknown): boolean;
 }
 
 export function createCreateForm(onSubmit: (request: SimulationRequest) => void): CreateForm {
@@ -66,7 +68,24 @@ export function createCreateForm(onSubmit: (request: SimulationRequest) => void)
     error.textContent = message ?? "";
   }
 
-  return { element: form, setBusy, showError };
+  // Persistencia α+β+γ/2 < 1 y ν > 2 solo las valida el servidor: su error se pinta junto al campo.
+  function showModelErrors(failure: unknown): boolean {
+    const priceModel = model.selected();
+    if (!(failure instanceof ApiError) || priceModel === null) {
+      return false;
+    }
+    const errors = fieldErrorsFromProblem(priceModel.parameters, failure);
+    const first = Object.keys(errors).at(0);
+    if (first === undefined) {
+      return false;
+    }
+    model.showErrors(errors);
+    model.focusField(first);
+    showError("Revisa los parámetros del modelo.");
+    return true;
+  }
+
+  return { element: form, setBusy, showError, showModelErrors };
 }
 
 function readRequest(form: HTMLFormElement, modelFields: ModelFields): SimulationRequest | string {

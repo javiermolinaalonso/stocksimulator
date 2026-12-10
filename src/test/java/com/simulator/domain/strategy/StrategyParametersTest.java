@@ -28,6 +28,29 @@ class StrategyParametersTest {
               new PercentParameter("annualDrift", "Deriva anual", 0.08, -1.0, 1.0),
               new IntegerParameter("window", "Ventana", 5, 1, 10)));
 
+  private static final StrategyDescriptor DECIMAL_DESCRIPTOR =
+      new StrategyDescriptor(
+          "model",
+          "Modelo",
+          List.of(new DecimalParameter("alpha", "α (reacción)", 0.05, 0.0, 1.0)));
+
+  @Test
+  void resolves_decimal_parameter_default_and_given_value() {
+    assertThat(StrategyParameters.resolve(DECIMAL_DESCRIPTOR, Map.of()).decimal("alpha"))
+        .isEqualTo(0.05);
+    assertThat(
+            StrategyParameters.resolve(DECIMAL_DESCRIPTOR, Map.of("alpha", "0.2")).decimal("alpha"))
+        .isEqualTo(0.2);
+  }
+
+  @Test
+  void rejects_integer_access_to_decimal_parameter() {
+    StrategyParameters parameters = StrategyParameters.resolve(DECIMAL_DESCRIPTOR, Map.of());
+
+    assertThatThrownBy(() -> parameters.integer("alpha"))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
   @Test
   void fills_defaults_when_values_are_missing() {
     StrategyParameters parameters = StrategyParameters.resolve(DESCRIPTOR, Map.of());

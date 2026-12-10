@@ -3,6 +3,7 @@ import { escapeHtml } from "./dom";
 import { formatVolatility } from "./format";
 
 const PERCENT = "PERCENT";
+const DECIMAL = "DECIMAL";
 const PERCENT_SCALE = 100;
 const NUMBER_PATTERN = /^[-+]?(\d+\.?\d*|\.\d+)$/;
 const INTEGER_PATTERN = /^-?\d+$/;
@@ -16,11 +17,17 @@ function toPercentUnits(fraction: number): number {
   return cleanNumber(fraction * PERCENT_SCALE);
 }
 
+function isFractional(parameter: StrategyParameter): boolean {
+  return parameter.type === PERCENT || parameter.type === DECIMAL;
+}
+
 export function defaultDisplayValue(parameter: StrategyParameter): string {
-  if (parameter.type !== PERCENT) {
-    return parameter.defaultValue;
+  if (parameter.type === PERCENT) {
+    return String(toPercentUnits(Number(parameter.defaultValue)));
   }
-  return String(toPercentUnits(Number(parameter.defaultValue)));
+  return parameter.type === DECIMAL
+    ? String(cleanNumber(Number(parameter.defaultValue)))
+    : parameter.defaultValue;
 }
 
 export function defaultDisplayValues(parameters: StrategyParameter[]): Record<string, string> {
@@ -36,8 +43,9 @@ export function validateParameter(parameter: StrategyParameter, raw: string): st
     return parameter.options.includes(raw) ? null : "Elige una opción de la lista";
   }
   const percent = parameter.type === PERCENT;
-  if (!(percent ? NUMBER_PATTERN : INTEGER_PATTERN).test(raw.trim())) {
-    return percent ? "Introduce un número" : "Introduce un número entero";
+  const fractional = isFractional(parameter);
+  if (!(fractional ? NUMBER_PATTERN : INTEGER_PATTERN).test(raw.trim())) {
+    return fractional ? "Introduce un número" : "Introduce un número entero";
   }
   const value = Number(raw);
   const min = percent && parameter.min !== null ? toPercentUnits(parameter.min) : parameter.min;
@@ -54,7 +62,10 @@ export function toContractValue(parameter: StrategyParameter, raw: string): stri
 }
 
 export function formatParameterValue(parameter: StrategyParameter, value: string): string {
-  return parameter.type === PERCENT ? formatVolatility(Number(value)) : value;
+  if (parameter.type === PERCENT) {
+    return formatVolatility(Number(value));
+  }
+  return parameter.type === DECIMAL ? String(cleanNumber(Number(value))) : value;
 }
 
 export function fieldErrorsFromProblem(
@@ -79,6 +90,7 @@ export function parameterFieldHtml(
 ): string {
   const name = escapeHtml(parameter.name);
   const percent = parameter.type === PERCENT;
+  const fractional = isFractional(parameter);
   const label = escapeHtml(parameter.label) + (percent ? " (%)" : "");
   const controlId = `${idPrefix}field-${name}`;
   const describedBy = `${idPrefix}error-${name}`;
@@ -92,7 +104,7 @@ export function parameterFieldHtml(
             )
             .join("")}
         </select>`
-      : `<input id="${controlId}" name="${name}" type="number" step="${percent ? "0.1" : "1"}" inputmode="${percent ? "decimal" : "numeric"}"
+      : `<input id="${controlId}" name="${name}" type="number" step="${percent ? "0.1" : fractional ? "0.01" : "1"}" inputmode="${fractional ? "decimal" : "numeric"}"
                value="${escapeHtml(displayValue)}"${bound("min", parameter.min, percent)}${bound("max", parameter.max, percent)}
                aria-describedby="${describedBy}" />`;
   return fieldMarkup(idPrefix, name, label, control);

@@ -1,6 +1,7 @@
 package com.simulator.domain.strategy;
 
-public sealed interface ParameterSpec permits IntegerParameter, ChoiceParameter, PercentParameter {
+public sealed interface ParameterSpec
+    permits IntegerParameter, ChoiceParameter, PercentParameter, DecimalParameter {
 
   String name();
 

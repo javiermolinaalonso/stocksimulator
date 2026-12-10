@@ -1,6 +1,7 @@
 package com.simulator.support;
 
 import com.simulator.domain.model.Candle;
+import com.simulator.domain.model.PriceModelSettings;
 import com.simulator.domain.model.SimulatedPath;
 import java.util.ArrayList;
 import java.util.List;
@@ -49,8 +50,12 @@ public final class TestCandles {
 
   // Velas de cada camino del motor con la semilla fija de TestSimulations.
   public static List<List<Candle>> simulated(int paths, int days) {
+    return simulated(paths, days, TestSimulations.gbm(0.08, 0.25));
+  }
+
+  public static List<List<Candle>> simulated(int paths, int days, PriceModelSettings settings) {
     return TestSimulations.engine()
-        .simulate(TestSimulations.ID, TestSimulations.config(paths, days))
+        .simulate(TestSimulations.ID, TestSimulations.config(paths, days, settings))
         .paths()
         .stream()
         .map(SimulatedPath::candles)

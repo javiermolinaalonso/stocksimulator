@@ -7,11 +7,15 @@ import com.simulator.api.response.GenerationModelDto;
 import com.simulator.api.response.ModelParameterValueDto;
 import com.simulator.api.response.PriceModelDto;
 import com.simulator.api.response.StrategyParameterDto;
+import com.simulator.domain.engine.PriceModel;
 import com.simulator.domain.engine.PriceModels;
+import com.simulator.domain.engine.PriceProcess;
 import com.simulator.domain.model.PriceModelSettings;
+import com.simulator.domain.strategy.DecimalParameter;
 import com.simulator.domain.strategy.IntegerParameter;
 import com.simulator.domain.strategy.PercentParameter;
 import com.simulator.domain.strategy.StrategyDescriptor;
+import com.simulator.domain.strategy.StrategyParameters;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -50,6 +54,39 @@ class PriceModelMapperTest {
         .containsExactly(
             new ModelParameterValueDto("annualDrift", "Deriva anual", "PERCENT", "0.08"),
             new ModelParameterValueDto("annualVolatility", "Volatilidad anual", "PERCENT", "0.3"));
+  }
+
+  private record DecimalModel() implements PriceModel {
+
+    @Override
+    public StrategyDescriptor descriptor() {
+      return new StrategyDescriptor(
+          "decimal",
+          "Decimal",
+          List.of(new DecimalParameter("degreesOfFreedom", "ν (colas)", 7.0, 2.0, 100.0)));
+    }
+
+    @Override
+    public PriceProcess startPath(StrategyParameters parameters) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public double referenceAnnualVolatility(StrategyParameters parameters) {
+      return 0.2;
+    }
+  }
+
+  @Test
+  void maps_a_decimal_parameter_value_with_its_canonical_text() {
+    PriceModels models = new PriceModels(List.of(new DecimalModel()));
+
+    GenerationModelDto dto =
+        PriceModelMapper.toGenerationModel(models.settings("decimal", Map.of()), models);
+
+    assertThat(dto.parameters())
+        .containsExactly(
+            new ModelParameterValueDto("degreesOfFreedom", "ν (colas)", "DECIMAL", "7.0"));
   }
 
   @Test

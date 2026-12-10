@@ -1,6 +1,7 @@
 package com.simulator.api.controllers;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -16,7 +17,11 @@ import com.simulator.domain.model.SimulationConfig;
 import com.simulator.support.TestSimulations;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -31,6 +36,8 @@ class SimulationControllerTest {
       """
       {"modelId":"gbm","parameters":{"annualDrift":"0.08","annualVolatility":"0.25"}}\
       """;
+
+  private static final String GJR_MODEL = "{\"modelId\":\"gjr-garch-t\"}";
 
   private static final String VALID_REQUEST =
       """
@@ -347,6 +354,67 @@ class SimulationControllerTest {
     rejected(",\"model\":{\"modelId\":\"\"}")
         .andExpect(jsonPath("$.title").value("Validation failed"))
         .andExpect(jsonPath("$.errors").isArray());
+  }
+
+  @Test
+  void a_gjr_garch_asset_publishes_its_model_and_returns_it_when_fetched() throws Exception {
+    String created = createdBody(request("GJRPUB", ",\"model\":" + GJR_MODEL));
+
+    assertThat((String) JsonPath.read(created, "$.model.id")).isEqualTo("gjr-garch-t");
+    assertThat((String) JsonPath.read(created, "$.model.name"))
+        .isEqualTo("GJR-GARCH (t de Student)");
+    assertThat(((Number) JsonPath.read(created, "$.model.referenceVolatility")).doubleValue())
+        .isEqualTo(0.25);
+    List<Map<String, String>> parameters = JsonPath.read(created, "$.model.parameters");
+    assertThat(parameters)
+        .extracting(p -> p.get("name"), p -> p.get("type"), p -> p.get("value"))
+        .containsExactly(
+            tuple("annualDrift", "PERCENT", "0.08"),
+            tuple("longRunVolatility", "PERCENT", "0.25"),
+            tuple("alpha", "DECIMAL", "0.05"),
+            tuple("beta", "DECIMAL", "0.88"),
+            tuple("gamma", "DECIMAL", "0.06"),
+            tuple("degreesOfFreedom", "DECIMAL", "7.0"));
+
+    String id = JsonPath.read(created, "$.id");
+    String fetched =
+        mockMvc
+            .perform(get("/api/v1/simulations/{id}", id))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat((Object) JsonPath.read(fetched, "$.model"))
+        .isEqualTo(JsonPath.read(created, "$.model"));
+  }
+
+  @Test
+  void the_same_gjr_garch_request_gives_the_same_candles() throws Exception {
+    String first = createdBody(request("GJRONE", ",\"model\":" + GJR_MODEL));
+    String second = createdBody(request("GJRTWO", ",\"model\":" + GJR_MODEL));
+
+    Object expected = JsonPath.read(first, "$.paths");
+    assertThat((Object) JsonPath.read(second, "$.paths")).isEqualTo(expected);
+  }
+
+  // Compartido con StrategySimulationControllerTest: mismos errores en todas las rutas (regla 14).
+  static Stream<Arguments> invalidGjrParameters() {
+    return Stream.of(
+        Arguments.of(
+            "{\"beta\":\"0.95\"}",
+            "beta",
+            "Con estos valores la volatilidad no se estabiliza: α + β + γ/2 debe ser menor que 1"),
+        Arguments.of("{\"degreesOfFreedom\":\"2\"}", "degreesOfFreedom", "Debe ser mayor que 2"));
+  }
+
+  @ParameterizedTest(name = "{1}")
+  @MethodSource("invalidGjrParameters")
+  void rejects_gjr_garch_parameters_with_the_offending_field(
+      String parameters, String field, String message) throws Exception {
+    rejected(",\"model\":{\"modelId\":\"gjr-garch-t\",\"parameters\":" + parameters + "}")
+        .andExpect(jsonPath("$.title").value("Parámetros de estrategia no válidos"))
+        .andExpect(jsonPath("$.parameter").value(field))
+        .andExpect(jsonPath("$.detail").value(message));
   }
 
   @Test

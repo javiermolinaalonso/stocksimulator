@@ -9,7 +9,10 @@ import java.util.Map;
 
 public final class GeometricBrownianMotionModel implements PriceModel {
 
-  private static final String ANNUAL_DRIFT = "annualDrift";
+  static final PercentParameter ANNUAL_DRIFT_PARAMETER =
+      new PercentParameter("annualDrift", "Deriva anual", 0.08, -1.0, 1.0);
+
+  private static final String ANNUAL_DRIFT = ANNUAL_DRIFT_PARAMETER.name();
   private static final String ANNUAL_VOLATILITY = "annualVolatility";
 
   private static final StrategyDescriptor DESCRIPTOR =
@@ -17,7 +20,7 @@ public final class GeometricBrownianMotionModel implements PriceModel {
           "gbm",
           "Browniano geométrico",
           List.of(
-              new PercentParameter(ANNUAL_DRIFT, "Deriva anual", 0.08, -1.0, 1.0),
+              ANNUAL_DRIFT_PARAMETER,
               new PercentParameter(ANNUAL_VOLATILITY, "Volatilidad anual", 0.25, 0.0, 2.0)));
 
   @Override

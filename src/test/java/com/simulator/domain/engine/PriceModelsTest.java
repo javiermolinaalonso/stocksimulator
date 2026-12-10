@@ -17,6 +17,15 @@ class PriceModelsTest {
   private static final Map<String, String> GBM_DEFAULTS =
       Map.of("annualDrift", "0.08", "annualVolatility", "0.25");
 
+  private static final Map<String, String> GJR_GARCH_DEFAULTS =
+      Map.of(
+          "annualDrift", "0.08",
+          "longRunVolatility", "0.25",
+          "alpha", "0.05",
+          "beta", "0.88",
+          "gamma", "0.06",
+          "degreesOfFreedom", "7.0");
+
   private final PriceModels models = PriceModels.standard();
 
   private record StubModel(String id) implements PriceModel {
@@ -39,9 +48,21 @@ class PriceModelsTest {
   }
 
   @Test
-  void standard_registry_lists_only_the_brownian_model() {
+  void standard_registry_lists_the_brownian_model_first_and_then_the_gjr_garch() {
     assertThat(models.descriptors())
-        .containsExactly(new GeometricBrownianMotionModel().descriptor());
+        .containsExactly(
+            new GeometricBrownianMotionModel().descriptor(), new GjrGarchModel().descriptor());
+    assertThat(models.descriptors())
+        .extracting(StrategyDescriptor::id)
+        .containsExactly("gbm", "gjr-garch-t");
+  }
+
+  @Test
+  void gjr_garch_settings_without_parameters_hold_the_six_defaults() {
+    PriceModelSettings settings = models.settings("gjr-garch-t", Map.of());
+
+    assertThat(settings).isEqualTo(new PriceModelSettings("gjr-garch-t", GJR_GARCH_DEFAULTS));
+    assertThat(models.referenceAnnualVolatility(settings)).isEqualTo(0.25);
   }
 
   @Test
