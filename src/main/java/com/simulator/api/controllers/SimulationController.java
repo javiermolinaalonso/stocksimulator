@@ -50,7 +50,7 @@ public class SimulationController {
               schema = @Schema(implementation = ProblemDetail.class)))
   public SimulationResponseDto simulate(@Valid @RequestBody SimulationRequestDto request) {
     return SimulationMapper.toResponse(
-        service.simulate(SimulationMapper.toConfig(request, models)));
+        service.simulate(SimulationMapper.toConfig(request, models)), models);
   }
 
   @GetMapping
@@ -69,6 +69,6 @@ public class SimulationController {
               mediaType = "application/problem+json",
               schema = @Schema(implementation = ProblemDetail.class)))
   public SimulationResponseDto findById(@PathVariable UUID id) {
-    return SimulationMapper.toResponse(service.findById(id));
+    return SimulationMapper.toResponse(service.findById(id), models);
   }
 }

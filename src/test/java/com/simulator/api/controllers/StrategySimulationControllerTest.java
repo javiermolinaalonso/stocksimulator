@@ -473,7 +473,7 @@ class StrategySimulationControllerTest {
 
     Map<String, Object> response = JsonPath.read(detail, "$");
     assertThat(response)
-        .containsOnlyKeys("index", "seed", "candles", "metrics", "trades", "indicators");
+        .containsOnlyKeys("index", "seed", "candles", "metrics", "trades", "indicators", "model");
     Map<String, Object> metrics = JsonPath.read(detail, "$.metrics");
     Map<String, Object> row = JsonPath.read(summary, "$.scenarios[%d].metrics".formatted(SCENARIO));
     assertThat(metrics).isEqualTo(row);
@@ -482,6 +482,30 @@ class StrategySimulationControllerTest {
     assertThat(lastClose).isEqualTo(finalPrice);
     List<Object> trades = JsonPath.read(detail, "$.trades");
     assertThat(trades).hasSize((Integer) JsonPath.read(detail, "$.metrics.tradeCount"));
+  }
+
+  @Test
+  void scenario_detail_reports_the_model_of_the_request() throws Exception {
+    scenario(SCENARIO, BASE_REQUEST)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.model.id").value("gbm"))
+        .andExpect(jsonPath("$.model.name").value("Browniano geométrico"))
+        .andExpect(jsonPath("$.model.referenceVolatility").value(0.25))
+        .andExpect(jsonPath("$.model.parameters[0].name").value("annualDrift"))
+        .andExpect(jsonPath("$.model.parameters[0].value").value("0.08"))
+        .andExpect(jsonPath("$.model.parameters[1].name").value("annualVolatility"))
+        .andExpect(jsonPath("$.model.parameters[1].value").value("0.25"));
+  }
+
+  @Test
+  void scenario_detail_model_follows_the_requested_volatility() throws Exception {
+    String request =
+        BASE_REQUEST.replace("\"annualVolatility\":\"0.25\"", "\"annualVolatility\":\"0.4\"");
+
+    scenario(SCENARIO, request)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.model.referenceVolatility").value(0.4))
+        .andExpect(jsonPath("$.model.parameters[1].value").value("0.4"));
   }
 
   @Test

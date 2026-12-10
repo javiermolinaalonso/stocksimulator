@@ -8,10 +8,7 @@ import java.util.UUID;
 public record SimulationResponseDto(
     UUID id,
     String ticker,
-    @Schema(
-            description =
-                "Origin of the series. For TWELVE_DATA, seed, annualDrift and annualVolatility do"
-                    + " not apply and are 0")
+    @Schema(description = "Origin of the series. For TWELVE_DATA, seed does not apply and is 0")
         AssetSourceDto source,
     @Schema(
             description = "Real-market data; null for simulated assets",
@@ -23,6 +20,9 @@ public record SimulationResponseDto(
     int pathCount,
     long seed,
     double initialPrice,
-    double annualDrift,
-    double annualVolatility,
+    @Schema(
+            description = "Generation model; null for real-market assets",
+            types = {"object", "null"},
+            implementation = GenerationModelDto.class)
+        GenerationModelDto model,
     List<PathDto> paths) {}

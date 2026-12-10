@@ -3,6 +3,7 @@ package com.simulator.api.controllers;
 import com.simulator.api.mappers.SimulationMapper;
 import com.simulator.api.request.TickerImportRequestDto;
 import com.simulator.api.response.SimulationResponseDto;
+import com.simulator.domain.engine.PriceModels;
 import com.simulator.service.TickerImportService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -25,8 +26,11 @@ public class TickerImportController {
 
   private final TickerImportService service;
 
-  public TickerImportController(TickerImportService service) {
+  private final PriceModels models;
+
+  public TickerImportController(TickerImportService service, PriceModels models) {
     this.service = service;
+    this.models = models;
   }
 
   @PostMapping
@@ -63,6 +67,6 @@ public class TickerImportController {
               schema = @Schema(implementation = ProblemDetail.class)))
   public SimulationResponseDto importTicker(@Valid @RequestBody TickerImportRequestDto request) {
     return SimulationMapper.toResponse(
-        service.importTicker(request.ticker(), request.from(), request.to()));
+        service.importTicker(request.ticker(), request.from(), request.to()), models);
   }
 }

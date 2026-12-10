@@ -456,6 +456,23 @@
           "volume": { "type": "integer", "format": "int64" }
         }
       },
+      "GenerationModelDto": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "referenceVolatility": {
+            "type": "number",
+            "format": "double",
+            "description": "Reference annual volatility of the model, as a fraction"
+          },
+          "parameters": {
+            "type": "array",
+            "description": "Parameters in the order of the model descriptor",
+            "items": { "$ref": "#/components/schemas/ModelParameterValueDto" }
+          }
+        }
+      },
       "MarketDataDto": {
         "type": "object",
         "properties": {
@@ -486,6 +503,21 @@
           }
         }
       },
+      "ModelParameterValueDto": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "label": { "type": "string" },
+          "type": {
+            "type": "string",
+            "description": "INTEGER, CHOICE or PERCENT"
+          },
+          "value": {
+            "type": "string",
+            "description": "Canonical stored value; PERCENT values are fractions (0.08 = 8%)"
+          }
+        }
+      },
       "PathDto": {
         "type": "object",
         "properties": {
@@ -503,7 +535,7 @@
           "ticker": { "type": "string" },
           "source": {
             "type": "string",
-            "description": "Origin of the series. For TWELVE_DATA, seed, annualDrift and annualVolatility do not apply and are 0",
+            "description": "Origin of the series. For TWELVE_DATA, seed does not apply and is 0",
             "enum": ["SIMULATED", "TWELVE_DATA"]
           },
           "market": {
@@ -516,8 +548,11 @@
           "pathCount": { "type": "integer", "format": "int32" },
           "seed": { "type": "integer", "format": "int64" },
           "initialPrice": { "type": "number", "format": "double" },
-          "annualDrift": { "type": "number", "format": "double" },
-          "annualVolatility": { "type": "number", "format": "double" },
+          "model": {
+            "type": ["object", "null"],
+            "$ref": "#/components/schemas/GenerationModelDto",
+            "description": "Generation model; null for real-market assets"
+          },
           "paths": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/PathDto" }
@@ -779,6 +814,7 @@
             "format": "int64",
             "description": "Seed of the scenario (base seed + index)"
           },
+          "model": { "$ref": "#/components/schemas/GenerationModelDto" },
           "candles": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/CandleDto" }

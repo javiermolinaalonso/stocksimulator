@@ -4,6 +4,7 @@ import com.simulator.api.request.PriceModelRequestDto;
 import com.simulator.api.request.SimulationRequestDto;
 import com.simulator.api.response.AssetSourceDto;
 import com.simulator.api.response.CandleDto;
+import com.simulator.api.response.GenerationModelDto;
 import com.simulator.api.response.MarketDataDto;
 import com.simulator.api.response.PathDto;
 import com.simulator.api.response.SimulationResponseDto;
@@ -47,7 +48,7 @@ public final class SimulationMapper {
         model.modelId(), model.parameters() == null ? Map.of() : model.parameters());
   }
 
-  public static SimulationResponseDto toResponse(SimulationResult result) {
+  public static SimulationResponseDto toResponse(SimulationResult result, PriceModels models) {
     SimulationConfig config = result.config();
     return new SimulationResponseDto(
         result.id(),
@@ -59,9 +60,14 @@ public final class SimulationMapper {
         config.paths(),
         config.seed(),
         config.initialPrice(),
-        config.annualDrift(),
-        config.annualVolatility(),
+        modelOf(result, models),
         result.paths().stream().map(SimulationMapper::toPath).toList());
+  }
+
+  private static GenerationModelDto modelOf(SimulationResult result, PriceModels models) {
+    return result.origin() instanceof AssetOrigin.Imported
+        ? null
+        : PriceModelMapper.toGenerationModel(result.config().model(), models);
   }
 
   public static SimulationSummaryDto toSummary(SimulationResult result) {

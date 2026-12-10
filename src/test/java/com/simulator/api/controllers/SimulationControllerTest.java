@@ -73,6 +73,67 @@ class SimulationControllerTest {
   }
 
   @Test
+  void the_response_publishes_the_model_instead_of_drift_and_volatility() throws Exception {
+    mockMvc
+        .perform(
+            post("/api/v1/simulations")
+                .contentType(APPLICATION_JSON)
+                .content(VALID_REQUEST.replace("\"ACME\"", "\"MODELPUB\"")))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.model.id").value("gbm"))
+        .andExpect(jsonPath("$.model.name").value("Browniano geométrico"))
+        .andExpect(jsonPath("$.model.referenceVolatility").value(0.25))
+        .andExpect(jsonPath("$.model.parameters.length()").value(2))
+        .andExpect(jsonPath("$.model.parameters[0].name").value("annualDrift"))
+        .andExpect(jsonPath("$.model.parameters[0].label").value("Deriva anual"))
+        .andExpect(jsonPath("$.model.parameters[0].type").value("PERCENT"))
+        .andExpect(jsonPath("$.model.parameters[0].value").value("0.08"))
+        .andExpect(jsonPath("$.model.parameters[1].name").value("annualVolatility"))
+        .andExpect(jsonPath("$.model.parameters[1].value").value("0.25"))
+        .andExpect(jsonPath("$.annualDrift").doesNotExist())
+        .andExpect(jsonPath("$.annualVolatility").doesNotExist());
+  }
+
+  @Test
+  void a_stored_asset_returns_the_same_model_it_was_created_with() throws Exception {
+    String request = VALID_REQUEST.replace("\"ACME\"", "\"MODELGET\"");
+    String created = createdBody(request);
+    String id = JsonPath.read(created, "$.id");
+
+    String fetched =
+        mockMvc
+            .perform(get("/api/v1/simulations/{id}", id))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.model.id").value("gbm"))
+            .andExpect(jsonPath("$.model.referenceVolatility").value(0.25))
+            .andExpect(jsonPath("$.model.parameters[0].value").value("0.08"))
+            .andExpect(jsonPath("$.annualDrift").doesNotExist())
+            .andExpect(jsonPath("$.annualVolatility").doesNotExist())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat((Object) JsonPath.read(fetched, "$.model"))
+        .isEqualTo(JsonPath.read(created, "$.model"));
+  }
+
+  @Test
+  void the_response_reports_the_canonical_values_and_reference_volatility_of_the_request()
+      throws Exception {
+    String request =
+        request(
+            "MODELCUSTOM",
+            ",\"model\":{\"modelId\":\"gbm\",\"parameters\":{\"annualVolatility\":\"0.300\"}}");
+
+    String body = createdBody(request);
+
+    assertThat(((Number) JsonPath.read(body, "$.model.referenceVolatility")).doubleValue())
+        .isEqualTo(0.3);
+    assertThat((String) JsonPath.read(body, "$.model.parameters[0].value")).isEqualTo("0.08");
+    assertThat((String) JsonPath.read(body, "$.model.parameters[1].value")).isEqualTo("0.3");
+  }
+
+  @Test
   void creates_a_full_trading_year_by_default() throws Exception {
     String request =
         """
@@ -205,7 +266,9 @@ class SimulationControllerTest {
             PriceModels.standard()
                 .settings("gbm", Map.of("annualDrift", "0.08", "annualVolatility", "0.25")));
     List<PathDto> expected =
-        SimulationMapper.toResponse(TestSimulations.engine().simulate(TestSimulations.ID, config))
+        SimulationMapper.toResponse(
+                TestSimulations.engine().simulate(TestSimulations.ID, config),
+                PriceModels.standard())
             .paths();
 
     String body = createdBody(request("CATWO", ",\"model\":" + GBM_MODEL));

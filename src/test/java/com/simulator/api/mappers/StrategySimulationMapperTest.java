@@ -29,6 +29,7 @@ import com.simulator.domain.backtest.Trade;
 import com.simulator.domain.engine.PriceModels;
 import com.simulator.domain.engine.UnknownPriceModelException;
 import com.simulator.domain.model.Candle;
+import com.simulator.domain.model.PriceModelSettings;
 import com.simulator.domain.model.SimulationConfig;
 import com.simulator.domain.strategy.IndicatorLine;
 import com.simulator.support.TestCandles;
@@ -43,6 +44,7 @@ class StrategySimulationMapperTest {
 
   private static final double FINAL_PRICE = 100.0;
   private static final PriceModels MODELS = PriceModels.standard();
+  private static final PriceModelSettings SETTINGS = MODELS.defaultSettings();
 
   // Resultado con una fila por métrica, en orden, con semilla SEED + índice como el servicio.
   private static StrategySimulationResponseDto map(List<BacktestMetrics> metrics) {
@@ -170,7 +172,8 @@ class StrategySimulationMapperTest {
     BacktestResult backtest = new BacktestResult(List.of(trade), M1, List.of(line));
 
     StrategyScenarioDetailDto dto =
-        StrategySimulationMapper.toDetail(new ScenarioBacktest(2, 44L, List.of(candle), backtest));
+        StrategySimulationMapper.toDetail(
+            new ScenarioBacktest(2, 44L, List.of(candle), backtest), SETTINGS, MODELS);
 
     BacktestResponseDto expected =
         BacktestMapper.toResponse(TestSimulations.ID, 2, "ma-crossover", backtest);
@@ -192,13 +195,32 @@ class StrategySimulationMapperTest {
 
     StrategyScenarioDetailDto dto =
         StrategySimulationMapper.toDetail(
-            new ScenarioBacktest(0, 42L, candles, new BacktestResult(List.of(), M3, List.of())));
+            new ScenarioBacktest(0, 42L, candles, new BacktestResult(List.of(), M3, List.of())),
+            SETTINGS,
+            MODELS);
 
     assertThat(dto.candles()).hasSize(3);
     assertThat(dto.metrics()).isEqualTo(backtestMetricsOf(M3));
     assertThat(dto.metrics().winRatePercent()).isNull();
     assertThat(dto.trades()).isEmpty();
     assertThat(dto.indicators()).isEmpty();
+  }
+
+  @Test
+  void scenario_detail_includes_the_model_it_was_generated_with() {
+    PriceModelSettings settings =
+        MODELS.settings("gbm", Map.of("annualDrift", "0.05", "annualVolatility", "0.4"));
+
+    StrategyScenarioDetailDto dto =
+        StrategySimulationMapper.toDetail(
+            new ScenarioBacktest(
+                0, 42L, TestCandles.flat(3, 100.0), new BacktestResult(List.of(), M3, List.of())),
+            settings,
+            MODELS);
+
+    assertThat(dto.model()).isEqualTo(PriceModelMapper.toGenerationModel(settings, MODELS));
+    assertThat(dto.model().id()).isEqualTo("gbm");
+    assertThat(dto.model().referenceVolatility()).isEqualTo(0.4);
   }
 
   private static StrategySimulationRequestDto requestWith(PriceModelRequestDto model) {

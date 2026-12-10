@@ -9,6 +9,7 @@ import com.simulator.api.request.SimulationRequestDto;
 import com.simulator.api.response.AssetSourceDto;
 import com.simulator.api.response.CandleDto;
 import com.simulator.api.response.MarketDataDto;
+import com.simulator.api.response.ModelParameterValueDto;
 import com.simulator.api.response.SimulationResponseDto;
 import com.simulator.api.response.SimulationSummaryDto;
 import com.simulator.domain.engine.PriceModels;
@@ -140,7 +141,7 @@ class SimulationMapperTest {
         new SimulationResult(
             TestSimulations.ID, config, List.of(new SimulatedPath(0, List.of(candle))));
 
-    SimulationResponseDto response = SimulationMapper.toResponse(result);
+    SimulationResponseDto response = SimulationMapper.toResponse(result, MODELS);
 
     assertThat(response.id()).isEqualTo(TestSimulations.ID);
     assertThat(response.ticker()).isEqualTo("ACME");
@@ -168,16 +169,39 @@ class SimulationMapperTest {
 
   @Test
   void response_of_a_generated_asset_has_no_market_block() {
-    SimulationResponseDto response = SimulationMapper.toResponse(generated());
+    SimulationResponseDto response = SimulationMapper.toResponse(generated(), MODELS);
 
     assertThat(response.source()).isEqualTo(AssetSourceDto.SIMULATED);
     assertThat(response.market()).isNull();
   }
 
   @Test
+  void response_of_a_generated_asset_carries_the_model_of_its_config() {
+    SimulationResult result = generated();
+
+    SimulationResponseDto response = SimulationMapper.toResponse(result, MODELS);
+
+    assertThat(response.model())
+        .isEqualTo(PriceModelMapper.toGenerationModel(result.config().model(), MODELS));
+    assertThat(response.model().id()).isEqualTo("gbm");
+    assertThat(response.model().referenceVolatility()).isEqualTo(0.25);
+    assertThat(response.model().parameters())
+        .extracting(ModelParameterValueDto::value)
+        .containsExactly("0.08", "0.25");
+  }
+
+  @Test
+  void response_of_an_imported_asset_has_no_model() {
+    SimulationResponseDto response =
+        SimulationMapper.toResponse(TestMarketData.imported(TestSimulations.ID, "AAPL"), MODELS);
+
+    assertThat(response.model()).isNull();
+  }
+
+  @Test
   void response_of_an_imported_asset_has_market_data() {
     SimulationResponseDto response =
-        SimulationMapper.toResponse(TestMarketData.imported(TestSimulations.ID, "AAPL"));
+        SimulationMapper.toResponse(TestMarketData.imported(TestSimulations.ID, "AAPL"), MODELS);
 
     assertThat(response.source()).isEqualTo(AssetSourceDto.TWELVE_DATA);
     MarketDataDto market = response.market();
@@ -217,7 +241,7 @@ class SimulationMapperTest {
             imported.paths(),
             new AssetOrigin.Imported("AAPL", TestMarketData.NAME, null));
 
-    MarketDataDto market = SimulationMapper.toResponse(withoutCurrency).market();
+    MarketDataDto market = SimulationMapper.toResponse(withoutCurrency, MODELS).market();
 
     assertThat(market.currency()).isNull();
     assertThat(market.symbol()).isEqualTo("AAPL");
@@ -233,7 +257,8 @@ class SimulationMapperTest {
 
   private static MarketDataDto importedMarket(int sessions) {
     List<Candle> candles = TestMarketData.AAPL_CANDLES.subList(0, sessions);
-    return SimulationMapper.toResponse(TestMarketData.imported(TestSimulations.ID, "AAPL", candles))
+    return SimulationMapper.toResponse(
+            TestMarketData.imported(TestSimulations.ID, "AAPL", candles), MODELS)
         .market();
   }
 }

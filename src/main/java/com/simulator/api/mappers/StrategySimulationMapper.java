@@ -13,6 +13,7 @@ import com.simulator.domain.backtest.ScenarioOutcome;
 import com.simulator.domain.backtest.StrategySimulationResult;
 import com.simulator.domain.backtest.StrategySimulationSummary;
 import com.simulator.domain.engine.PriceModels;
+import com.simulator.domain.model.PriceModelSettings;
 import com.simulator.domain.model.SimulationConfig;
 import com.simulator.domain.statistics.Distribution;
 import com.simulator.domain.statistics.HistogramBin;
@@ -47,11 +48,13 @@ public final class StrategySimulationMapper {
         result.scenarios().stream().map(StrategySimulationMapper::toScenario).toList());
   }
 
-  public static StrategyScenarioDetailDto toDetail(ScenarioBacktest scenario) {
+  public static StrategyScenarioDetailDto toDetail(
+      ScenarioBacktest scenario, PriceModelSettings settings, PriceModels models) {
     BacktestResult backtest = scenario.backtest();
     return new StrategyScenarioDetailDto(
         scenario.index(),
         scenario.seed(),
+        PriceModelMapper.toGenerationModel(settings, models),
         scenario.candles().stream().map(SimulationMapper::toCandle).toList(),
         BacktestMapper.toMetrics(backtest.metrics()),
         backtest.trades().stream().map(BacktestMapper::toTrade).toList(),
