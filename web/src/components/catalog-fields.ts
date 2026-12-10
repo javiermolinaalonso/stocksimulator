@@ -20,6 +20,20 @@ export interface ExtraFields<T extends CatalogItem, E> {
   read(control: (name: string) => FieldControl): E;
 }
 
+export interface BlockControls {
+  readValues(): Record<string, string>;
+  // Escribe en los campos sin disparar eventos.
+  fillValues(values: Record<string, string>): void;
+  isDisabled(): boolean;
+}
+
+// Bloque entre el desplegable y los campos, con valores que mandan sobre la memoria.
+export interface FieldsBlock<T extends CatalogItem> {
+  render(item: T): { html: string; values: Record<string, string> };
+  attach(body: HTMLElement, item: T, controls: BlockControls): void;
+  setDisabled(disabled: boolean): void;
+}
+
 export interface CatalogFieldsOptions<T extends CatalogItem, E> {
   idPrefix: string;
   // Da el data-role del desplegable y su id (`<prefijo><role>-select`).
@@ -30,6 +44,7 @@ export interface CatalogFieldsOptions<T extends CatalogItem, E> {
   errorText: string;
   onRetry(): void;
   extra: ExtraFields<T, E>;
+  block?: FieldsBlock<T>;
 }
 
 export interface CatalogValues<E> {
@@ -102,10 +117,12 @@ export function createCatalogFields<T extends CatalogItem, E>(
     }
     selected = item;
     selectedId = item.id;
-    const values = remembered.get(item.id) ?? {
+    const rendered = options.block?.render(item);
+    const stored = remembered.get(item.id) ?? {
       parameters: defaultDisplayValues(item.parameters),
       extra: options.extra.defaults(item),
     };
+    const values = rendered === undefined ? stored : { ...stored, parameters: rendered.values };
     body.hidden = false;
     body.innerHTML = `
       <label class="field" for="${selectId}">
@@ -119,6 +136,7 @@ export function createCatalogFields<T extends CatalogItem, E>(
             .join("")}
         </select>
       </label>
+      ${rendered?.html ?? ""}
       <div class="field-grid">
         ${item.parameters.map((parameter) => parameterField(parameter, values)).join("")}
         ${options.extra.html(values.extra, options.idPrefix)}
@@ -133,17 +151,30 @@ export function createCatalogFields<T extends CatalogItem, E>(
       read();
       renderBody(items.find((candidate) => candidate.id === picker.value) ?? null);
     });
+    options.block?.attach(body, item, {
+      readValues: () => readParameters(item),
+      fillValues: (next) => {
+        for (const [name, value] of Object.entries(next)) {
+          fieldOf(name).value = value;
+        }
+      },
+      isDisabled: () => disabled,
+    });
+  }
+
+  function readParameters(item: T): Record<string, string> {
+    const parameters: Record<string, string> = {};
+    for (const parameter of item.parameters) {
+      parameters[parameter.name] = fieldOf(parameter.name).value;
+    }
+    return parameters;
   }
 
   function read(): CatalogValues<E> | null {
     if (selected === null) {
       return null;
     }
-    const parameters: Record<string, string> = {};
-    for (const parameter of selected.parameters) {
-      parameters[parameter.name] = fieldOf(parameter.name).value;
-    }
-    const values = { parameters, extra: options.extra.read(fieldOf) };
+    const values = { parameters: readParameters(selected), extra: options.extra.read(fieldOf) };
     remembered.set(selected.id, values);
     return values;
   }
@@ -177,6 +208,7 @@ export function createCatalogFields<T extends CatalogItem, E>(
     if (picker !== null) {
       picker.disabled = next;
     }
+    options.block?.setDisabled(next);
   }
 
   function parameterField(parameter: StrategyParameter, values: CatalogValues<E>): string {

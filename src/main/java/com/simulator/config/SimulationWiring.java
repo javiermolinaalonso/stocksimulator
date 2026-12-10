@@ -1,5 +1,6 @@
 package com.simulator.config;
 
+import com.simulator.domain.engine.AssetProfiles;
 import com.simulator.domain.engine.BrownianBridgeIntradayGenerator;
 import com.simulator.domain.engine.PriceModels;
 import com.simulator.domain.engine.SeededRandomProvider;
@@ -19,6 +20,11 @@ public class SimulationWiring {
   @Bean
   PriceModels priceModels() {
     return PriceModels.standard();
+  }
+
+  @Bean
+  AssetProfiles assetProfiles() {
+    return AssetProfiles.standard();
   }
 
   @Bean

@@ -3,10 +3,13 @@ package com.simulator.api.mappers;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.simulator.api.response.AssetProfileDto;
 import com.simulator.api.response.GenerationModelDto;
 import com.simulator.api.response.ModelParameterValueDto;
 import com.simulator.api.response.PriceModelDto;
 import com.simulator.api.response.StrategyParameterDto;
+import com.simulator.domain.engine.AssetProfile;
+import com.simulator.domain.engine.AssetProfiles;
 import com.simulator.domain.engine.PriceModel;
 import com.simulator.domain.engine.PriceModels;
 import com.simulator.domain.engine.PriceProcess;
@@ -31,9 +34,38 @@ class PriceModelMapperTest {
               new PercentParameter("rate", "Tasa", 0.05, -0.5, 0.5),
               new IntegerParameter("span", "Tramo", 10, 1, 30)));
 
+  private static final AssetProfile FIRST =
+      new AssetProfile("first", "Primero", 0.1, 0.2, 0.03, 0.9, 0.1, 10);
+  private static final AssetProfile SECOND =
+      new AssetProfile("second", "Segundo", 0.2, 0.3, 0.04, 0.8, 0.2, 5);
+  private static final AssetProfiles PROFILES = new AssetProfiles(List.of(FIRST, SECOND), SECOND);
+
+  private record CustomModel() implements PriceModel {
+
+    @Override
+    public StrategyDescriptor descriptor() {
+      return DESCRIPTOR;
+    }
+
+    @Override
+    public Map<String, String> profileValues(AssetProfile profile) {
+      return Map.of("rate", String.valueOf(profile.annualDrift()));
+    }
+
+    @Override
+    public PriceProcess startPath(StrategyParameters parameters) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public double referenceAnnualVolatility(StrategyParameters parameters) {
+      return 0.2;
+    }
+  }
+
   @Test
   void maps_model_identity() {
-    PriceModelDto dto = PriceModelMapper.toDto(DESCRIPTOR);
+    PriceModelDto dto = PriceModelMapper.toDto(new CustomModel(), PROFILES);
 
     assertThat(dto.id()).isEqualTo("custom");
     assertThat(dto.name()).isEqualTo("Modelo a medida");
@@ -105,12 +137,45 @@ class PriceModelMapperTest {
 
   @Test
   void maps_parameters_in_order_like_the_strategy_mapper() {
-    PriceModelDto dto = PriceModelMapper.toDto(DESCRIPTOR);
+    PriceModelDto dto = PriceModelMapper.toDto(new CustomModel(), PROFILES);
 
     assertThat(dto.parameters())
         .containsExactly(
             new StrategyParameterDto("rate", "Tasa", "PERCENT", "0.05", -0.5, 0.5, List.of()),
             new StrategyParameterDto("span", "Tramo", "INTEGER", "10", 1.0, 30.0, List.of()));
     assertThat(dto.parameters()).isEqualTo(StrategyMapper.toDto(DESCRIPTOR).parameters());
+  }
+
+  @Test
+  void maps_the_profiles_with_the_model_values() {
+    PriceModelDto dto = PriceModelMapper.toDto(new CustomModel(), PROFILES);
+
+    assertThat(dto.defaultProfileId()).isEqualTo("second");
+    assertThat(dto.profiles())
+        .containsExactly(
+            new AssetProfileDto(
+                "first",
+                "Primero",
+                List.of(
+                    new ModelParameterValueDto("rate", "Tasa", "PERCENT", "0.1"),
+                    new ModelParameterValueDto("span", "Tramo", "INTEGER", "10"))),
+            new AssetProfileDto(
+                "second",
+                "Segundo",
+                List.of(
+                    new ModelParameterValueDto("rate", "Tasa", "PERCENT", "0.2"),
+                    new ModelParameterValueDto("span", "Tramo", "INTEGER", "10"))));
+  }
+
+  @Test
+  void a_model_without_profile_values_publishes_its_defaults_for_every_profile() {
+    PriceModelDto dto = PriceModelMapper.toDto(new DecimalModel(), PROFILES);
+
+    assertThat(dto.profiles()).extracting(AssetProfileDto::id).containsExactly("first", "second");
+    assertThat(dto.profiles())
+        .allSatisfy(profile ->
+            assertThat(profile.values())
+                .containsExactly(
+                    new ModelParameterValueDto("degreesOfFreedom", "ν (colas)", "DECIMAL", "7.0")));
   }
 }

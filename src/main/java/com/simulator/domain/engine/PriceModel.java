@@ -16,6 +16,15 @@ public interface PriceModel {
 
   double referenceAnnualVolatility(StrategyParameters parameters);
 
+  // Un modelo cuyos parámetros no dependen del perfil usa sus valores por defecto.
+  default Map<String, String> profileValues(AssetProfile profile) {
+    return Map.of();
+  }
+
+  default PriceModelSettings settings(AssetProfile profile) {
+    return settings(profileValues(profile));
+  }
+
   default PriceModelSettings settings(Map<String, String> raw) {
     StrategyDescriptor descriptor = descriptor();
     // Valida rangos y rechaza nombres desconocidos; el texto canónico sale de resolver cada spec.

@@ -61,6 +61,33 @@ class GjrGarchModelTest {
                     "degreesOfFreedom", "7.0")));
   }
 
+  @Test
+  void profile_values_hold_the_six_parameters() {
+    assertThat(model.settings(AssetProfiles.GLOBAL_INDEX).parameters())
+        .isEqualTo(
+            Map.of(
+                "annualDrift", "0.07",
+                "longRunVolatility", "0.15",
+                "alpha", "0.03",
+                "beta", "0.9",
+                "gamma", "0.1",
+                "degreesOfFreedom", "10.0"));
+  }
+
+  @Test
+  void settings_from_a_profile_go_through_the_joint_validation() {
+    AssetProfile unstable =
+        new AssetProfile("unstable", "Unstable", 0.08, 0.25, 0.10, 0.90, 0.10, 7);
+
+    assertThatThrownBy(() -> model.settings(unstable))
+        .isInstanceOfSatisfying(
+            InvalidStrategyParameterException.class,
+            e -> {
+              assertThat(e.parameter()).isEqualTo("beta");
+              assertThat(e).hasMessage(STABILITY);
+            });
+  }
+
   static Stream<Arguments> rejectedSettings() {
     return Stream.of(
         Arguments.of(Map.of("beta", "0.95"), "beta", STABILITY),
