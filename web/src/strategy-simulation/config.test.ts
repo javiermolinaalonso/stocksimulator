@@ -47,6 +47,8 @@ const GBM: PriceModel = {
       options: [],
     },
   ],
+  defaultProfileId: "large-cap",
+  profiles: [],
 };
 
 const STRATEGY_ID = "ma-crossover";

@@ -25,6 +25,8 @@ const GBM: PriceModel = {
       options: [],
     },
   ],
+  defaultProfileId: "large-cap",
+  profiles: [],
 };
 
 const DEFAULT_VALUES = { annualDrift: "8", annualVolatility: "25" };

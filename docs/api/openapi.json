@@ -1077,6 +1077,17 @@
           }
         }
       },
+      "AssetProfileDto": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "values": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ModelParameterValueDto" }
+          }
+        }
+      },
       "PriceModelDto": {
         "type": "object",
         "properties": {
@@ -1085,6 +1096,11 @@
           "parameters": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/StrategyParameterDto" }
+          },
+          "defaultProfileId": { "type": "string" },
+          "profiles": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/AssetProfileDto" }
           }
         }
       }
