@@ -7,6 +7,7 @@ import {
   profileDisplayValues,
   profileOptions,
   selectionAfterEdit,
+  selectionAfterPick,
   selectionForModelChange,
   type ProfileSelection,
 } from "./profiles";
@@ -235,5 +236,81 @@ describe("selectionForModelChange", () => {
     const selection: ProfileSelection = { current: "small-cap", named: "small-cap" };
 
     expect(selectionForModelChange(selection)).toEqual(selection);
+  });
+});
+
+describe("selectionAfterPick", () => {
+  const EDITED: ProfileSelection = { current: "custom", named: "large-cap" };
+  const ids = (model: PriceModel, selection: ProfileSelection): string[] =>
+    profileOptions(model, selection).map(({ id }) => id);
+
+  it("makes a named profile both current and named", () => {
+    expect(selectionAfterPick(EDITED, "global-index")).toEqual({
+      current: "global-index",
+      named: "global-index",
+    });
+  });
+
+  it("drops the custom option from the list once a named profile is picked", () => {
+    const picked = selectionAfterPick(EDITED, "global-index");
+
+    expect(ids(GBM, EDITED)).toContain(CUSTOM_PROFILE_ID);
+    expect(ids(GBM, picked)).toEqual(PROFILE_IDS);
+  });
+
+  it("keeps the selection when custom is picked after an edit", () => {
+    const selection: ProfileSelection = { current: "custom", named: "sector-index" };
+
+    expect(selectionAfterPick(selection, CUSTOM_PROFILE_ID)).toEqual(selection);
+  });
+
+  it("never sets named to custom when custom is picked on a named profile", () => {
+    const selection: ProfileSelection = { current: "global-index", named: "global-index" };
+
+    expect(selectionAfterPick(selection, CUSTOM_PROFILE_ID)).toEqual(selection);
+  });
+
+  it("does not mutate the selection it receives", () => {
+    const selection: ProfileSelection = { current: "custom", named: "large-cap" };
+
+    selectionAfterPick(selection, "small-cap");
+
+    expect(selection).toEqual({ current: "custom", named: "large-cap" });
+  });
+
+  // Pasos 1-5 del defecto: editar, elegir un perfil, elegir «Personalizado», cambiar de modelo.
+  it("reproduces the reported steps without custom coming back", () => {
+    const edited = selectionAfterEdit(GBM, LARGE_CAP, { annualDrift: "8", annualVolatility: "30" });
+    expect(edited).toEqual({ current: "custom", named: "large-cap" });
+
+    const picked = selectionAfterPick(edited, "global-index");
+    expect(ids(GBM, picked)).not.toContain(CUSTOM_PROFILE_ID);
+    const fields = profileDisplayValues(GBM, picked.current);
+    expect(fields).toEqual({ annualDrift: "7", annualVolatility: "15" });
+
+    const again = selectionAfterPick(picked, CUSTOM_PROFILE_ID);
+    expect(again).toEqual(picked);
+    expect(profileDisplayValues(GBM, again.current)).toEqual(fields);
+
+    const switched = selectionForModelChange(again);
+    expect(switched).toEqual({ current: "global-index", named: "global-index" });
+    expect(ids(GJR_GARCH, switched)).toEqual(PROFILE_IDS);
+    expect(profileDisplayValues(GJR_GARCH, switched.current)["longRunVolatility"]).toBe("15");
+  });
+
+  it("keeps the custom option when custom is picked after an edit", () => {
+    const edited = selectionAfterEdit(GBM, LARGE_CAP, { annualDrift: "8", annualVolatility: "30" });
+    const again = selectionAfterPick(edited, CUSTOM_PROFILE_ID);
+
+    expect(again).toEqual(edited);
+    expect(ids(GBM, again)).toContain(CUSTOM_PROFILE_ID);
+  });
+
+  it("does not make custom appear on a model change when nothing was edited", () => {
+    const picked = selectionAfterPick(LARGE_CAP, "small-cap");
+    const switched = selectionForModelChange(picked);
+
+    expect(ids(GJR_GARCH, switched)).toEqual(PROFILE_IDS);
+    expect(switched).toEqual({ current: "small-cap", named: "small-cap" });
   });
 });

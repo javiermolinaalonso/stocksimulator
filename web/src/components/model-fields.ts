@@ -1,10 +1,12 @@
 import { listPriceModels, type PriceModel } from "../api/client";
 import {
+  CUSTOM_PROFILE_ID,
   initialSelection,
   profileDisplayValues,
   profileOptions,
   type ProfileSelection,
   selectionAfterEdit,
+  selectionAfterPick,
   selectionForModelChange,
 } from "../asset/profiles";
 import { escapeHtml } from "../dom";
@@ -71,11 +73,14 @@ function createProfileBlock(idPrefix: string): FieldsBlock<PriceModel> {
       const picker = select;
       picker.disabled = controls.isDisabled();
       picker.addEventListener("change", () => {
-        if (controls.isDisabled()) {
+        if (controls.isDisabled() || selection === null) {
           return;
         }
-        selection = { current: picker.value, named: picker.value };
-        controls.fillValues(profileDisplayValues(model, picker.value));
+        selection = selectionAfterPick(selection, picker.value);
+        if (picker.value !== CUSTOM_PROFILE_ID) {
+          controls.fillValues(profileDisplayValues(model, picker.value));
+        }
+        picker.innerHTML = optionsHtml(model, selection);
       });
       // El cuerpo persiste entre pintados; la rejilla se recrea y no acumula oyentes.
       body.querySelector(".field-grid")?.addEventListener("input", () => {

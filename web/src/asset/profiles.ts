@@ -66,6 +66,13 @@ export function selectionAfterEdit(
     : { current: match.id, named: match.id };
 }
 
+export function selectionAfterPick(
+  selection: ProfileSelection,
+  pickedId: string,
+): ProfileSelection {
+  return pickedId === CUSTOM_PROFILE_ID ? selection : { current: pickedId, named: pickedId };
+}
+
 export function selectionForModelChange(selection: ProfileSelection): ProfileSelection {
   return { current: selection.named, named: selection.named };
 }
