@@ -7,15 +7,15 @@ import { formatDate, formatPercent } from "../format";
 import { candlesAt, seriesStats } from "../series";
 import { realizedVolatilitySeries } from "../volatility";
 
-export type RangeId = "1M" | "3M" | "6M" | "1A";
+export type RangeId = "1M" | "6M" | "1A" | "10A";
 
-const RANGES: readonly RangeId[] = ["1M", "3M", "6M", "1A"];
+const RANGES: readonly RangeId[] = ["1M", "6M", "1A", "10A"];
 
 const RANGE_DAYS: Record<RangeId, number> = {
   "1M": 21,
-  "3M": 63,
   "6M": 126,
   "1A": 252,
+  "10A": 2520,
 };
 
 export interface ChartPanel {
