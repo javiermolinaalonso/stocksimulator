@@ -8,6 +8,6 @@ public record StrategyParameterDto(
     String label,
     String type,
     String defaultValue,
-    @Schema(nullable = true) Integer min,
-    @Schema(nullable = true) Integer max,
+    @Schema(nullable = true) Double min,
+    @Schema(nullable = true) Double max,
     List<String> options) {}

@@ -879,8 +879,8 @@
           "label": { "type": "string" },
           "type": { "type": "string" },
           "defaultValue": { "type": "string" },
-          "min": { "type": ["integer", "null"], "format": "int32" },
-          "max": { "type": ["integer", "null"], "format": "int32" },
+          "min": { "type": ["number", "null"], "format": "double" },
+          "max": { "type": ["number", "null"], "format": "double" },
           "options": { "type": "array", "items": { "type": "string" } }
         }
       },

@@ -34,7 +34,8 @@ class StrategyMapperTest {
 
     assertThat(dto.parameters())
         .containsExactly(
-            new StrategyParameterDto("lookback", "Retroceso", "INTEGER", "14", 5, 60, List.of()));
+            new StrategyParameterDto(
+                "lookback", "Retroceso", "INTEGER", "14", 5.0, 60.0, List.of()));
   }
 
   @Test
@@ -43,8 +44,19 @@ class StrategyMapperTest {
 
     StrategyParameterDto parameter = dto.parameters().getFirst();
     assertThat(parameter.defaultValue()).isEqualTo("-3");
-    assertThat(parameter.min()).isEqualTo(-10);
-    assertThat(parameter.max()).isEqualTo(10);
+    assertThat(parameter.min()).isEqualTo(-10.0);
+    assertThat(parameter.max()).isEqualTo(10.0);
+  }
+
+  @Test
+  void maps_integer_range_as_nullable_decimals() {
+    StrategyParameterDto parameter =
+        map(new IntegerParameter("offset", "Desplazamiento", -3, -10, 10)).parameters().getFirst();
+
+    Double min = parameter.min();
+    Double max = parameter.max();
+    assertThat(min).isEqualTo(-10.0);
+    assertThat(max).isEqualTo(10.0);
   }
 
   @Test

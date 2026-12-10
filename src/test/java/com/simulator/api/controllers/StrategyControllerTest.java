@@ -88,6 +88,22 @@ class StrategyControllerTest {
   }
 
   @Test
+  void publishes_integer_range_as_decimal_numbers() throws Exception {
+    String body =
+        mockMvc
+            .perform(get("/api/v1/strategies"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    Object min = JsonPath.read(body, "$[0].parameters[1].min");
+    Object max = JsonPath.read(body, "$[0].parameters[1].max");
+    assertThat(min).isEqualTo(2.0);
+    assertThat(max).isEqualTo(200.0);
+  }
+
+  @Test
   void lists_every_strategy_registered_in_the_catalog_in_order() throws Exception {
     List<String> registeredIds =
         catalog.descriptors().stream().map(StrategyDescriptor::id).toList();

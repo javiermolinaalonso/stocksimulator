@@ -27,12 +27,16 @@ public final class StrategyMapper {
               p.label(),
               "INTEGER",
               Integer.toString(p.defaultValue()),
-              p.min(),
-              p.max(),
+              (double) p.min(),
+              (double) p.max(),
               List.of());
       case ChoiceParameter p ->
           new StrategyParameterDto(
               p.name(), p.label(), "CHOICE", p.defaultValue(), null, null, p.options());
+      // Temporal: mantiene compilable el mapper cuando el dominio añada tipos nuevos; #106 la
+      // sustituye por el caso explícito PERCENT.
+      default ->
+          throw new IllegalArgumentException("Tipo de parámetro no soportado: " + spec.name());
     };
   }
 }
