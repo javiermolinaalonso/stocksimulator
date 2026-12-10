@@ -1,6 +1,7 @@
 export type ImportFieldName = "ticker" | "from" | "to";
 
 export const MAX_IMPORT_YEARS = 20;
+export const DEFAULT_IMPORT_YEARS = 10;
 
 const TICKER_PATTERN = /^[A-Z0-9.^=-]{1,20}$/;
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -48,7 +49,7 @@ export function addYears(isoDate: string, years: number): string {
 }
 
 export function defaultImportPeriod(today: string): { from: string; to: string } {
-  return { from: addYears(today, -1), to: today };
+  return { from: addYears(today, -DEFAULT_IMPORT_YEARS), to: today };
 }
 
 export function parseImportForm(

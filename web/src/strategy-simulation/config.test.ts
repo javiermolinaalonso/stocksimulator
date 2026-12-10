@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "../api/client";
 import { ASSET_DEFAULTS, type AssetParameters } from "../asset/params";
 import type { BacktestFormValues } from "../backtest/form";
+import { assetFieldsMarkup } from "../components/asset-fields";
 import {
   STRATEGY_SIMULATION_DEFAULTS,
   configSummary,
@@ -40,9 +41,18 @@ describe("STRATEGY_SIMULATION_DEFAULTS", () => {
       initialPrice: 100,
       drift: 8,
       volatility: 25,
-      days: 252,
+      days: 2520,
       paths: 50,
     });
+  });
+
+  it("renders the strategy form with the same sessions as the new stock form", () => {
+    const markup = assetFieldsMarkup("strategy-", STRATEGY_SIMULATION_DEFAULTS);
+    const input = (name: string) =>
+      new RegExp(`<input\\b[^>]*\\bname="${name}"[^>]*>`).exec(markup)?.[0] ?? "";
+
+    expect(input("days")).toContain('value="2520"');
+    expect(input("paths")).toContain('value="50"');
   });
 
   it("inherits every default but paths from the new stock form", () => {
