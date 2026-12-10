@@ -33,8 +33,13 @@ Atajo: `T="python3 .claude/harness/task.py"`.
 1. **RED** (si declara `tests:`): `$T start N red` → **test-designer** con "Fase RED del issue #N".
    Exige evidencia de que fallan por la razón esperada. `$T stop`.
 2. **GREEN**: `$T start N green` → el **owner** (`agent:*`) con "Fase GREEN del issue #N". `$T stop`.
-3. **VERIFY**: **verifier** con "Verifica el issue #N: <comando>". Si sale ROJO, reabre GREEN con
-   el owner pasándole el resumen. Máximo 2 reintentos; después para y pregunta.
+3. **VERIFY**: **verifier** con "Verifica el issue #N: <comando>", donde el comando ejecuta solo
+   las clases que toca la tarea, nunca `./scripts/verify.sh` completo: en Java,
+   `./mvnw -q test -Dtest=<clases de tests: y de files: del issue>`; en web, `lint`, `typecheck`,
+   `format:check` y `test -- <ficheros>`. Maven compila todo, así que una rotura de compilación
+   en otra capa sí aparece. Si sale ROJO, reabre GREEN con el owner pasándole el resumen. Máximo 2
+   reintentos; después para y pregunta. Los encargos de RED y GREEN piden la misma ejecución
+   acotada, no el `verify` completo; el orquestador tampoco lo repite por tarea.
 4. `gh issue close N --comment "<evidencia de RED, GREEN y VERIFY>"`.
 5. Commit en la rama de F solo con los ficheros de la tarea (`tests:` y `files:`), en
    Conventional Commits con `Refs #F, closes #N`.
@@ -43,14 +48,15 @@ Si un subagente dice que necesita tocar algo fuera de su alcance o que un test e
 amplíes el alcance tú ni crees issues**: anótalo y sigue; lo resolverá el reviewer.
 
 ## 3. Revisión
-- **reviewer** con "Revisa la feature #F, ronda n".
+- **reviewer** con "Revisa la feature #F, ronda n". El reviewer ejecuta `./scripts/verify.sh`
+  completo, que es la única vez que se corre por feature y ronda; si falla, no da `APPROVED`.
 - `APPROVED` → paso 4.
 - `CHANGES_REQUESTED` → ejecuta los issues `change-request` que haya creado con el ciclo del paso 2 y
   vuelve a revisar. Máximo 2 rondas.
 - `ESCALATE` o 3.ª ronda → para y presenta el problema al usuario.
 
 ## 4. Cierre
-- **verifier** con `./scripts/verify.sh` en verde.
+- El `./scripts/verify.sh` en verde ya lo ha comprobado el reviewer en su `APPROVED`; no se repite.
 - Resume al usuario: criterios cubiertos, issues cerrados, ficheros nuevos y existentes
   modificados (`.claude/harness/state/features/F/changes.log`) y los commits de la rama.
   No hagas push, PR ni cierres F sin que te lo pida.
