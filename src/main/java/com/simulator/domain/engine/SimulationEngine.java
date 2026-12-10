@@ -93,6 +93,7 @@ public final class SimulationEngine {
       double dailyLogVolatility = process.dailyLogVolatility();
       double overnightLogReturn = process.logReturn(OVERNIGHT_FRACTION, random);
       double intradayLogReturn = process.logReturn(INTRADAY_FRACTION, random);
+      process.endSession();
       double open = price * Math.exp(overnightLogReturn);
       double close = open * Math.exp(intradayLogReturn);
       volumeState = VOLUME_PERSISTENCE * volumeState + VOLUME_NOISE * random.nextGaussian();

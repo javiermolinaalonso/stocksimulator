@@ -10,6 +10,7 @@ import com.simulator.domain.model.SimulationConfig;
 import com.simulator.domain.model.SimulationResult;
 import com.simulator.domain.strategy.InvalidStrategyParameterException;
 import com.simulator.support.FixedRandom;
+import com.simulator.support.RecordingPriceModel;
 import com.simulator.support.StatefulPriceModel;
 import com.simulator.support.TestSimulations;
 import java.time.LocalDate;
@@ -117,6 +118,38 @@ class SimulationEnginePathStateTest {
     }
     assertThat(received).containsExactlyElementsOf(expected);
     assertThat(expected.stream().distinct().count()).isGreaterThan(1);
+  }
+
+  @Test
+  void ends_each_session_once_after_both_returns() {
+    RecordingPriceModel recording = new RecordingPriceModel();
+    SimulationEngine engine =
+        new SimulationEngine(
+            TradingCalendar.weekdays(),
+            new BrownianBridgeIntradayGenerator(),
+            SeededRandomProvider::new,
+            new PriceModels(List.of(recording)));
+    SimulationConfig config =
+        new SimulationConfig(
+            "ACME", START, 3, 1, TestSimulations.SEED, 100.0, recording.defaultSettings());
+
+    engine.simulatePath(config, 0);
+
+    List<String> session =
+        List.of(
+            RecordingPriceModel.DAILY_LOG_VOLATILITY,
+            RecordingPriceModel.logReturn(SimulationEngine.OVERNIGHT_FRACTION),
+            RecordingPriceModel.logReturn(SimulationEngine.INTRADAY_FRACTION),
+            RecordingPriceModel.END_SESSION);
+    assertThat(recording.calls()).containsExactlyElementsOf(repeat(session, 3));
+  }
+
+  private static List<String> repeat(List<String> block, int times) {
+    List<String> all = new ArrayList<>();
+    for (int i = 0; i < times; i++) {
+      all.addAll(block);
+    }
+    return all;
   }
 
   @Test

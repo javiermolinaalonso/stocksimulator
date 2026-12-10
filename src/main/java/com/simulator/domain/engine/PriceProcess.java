@@ -9,4 +9,7 @@ public interface PriceProcess {
   double logReturn(double dayFraction, RandomProvider random);
 
   double dailyLogVolatility();
+
+  /** El motor lo llama una vez por sesión, después de los rendimientos del día. */
+  default void endSession() {}
 }
