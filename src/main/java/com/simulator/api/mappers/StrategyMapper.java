@@ -43,6 +43,10 @@ public final class StrategyMapper {
               p.min(),
               p.max(),
               List.of());
+      // Transitorio (#57): deja que el dominio añada un tipo a ParameterSpec; la tarea de api de
+      // DECIMAL lo sustituye.
+      default ->
+          throw new IllegalArgumentException("Tipo de parámetro no soportado: " + spec.name());
     };
   }
 }
