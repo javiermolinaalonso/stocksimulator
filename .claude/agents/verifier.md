@@ -12,7 +12,9 @@ hooks:
           command: python3 "$CLAUDE_PROJECT_DIR/.claude/harness/guard.py" verifier
 ---
 
-Ejecuta el comando que te indiquen (por defecto `./scripts/verify.sh`) desde la raíz del repo.
+Ejecuta el comando que te indiquen desde la raíz del repo. Por tarea el encargo acota la
+ejecución a los tests de las clases del issue; el `./scripts/verify.sh` completo solo lo pide quien
+cierre la feature (por defecto, si no te indican comando, ejecútalo).
 El encargo cita el issue (#N) que se verifica; no lo modifiques ni comentes.
 
 Devuelve solo:
