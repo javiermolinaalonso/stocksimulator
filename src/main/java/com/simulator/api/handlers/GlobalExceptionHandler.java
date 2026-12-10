@@ -1,5 +1,6 @@
 package com.simulator.api.handlers;
 
+import com.simulator.domain.engine.UnknownPriceModelException;
 import com.simulator.domain.market.MarketDataNotConfiguredException;
 import com.simulator.domain.market.MarketDataRateLimitedException;
 import com.simulator.domain.market.MarketDataUnavailableException;
@@ -66,6 +67,11 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(UnknownStrategyException.class)
   ProblemDetail handleUnknownStrategy(UnknownStrategyException exception) {
     return problem(HttpStatus.BAD_REQUEST, "Estrategia desconocida", exception.getMessage());
+  }
+
+  @ExceptionHandler(UnknownPriceModelException.class)
+  ProblemDetail handleUnknownPriceModel(UnknownPriceModelException exception) {
+    return problem(HttpStatus.BAD_REQUEST, "Modelo desconocido", exception.getMessage());
   }
 
   @ExceptionHandler(ScenarioNotFoundException.class)

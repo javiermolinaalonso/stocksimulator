@@ -38,8 +38,10 @@ class BacktestControllerTest {
         "paths": 2,
         "seed": 42,
         "initialPrice": 100.0,
-        "annualDrift": 0.08,
-        "annualVolatility": 0.25
+        "model": {
+          "modelId": "gbm",
+          "parameters": {"annualDrift": "0.08", "annualVolatility": "0.25"}
+        }
       }
       """;
 

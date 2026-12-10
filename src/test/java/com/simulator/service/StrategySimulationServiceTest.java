@@ -9,7 +9,11 @@ import com.simulator.domain.backtest.ScenarioBacktest;
 import com.simulator.domain.backtest.ScenarioOutcome;
 import com.simulator.domain.backtest.StrategySimulationResult;
 import com.simulator.domain.backtest.StrategySimulationSummary;
+import com.simulator.domain.engine.BrownianBridgeIntradayGenerator;
+import com.simulator.domain.engine.PriceModels;
+import com.simulator.domain.engine.SeededRandomProvider;
 import com.simulator.domain.engine.SimulationEngine;
+import com.simulator.domain.engine.TradingCalendar;
 import com.simulator.domain.model.Candle;
 import com.simulator.domain.model.SimulationConfig;
 import com.simulator.domain.model.SimulationResult;
@@ -23,6 +27,7 @@ import com.simulator.service.exceptions.SimulationLimitExceededException;
 import com.simulator.service.exceptions.UnknownStrategyException;
 import com.simulator.service.indicators.Ta4jMovingAverageCalculator;
 import com.simulator.service.properties.SimulationProperties;
+import com.simulator.support.StatefulPriceModel;
 import com.simulator.support.TestSimulations;
 import java.lang.reflect.Field;
 import java.util.Arrays;
@@ -157,6 +162,43 @@ class StrategySimulationServiceTest {
         .allSatisfy(line -> assertThat(line.values()).hasSize(DAYS))
         .extracting(IndicatorLine::label)
         .containsExactly("SMA 7", "SMA 21");
+  }
+
+  // CA-4: con un modelo con estado, regenerar un escenario a demanda da el mismo que el lote.
+  @Test
+  void regenerated_scenario_matches_the_batch_with_a_stateful_model() {
+    int scenarios = 4;
+    StatefulPriceModel model = new StatefulPriceModel();
+    SimulationEngine engine =
+        new SimulationEngine(
+            TradingCalendar.weekdays(),
+            new BrownianBridgeIntradayGenerator(),
+            SeededRandomProvider::new,
+            new PriceModels(List.of(model)));
+    StrategySimulationService stateful =
+        new StrategySimulationService(engine, catalog, new SimulationProperties(scenarios, 30));
+    SimulationConfig config =
+        new SimulationConfig(
+            "ACME",
+            TestSimulations.START,
+            30,
+            scenarios,
+            TestSimulations.SEED,
+            100.0,
+            model.defaultSettings());
+    SimulationResult batch = engine.simulate(TestSimulations.ID, config);
+    List<ScenarioOutcome> outcomes =
+        stateful.run(config, STRATEGY_ID, DEFAULTS, SETTINGS).scenarios();
+
+    for (int i = 0; i < scenarios; i++) {
+      List<Candle> batchCandles = batch.paths().get(i).candles();
+      assertThat(stateful.scenario(config, i, STRATEGY_ID, DEFAULTS, SETTINGS).candles())
+          .as("scenario %d", i)
+          .isEqualTo(batchCandles);
+      assertThat(outcomes.get(i).finalPrice())
+          .as("final price of scenario %d", i)
+          .isEqualTo(batchCandles.getLast().close());
+    }
   }
 
   @ParameterizedTest

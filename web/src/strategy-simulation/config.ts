@@ -1,7 +1,13 @@
-import { ApiError, type StrategySimulationRequest } from "../api/client";
+import {
+  ApiError,
+  type PriceModel,
+  type PriceModelRequest,
+  type StrategySimulationRequest,
+} from "../api/client";
 import { ASSET_DEFAULTS, type AssetDefaults, type AssetParameters } from "../asset/params";
 import type { BacktestFormValues } from "../backtest/form";
 import { formatPrice } from "../format";
+import { formatParameterValue } from "../parameters";
 
 const DEFAULT_SCENARIOS = 50;
 const GENERIC_ERROR = "No se pudo completar la simulación. Inténtalo de nuevo.";
@@ -13,12 +19,14 @@ export const STRATEGY_SIMULATION_DEFAULTS: Readonly<AssetDefaults> = {
 
 export function toSimulationRequest(
   asset: AssetParameters,
+  model: PriceModelRequest,
   strategyId: string,
   values: BacktestFormValues,
 ): StrategySimulationRequest {
   // parseAssetParameters siempre rellena todos los campos; solo el tipo generado los marca opcionales.
   return {
     ...(asset as Required<AssetParameters>),
+    model,
     strategy: {
       strategyId,
       parameters: { ...values.parameters },
@@ -31,12 +39,18 @@ export function toSimulationRequest(
 export function configSummary(
   request: StrategySimulationRequest,
   strategyName: string,
+  model: PriceModel,
 ): { label: string; value: string }[] {
   const { strategy } = request;
   return [
     { label: "Escenarios", value: String(request.paths) },
     { label: "Sesiones", value: String(request.days) },
     { label: "Semilla", value: String(request.seed) },
+    { label: "Modelo", value: model.name },
+    ...model.parameters.map((parameter) => ({
+      label: parameter.label,
+      value: formatParameterValue(parameter, request.model.parameters?.[parameter.name] ?? ""),
+    })),
     { label: "Estrategia", value: strategyName },
     { label: "Parámetros", value: Object.values(strategy.parameters ?? {}).join(" · ") },
     { label: "Capital", value: formatPrice(strategy.initialCapital) },

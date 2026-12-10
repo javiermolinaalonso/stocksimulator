@@ -54,7 +54,8 @@ class StatisticsControllerTest {
     String request =
         """
         {"ticker":"STAT","startDate":"2026-01-02","days":%d,"paths":%d,"seed":42,\
-        "initialPrice":100.0,"annualDrift":0.08,"annualVolatility":0.25}
+        "initialPrice":100.0,"model":{"modelId":"gbm",\
+        "parameters":{"annualDrift":"0.08","annualVolatility":"0.25"}}}
         """
             .formatted(days, paths);
     return createdId(

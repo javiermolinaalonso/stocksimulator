@@ -17,18 +17,7 @@ export function assetFieldsMarkup(
                min="0.01" step="0.01" required aria-describedby="${id("error-initialPrice")}" />
         ${errorSlot("initialPrice")}
       </div>
-      <div class="field">
-        <label for="${id("drift")}">Deriva anual (%)</label>
-        <input id="${id("drift")}" name="drift" type="number" value="${defaults.drift}"
-               step="0.1" required aria-describedby="${id("error-drift")}" />
-        ${errorSlot("drift")}
-      </div>
-      <div class="field">
-        <label for="${id("volatility")}">Volatilidad anual (%)</label>
-        <input id="${id("volatility")}" name="volatility" type="number" value="${defaults.volatility}"
-               min="0" step="0.1" required aria-describedby="${id("error-volatility")}" />
-        ${errorSlot("volatility")}
-      </div>
+      <div class="field-wide" data-role="model-fields"></div>
       <div class="field">
         <label for="${id("days")}">Sesiones</label>
         <input id="${id("days")}" name="days" type="number" value="${defaults.days}"

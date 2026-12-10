@@ -31,4 +31,9 @@ public record GeometricBrownianMotion(
     double diffusion = annualVolatility * Math.sqrt(dt) * random.nextGaussian();
     return drift + diffusion;
   }
+
+  @Override
+  public double dailyLogVolatility() {
+    return annualVolatility / Math.sqrt(tradingDaysPerYear);
+  }
 }

@@ -32,6 +32,13 @@ public final class StrategyParameters {
     throw new IllegalArgumentException("no integer parameter: " + name);
   }
 
+  public double decimal(String name) {
+    if (values.get(name) instanceof Double value) {
+      return value;
+    }
+    throw new IllegalArgumentException("no decimal parameter: " + name);
+  }
+
   public String choice(String name) {
     if (values.get(name) instanceof String value) {
       return value;

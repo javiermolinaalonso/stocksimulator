@@ -19,6 +19,23 @@ class GeometricBrownianMotionTest {
   }
 
   @Test
+  void daily_log_volatility_scales_by_the_square_root_of_252_days() {
+    assertThat(new GeometricBrownianMotion(DRIFT, VOLATILITY).dailyLogVolatility())
+        .isEqualTo(VOLATILITY / Math.sqrt(252));
+  }
+
+  @Test
+  void daily_log_volatility_uses_the_configured_trading_days() {
+    assertThat(new GeometricBrownianMotion(DRIFT, VOLATILITY, 100).dailyLogVolatility())
+        .isEqualTo(VOLATILITY / Math.sqrt(100));
+  }
+
+  @Test
+  void daily_log_volatility_is_zero_without_volatility() {
+    assertThat(new GeometricBrownianMotion(DRIFT, 0.0).dailyLogVolatility()).isZero();
+  }
+
+  @Test
   void rejects_non_finite_drift() {
     assertThatThrownBy(() -> new GeometricBrownianMotion(Double.NaN, VOLATILITY))
         .isInstanceOf(IllegalArgumentException.class)

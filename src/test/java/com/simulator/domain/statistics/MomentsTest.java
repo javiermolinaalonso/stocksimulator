@@ -42,7 +42,13 @@ public class MomentsTest {
   public static List<Candle> zeroVolatilityPath() {
     SimulationConfig config =
         new SimulationConfig(
-            "ZVOL", TestSimulations.START, 60, 1, TestSimulations.SEED, 100.0, 0.08, 0.0);
+            "ZVOL",
+            TestSimulations.START,
+            60,
+            1,
+            TestSimulations.SEED,
+            100.0,
+            TestSimulations.gbm(0.08, 0.0));
     return TestSimulations.engine().simulatePath(config, 0).candles();
   }
 

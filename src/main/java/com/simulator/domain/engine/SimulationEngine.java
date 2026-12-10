@@ -4,12 +4,14 @@ import com.simulator.domain.model.Candle;
 import com.simulator.domain.model.SimulatedPath;
 import com.simulator.domain.model.SimulationConfig;
 import com.simulator.domain.model.SimulationResult;
+import com.simulator.domain.strategy.StrategyParameters;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.LongFunction;
+import java.util.function.Supplier;
 import java.util.stream.IntStream;
 
 public final class SimulationEngine {
@@ -25,23 +27,33 @@ public final class SimulationEngine {
   private final TradingCalendar calendar;
   private final IntradayGenerator intradayGenerator;
   private final LongFunction<RandomProvider> randomFactory;
+  private final PriceModels models;
 
   public SimulationEngine(
       TradingCalendar calendar,
       IntradayGenerator intradayGenerator,
       LongFunction<RandomProvider> randomFactory) {
+    this(calendar, intradayGenerator, randomFactory, PriceModels.standard());
+  }
+
+  public SimulationEngine(
+      TradingCalendar calendar,
+      IntradayGenerator intradayGenerator,
+      LongFunction<RandomProvider> randomFactory,
+      PriceModels models) {
     this.calendar = Objects.requireNonNull(calendar, "calendar");
     this.intradayGenerator = Objects.requireNonNull(intradayGenerator, "intradayGenerator");
     this.randomFactory = Objects.requireNonNull(randomFactory, "randomFactory");
+    this.models = Objects.requireNonNull(models, "models");
   }
 
   public SimulationResult simulate(UUID id, SimulationConfig config) {
     Objects.requireNonNull(id, "id");
     Objects.requireNonNull(config, "config");
-    PriceProcess process = processFor(config);
+    Supplier<PriceProcess> pathStates = pathStates(config);
     List<SimulatedPath> paths =
         IntStream.range(0, config.paths())
-            .mapToObj(index -> simulatePath(index, config, process))
+            .mapToObj(index -> simulatePath(index, config, pathStates))
             .toList();
     return new SimulationResult(id, config, paths);
   }
@@ -51,22 +63,25 @@ public final class SimulationEngine {
     if (index < 0 || index >= config.paths()) {
       throw new IllegalArgumentException("index must be >= 0 and < paths");
     }
-    return simulatePath(index, config, processFor(config));
+    return simulatePath(index, config, pathStates(config));
   }
 
   public static long scenarioSeed(long seed, int index) {
     return seed + index;
   }
 
-  private static PriceProcess processFor(SimulationConfig config) {
-    return new GeometricBrownianMotion(config.annualDrift(), config.annualVolatility());
+  // El modelo y sus parámetros se resuelven una vez; el estado, uno nuevo por cada camino.
+  private Supplier<PriceProcess> pathStates(SimulationConfig config) {
+    PriceModel model = models.find(config.model().modelId());
+    StrategyParameters parameters =
+        StrategyParameters.resolve(model.descriptor(), config.model().parameters());
+    return () -> model.startPath(parameters);
   }
 
-  private SimulatedPath simulatePath(int index, SimulationConfig config, PriceProcess process) {
+  private SimulatedPath simulatePath(
+      int index, SimulationConfig config, Supplier<PriceProcess> pathStates) {
     RandomProvider random = randomFactory.apply(scenarioSeed(config.seed(), index));
-    double dailyLogVolatility =
-        config.annualVolatility()
-            / Math.sqrt(GeometricBrownianMotion.DEFAULT_TRADING_DAYS_PER_YEAR);
+    PriceProcess process = pathStates.get();
     List<Candle> candles = new ArrayList<>(config.days());
     LocalDate date = config.startDate();
     double price = config.initialPrice();
@@ -74,6 +89,8 @@ public final class SimulationEngine {
 
     for (int day = 0; day < config.days(); day++) {
       date = calendar.nextTradingDay(date);
+      // Se lee antes de los sorteos: con memoria, la volatilidad del día depende del anterior.
+      double dailyLogVolatility = process.dailyLogVolatility();
       double overnightLogReturn = process.logReturn(OVERNIGHT_FRACTION, random);
       double intradayLogReturn = process.logReturn(INTRADAY_FRACTION, random);
       double open = price * Math.exp(overnightLogReturn);

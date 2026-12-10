@@ -1,6 +1,7 @@
 package com.simulator.config;
 
 import com.simulator.domain.engine.BrownianBridgeIntradayGenerator;
+import com.simulator.domain.engine.PriceModels;
 import com.simulator.domain.engine.SeededRandomProvider;
 import com.simulator.domain.engine.SimulationEngine;
 import com.simulator.domain.engine.TradingCalendar;
@@ -16,11 +17,17 @@ import org.springframework.context.annotation.Configuration;
 public class SimulationWiring {
 
   @Bean
-  SimulationEngine simulationEngine() {
+  PriceModels priceModels() {
+    return PriceModels.standard();
+  }
+
+  @Bean
+  SimulationEngine simulationEngine(PriceModels priceModels) {
     return new SimulationEngine(
         TradingCalendar.weekdays(),
         new BrownianBridgeIntradayGenerator(),
-        SeededRandomProvider::new);
+        SeededRandomProvider::new,
+        priceModels);
   }
 
   @Bean

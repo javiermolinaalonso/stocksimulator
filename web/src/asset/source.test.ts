@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
-import type { Candle, SimulationResponse } from "../api/client";
+import type { Candle, SimulationResponse, StrategyParameter } from "../api/client";
 import { formatDate, formatPercent, formatVolatility } from "../format";
+import { formatParameterValue } from "../parameters";
 import {
   REAL_TAG,
   chartTitle,
   isReal,
   marketFacts,
+  modelFacts,
   referenceVolatility,
   sourceBadge,
 } from "./source";
@@ -41,13 +43,41 @@ function realDetail(market: Partial<MarketData> = {}): SimulationResponse {
     pathCount: 1,
     seed: 0,
     initialPrice: 248.93,
-    annualDrift: 0,
-    annualVolatility: 0,
+    model: null,
     paths: [{ index: 0, candles: REAL_CANDLES }],
   };
 }
 
-function simulatedDetail(): SimulationResponse {
+const DRIFT: StrategyParameter = {
+  name: "annualDrift",
+  label: "Deriva anual",
+  type: "PERCENT",
+  defaultValue: "0.08",
+  min: -1,
+  max: 1,
+  options: [],
+};
+const VOLATILITY: StrategyParameter = {
+  name: "annualVolatility",
+  label: "Volatilidad anual",
+  type: "PERCENT",
+  defaultValue: "0.25",
+  min: 0,
+  max: 2,
+  options: [],
+};
+
+const GBM: NonNullable<SimulationResponse["model"]> = {
+  id: "gbm",
+  name: "Browniano geométrico",
+  referenceVolatility: 0.25,
+  parameters: [
+    { name: "annualDrift", label: "Deriva anual", type: "PERCENT", value: "0.08" },
+    { name: "annualVolatility", label: "Volatilidad anual", type: "PERCENT", value: "0.25" },
+  ],
+};
+
+function simulatedDetail(model: SimulationResponse["model"] = GBM): SimulationResponse {
   return {
     id: "0b7d4e2f-91a3-4c6e-8f20-5a1b3c9d7e64",
     ticker: "ACME",
@@ -58,8 +88,7 @@ function simulatedDetail(): SimulationResponse {
     pathCount: 1,
     seed: 42,
     initialPrice: 100,
-    annualDrift: 0.08,
-    annualVolatility: 0.25,
+    model,
     paths: [
       {
         index: 0,
@@ -94,7 +123,13 @@ describe("referenceVolatility", () => {
     expect(referenceVolatility(simulatedDetail())).toBe(0.25);
   });
 
-  it("uses the realized volatility of the period for a real ticker, not its zero model volatility", () => {
+  it("takes the reference volatility of the model, not its volatility parameter", () => {
+    const model = { ...GBM, referenceVolatility: 0.4 };
+
+    expect(referenceVolatility(simulatedDetail(model))).toBe(0.4);
+  });
+
+  it("uses the realized volatility of the period for a real ticker, which has no model", () => {
     expect(referenceVolatility(realDetail())).toBe(ANNUALIZED_VOLATILITY);
   });
 
@@ -131,6 +166,38 @@ describe("marketFacts", () => {
     const facts = marketFacts(realDetail(market));
 
     expect(facts.find((fact) => fact.label === label)?.value).toBe(NO_VALUE);
+  });
+});
+
+describe("modelFacts", () => {
+  it("lists the model name and then its parameters in order for a generated asset", () => {
+    expect(modelFacts(simulatedDetail())).toEqual([
+      { label: "Modelo", value: "Browniano geométrico" },
+      { label: "Deriva anual", value: formatParameterValue(DRIFT, "0.08") },
+      { label: "Volatilidad anual", value: formatParameterValue(VOLATILITY, "0.25") },
+    ]);
+  });
+
+  it("shows PERCENT parameters as percentages with two decimals, not as fractions", () => {
+    const values = modelFacts(simulatedDetail()).map((fact) => fact.value);
+
+    expect(values).toEqual(["Browniano geométrico", "8.00 %", "25.00 %"]);
+  });
+
+  it("shows the parameters that are not PERCENT as stored", () => {
+    const model = {
+      ...GBM,
+      parameters: [{ name: "window", label: "Ventana", type: "INTEGER", value: "21" }],
+    };
+
+    expect(modelFacts(simulatedDetail(model))).toEqual([
+      { label: "Modelo", value: "Browniano geométrico" },
+      { label: "Ventana", value: "21" },
+    ]);
+  });
+
+  it("shows no model rows for an imported asset", () => {
+    expect(modelFacts(realDetail())).toEqual([]);
   });
 });
 

@@ -2,6 +2,7 @@ package com.simulator.api.handlers;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.simulator.domain.engine.UnknownPriceModelException;
 import com.simulator.domain.market.MarketDataNotConfiguredException;
 import com.simulator.domain.market.MarketDataRateLimitedException;
 import com.simulator.domain.market.MarketDataUnavailableException;
@@ -78,6 +79,15 @@ class GlobalExceptionHandlerTest {
     assertThat(problem.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
     assertThat(problem.getTitle()).isEqualTo("Estrategia desconocida");
     assertThat(problem.getDetail()).isEqualTo("No existe la estrategia «foo»");
+  }
+
+  @Test
+  void maps_unknown_price_model_to_400() {
+    ProblemDetail problem = handler.handleUnknownPriceModel(new UnknownPriceModelException("foo"));
+
+    assertThat(problem.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+    assertThat(problem.getTitle()).isEqualTo("Modelo desconocido");
+    assertThat(problem.getDetail()).isEqualTo("No existe el modelo «foo»");
   }
 
   @Test

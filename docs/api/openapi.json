@@ -386,6 +386,26 @@
           }
         }
       }
+    },
+    "/api/v1/price-models": {
+      "get": {
+        "tags": ["Price models"],
+        "summary": "List available price models with their parameters",
+        "operationId": "listPriceModels",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/PriceModelDto" }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -436,6 +456,23 @@
           "volume": { "type": "integer", "format": "int64" }
         }
       },
+      "GenerationModelDto": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "referenceVolatility": {
+            "type": "number",
+            "format": "double",
+            "description": "Reference annual volatility of the model, as a fraction"
+          },
+          "parameters": {
+            "type": "array",
+            "description": "Parameters in the order of the model descriptor",
+            "items": { "$ref": "#/components/schemas/ModelParameterValueDto" }
+          }
+        }
+      },
       "MarketDataDto": {
         "type": "object",
         "properties": {
@@ -466,6 +503,21 @@
           }
         }
       },
+      "ModelParameterValueDto": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "label": { "type": "string" },
+          "type": {
+            "type": "string",
+            "description": "INTEGER, CHOICE or PERCENT"
+          },
+          "value": {
+            "type": "string",
+            "description": "Canonical stored value; PERCENT values are fractions (0.08 = 8%)"
+          }
+        }
+      },
       "PathDto": {
         "type": "object",
         "properties": {
@@ -483,7 +535,7 @@
           "ticker": { "type": "string" },
           "source": {
             "type": "string",
-            "description": "Origin of the series. For TWELVE_DATA, seed, annualDrift and annualVolatility do not apply and are 0",
+            "description": "Origin of the series. For TWELVE_DATA, seed does not apply and is 0",
             "enum": ["SIMULATED", "TWELVE_DATA"]
           },
           "market": {
@@ -496,8 +548,11 @@
           "pathCount": { "type": "integer", "format": "int32" },
           "seed": { "type": "integer", "format": "int64" },
           "initialPrice": { "type": "number", "format": "double" },
-          "annualDrift": { "type": "number", "format": "double" },
-          "annualVolatility": { "type": "number", "format": "double" },
+          "model": {
+            "type": ["object", "null"],
+            "$ref": "#/components/schemas/GenerationModelDto",
+            "description": "Generation model; null for real-market assets"
+          },
           "paths": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/PathDto" }
@@ -537,6 +592,24 @@
         },
         "required": ["commissionPercent", "initialCapital", "strategyId"]
       },
+      "PriceModelRequestDto": {
+        "type": "object",
+        "properties": {
+          "modelId": {
+            "type": "string",
+            "description": "Price model id from the catalog",
+            "example": "gbm",
+            "minLength": 1
+          },
+          "parameters": {
+            "type": "object",
+            "additionalProperties": { "type": "string" },
+            "description": "Model parameters by name; missing ones use the model default. Percent values are fractions",
+            "example": { "annualDrift": "0.08", "annualVolatility": "0.25" }
+          }
+        },
+        "required": ["modelId"]
+      },
       "StrategySimulationRequestDto": {
         "type": "object",
         "properties": {
@@ -573,26 +646,16 @@
             "example": 100.0,
             "exclusiveMinimum": 0
           },
-          "annualDrift": {
-            "type": "number",
-            "format": "double",
-            "description": "Expected annual log drift (0.08 means 8%)",
-            "example": 0.08
-          },
-          "annualVolatility": {
-            "type": "number",
-            "format": "double",
-            "description": "Annualized volatility (0.25 means 25%)",
-            "example": 0.25,
-            "minimum": 0
+          "model": {
+            "$ref": "#/components/schemas/PriceModelRequestDto",
+            "description": "Price model and its parameters"
           },
           "strategy": { "$ref": "#/components/schemas/BacktestRequestDto" }
         },
         "required": [
-          "annualDrift",
-          "annualVolatility",
           "days",
           "initialPrice",
+          "model",
           "paths",
           "seed",
           "startDate",
@@ -751,6 +814,7 @@
             "format": "int64",
             "description": "Seed of the scenario (base seed + index)"
           },
+          "model": { "$ref": "#/components/schemas/GenerationModelDto" },
           "candles": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/CandleDto" }
@@ -828,18 +892,9 @@
             "example": 100.0,
             "exclusiveMinimum": 0
           },
-          "annualDrift": {
-            "type": "number",
-            "format": "double",
-            "description": "Expected annual log drift (0.08 means 8%)",
-            "example": 0.08
-          },
-          "annualVolatility": {
-            "type": "number",
-            "format": "double",
-            "description": "Annualized volatility (0.25 means 25%)",
-            "example": 0.25,
-            "minimum": 0
+          "model": {
+            "$ref": "#/components/schemas/PriceModelRequestDto",
+            "description": "Price model; defaults to the first model of the catalog"
           }
         },
         "required": ["startDate", "ticker"]
@@ -879,8 +934,8 @@
           "label": { "type": "string" },
           "type": { "type": "string" },
           "defaultValue": { "type": "string" },
-          "min": { "type": ["integer", "null"], "format": "int32" },
-          "max": { "type": ["integer", "null"], "format": "int32" },
+          "min": { "type": ["number", "null"], "format": "double" },
+          "max": { "type": ["number", "null"], "format": "double" },
           "options": { "type": "array", "items": { "type": "string" } }
         }
       },
@@ -1019,6 +1074,17 @@
           "correlograms": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/CorrelogramDto" }
+          }
+        }
+      },
+      "PriceModelDto": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "parameters": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/StrategyParameterDto" }
           }
         }
       }

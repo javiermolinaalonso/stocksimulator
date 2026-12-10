@@ -6,8 +6,10 @@ import {
   type StrategySimulationRequest,
   type StrategySimulationResponse,
 } from "../api/client";
+import { toModelRequest, validateModelValues } from "../asset/model";
 import { type AssetFieldName, MAX_PATHS, parseAssetParameters } from "../asset/params";
 import { fieldErrorsFromProblem, validateForm } from "../backtest/form";
+import { fieldErrorsFromProblem as modelErrorsFromProblem } from "../parameters";
 import { buildOverlay } from "../backtest/chart-overlay";
 import { query } from "../dom";
 import { scenarioTitle, toChartDetail } from "../strategy-simulation/scenario-chart";
@@ -21,6 +23,7 @@ import {
 import { assetFieldsMarkup, bindSeedField } from "./asset-fields";
 import { createBacktestResults } from "./backtest-results";
 import { createChartPanel, type ChartPanel } from "./chart-panel";
+import { createModelFields } from "./model-fields";
 import { createScenarioTable, type ScenarioTable } from "./scenario-table";
 import { createStrategyFields } from "./strategy-fields";
 import { createStrategySummary } from "./strategy-summary";
@@ -82,6 +85,8 @@ export function createStrategySimulationView(): StrategySimulationView {
   const button = query<HTMLButtonElement>(form, "button[type='submit']");
   const pathsInput = query<HTMLInputElement>(form, "input[name='paths']");
 
+  const model = createModelFields(ID_PREFIX);
+  query<HTMLElement>(form, "[data-role='model-fields']").append(model.element);
   const fields = createStrategyFields({ idPrefix: ID_PREFIX, onRetry: () => void loadCatalog() });
   query<HTMLElement>(form, "[data-role='strategy-fields']").append(fields.element);
 
@@ -150,6 +155,16 @@ export function createStrategySimulationView(): StrategySimulationView {
     }
     showAssetErrors(assetErrors);
 
+    const priceModel = model.selected();
+    const modelValues = model.read();
+    if (priceModel === null || modelValues === null) {
+      model.showErrors({});
+      showError("Elige un modelo para simular.");
+      return null;
+    }
+    const modelErrors = validateModelValues(priceModel, modelValues);
+    model.showErrors(modelErrors);
+
     const strategy = fields.selected();
     const values = fields.read();
     if (strategy === null || values === null) {
@@ -164,33 +179,68 @@ export function createStrategySimulationView(): StrategySimulationView {
       query<HTMLElement>(form, `[name='${parsed.field}']`).focus();
       return null;
     }
+    const invalidModel = Object.keys(modelErrors).at(0);
+    if (invalidModel !== undefined) {
+      model.focusField(invalidModel);
+      return null;
+    }
     const firstInvalid = Object.keys(strategyErrors).at(0);
     if (firstInvalid !== undefined) {
       fields.focusField(firstInvalid);
       return null;
     }
-    return toSimulationRequest(parsed.value, strategy.id, values);
+    return toSimulationRequest(
+      parsed.value,
+      toModelRequest(priceModel, modelValues),
+      strategy.id,
+      values,
+    );
   }
 
   function currentRequest(): StrategySimulationRequest | null {
     const parsed = parseAssetParameters(
       (name) => query<HTMLInputElement>(form, `[name='${name}']`).value,
     );
+    const priceModel = model.selected();
+    const modelValues = model.read();
     const strategy = fields.selected();
     const values = fields.read();
-    if (!parsed.ok || strategy === null || values === null) {
+    if (
+      !parsed.ok ||
+      priceModel === null ||
+      modelValues === null ||
+      strategy === null ||
+      values === null
+    ) {
       return null;
     }
-    if (Object.keys(validateForm(strategy, values)).length > 0) {
+    if (
+      Object.keys(validateModelValues(priceModel, modelValues)).length > 0 ||
+      Object.keys(validateForm(strategy, values)).length > 0
+    ) {
       return null;
     }
-    return toSimulationRequest(parsed.value, strategy.id, values);
+    return toSimulationRequest(
+      parsed.value,
+      toModelRequest(priceModel, modelValues),
+      strategy.id,
+      values,
+    );
   }
 
   function showFailure(failure: unknown): void {
     const strategy = fields.selected();
-    if (failure instanceof ApiError && strategy !== null) {
-      const fieldErrors = fieldErrorsFromProblem(strategy, failure);
+    const priceModel = model.selected();
+    if (failure instanceof ApiError) {
+      const modelErrors =
+        priceModel === null ? {} : modelErrorsFromProblem(priceModel.parameters, failure);
+      const firstModel = Object.keys(modelErrors).at(0);
+      if (firstModel !== undefined) {
+        model.showErrors(modelErrors);
+        model.focusField(firstModel);
+        return;
+      }
+      const fieldErrors = strategy === null ? {} : fieldErrorsFromProblem(strategy, failure);
       const first = Object.keys(fieldErrors).at(0);
       if (first !== undefined) {
         fields.showErrors(fieldErrors);
@@ -226,6 +276,7 @@ export function createStrategySimulationView(): StrategySimulationView {
   function setBusy(busy: boolean, paths: number): void {
     fieldset.disabled = busy;
     fields.setDisabled(busy);
+    model.setDisabled(busy);
     button.disabled = busy;
     form.setAttribute("aria-busy", String(busy));
     if (busy) {
@@ -247,9 +298,13 @@ export function createStrategySimulationView(): StrategySimulationView {
   }
 
   function renderSummary(request: StrategySimulationRequest): void {
+    const priceModel = model.selected();
+    if (priceModel === null) {
+      return;
+    }
     const name = fields.selected()?.name ?? request.strategy.strategyId;
     summary.replaceChildren(
-      ...configSummary(request, name).map(({ label, value }) => {
+      ...configSummary(request, name, priceModel).map(({ label, value }) => {
         const item = document.createElement("div");
         const term = document.createElement("dt");
         term.textContent = label;

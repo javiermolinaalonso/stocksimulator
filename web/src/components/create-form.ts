@@ -1,7 +1,9 @@
 import type { SimulationRequest } from "../api/client";
+import { toModelRequest, validateModelValues } from "../asset/model";
 import { DEFAULT_DAYS, parseAssetParameters } from "../asset/params";
 import { query } from "../dom";
 import { assetFieldsMarkup, bindSeedField } from "./asset-fields";
+import { createModelFields, type ModelFields } from "./model-fields";
 
 export interface CreateForm {
   element: HTMLFormElement;
@@ -34,6 +36,9 @@ export function createCreateForm(onSubmit: (request: SimulationRequest) => void)
   const button = query<HTMLButtonElement>(form, "button[type='submit']");
   const idleLabel = button.textContent ?? "Generar acción";
 
+  const model = createModelFields("create-");
+  query<HTMLElement>(form, "[data-role='model-fields']").append(model.element);
+
   bindSeedField(form);
 
   form.addEventListener("submit", (event) => {
@@ -41,7 +46,7 @@ export function createCreateForm(onSubmit: (request: SimulationRequest) => void)
     if (!form.reportValidity()) {
       return;
     }
-    const request = readRequest(form);
+    const request = readRequest(form, model);
     if (typeof request === "string") {
       showError(request);
       return;
@@ -52,6 +57,7 @@ export function createCreateForm(onSubmit: (request: SimulationRequest) => void)
 
   function setBusy(busy: boolean): void {
     button.disabled = busy;
+    model.setDisabled(busy);
     button.textContent = busy ? "Generando…" : idleLabel;
   }
 
@@ -63,7 +69,7 @@ export function createCreateForm(onSubmit: (request: SimulationRequest) => void)
   return { element: form, setBusy, showError };
 }
 
-function readRequest(form: HTMLFormElement): SimulationRequest | string {
+function readRequest(form: HTMLFormElement, modelFields: ModelFields): SimulationRequest | string {
   const data = new FormData(form);
   const read = (name: string): string => {
     const raw = data.get(name);
@@ -78,5 +84,18 @@ function readRequest(form: HTMLFormElement): SimulationRequest | string {
   if (!parsed.ok) {
     return parsed.message;
   }
-  return { ticker, ...parsed.value };
+  const model = modelFields.selected();
+  const values = modelFields.read();
+  if (model === null || values === null) {
+    modelFields.showErrors({});
+    return "Elige un modelo para generar la acción.";
+  }
+  const errors = validateModelValues(model, values);
+  modelFields.showErrors(errors);
+  const firstInvalid = Object.keys(errors).at(0);
+  if (firstInvalid !== undefined) {
+    modelFields.focusField(firstInvalid);
+    return "Revisa los parámetros del modelo.";
+  }
+  return { ticker, ...parsed.value, model: toModelRequest(model, values) };
 }

@@ -4,8 +4,10 @@ import static com.simulator.support.TestScenarioMetrics.FOUR;
 import static com.simulator.support.TestScenarioMetrics.M1;
 import static com.simulator.support.TestScenarioMetrics.M3;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.simulator.api.request.BacktestRequestDto;
+import com.simulator.api.request.PriceModelRequestDto;
 import com.simulator.api.request.StrategySimulationRequestDto;
 import com.simulator.api.response.BacktestMetricsDto;
 import com.simulator.api.response.BacktestResponseDto;
@@ -24,7 +26,10 @@ import com.simulator.domain.backtest.ScenarioOutcome;
 import com.simulator.domain.backtest.StrategySimulationResult;
 import com.simulator.domain.backtest.StrategySimulationSummary;
 import com.simulator.domain.backtest.Trade;
+import com.simulator.domain.engine.PriceModels;
+import com.simulator.domain.engine.UnknownPriceModelException;
 import com.simulator.domain.model.Candle;
+import com.simulator.domain.model.PriceModelSettings;
 import com.simulator.domain.model.SimulationConfig;
 import com.simulator.domain.strategy.IndicatorLine;
 import com.simulator.support.TestCandles;
@@ -38,6 +43,8 @@ import org.junit.jupiter.api.Test;
 class StrategySimulationMapperTest {
 
   private static final double FINAL_PRICE = 100.0;
+  private static final PriceModels MODELS = PriceModels.standard();
+  private static final PriceModelSettings SETTINGS = MODELS.defaultSettings();
 
   // Resultado con una fila por métrica, en orden, con semilla SEED + índice como el servicio.
   private static StrategySimulationResponseDto map(List<BacktestMetrics> metrics) {
@@ -165,7 +172,8 @@ class StrategySimulationMapperTest {
     BacktestResult backtest = new BacktestResult(List.of(trade), M1, List.of(line));
 
     StrategyScenarioDetailDto dto =
-        StrategySimulationMapper.toDetail(new ScenarioBacktest(2, 44L, List.of(candle), backtest));
+        StrategySimulationMapper.toDetail(
+            new ScenarioBacktest(2, 44L, List.of(candle), backtest), SETTINGS, MODELS);
 
     BacktestResponseDto expected =
         BacktestMapper.toResponse(TestSimulations.ID, 2, "ma-crossover", backtest);
@@ -187,7 +195,9 @@ class StrategySimulationMapperTest {
 
     StrategyScenarioDetailDto dto =
         StrategySimulationMapper.toDetail(
-            new ScenarioBacktest(0, 42L, candles, new BacktestResult(List.of(), M3, List.of())));
+            new ScenarioBacktest(0, 42L, candles, new BacktestResult(List.of(), M3, List.of())),
+            SETTINGS,
+            MODELS);
 
     assertThat(dto.candles()).hasSize(3);
     assertThat(dto.metrics()).isEqualTo(backtestMetricsOf(M3));
@@ -197,26 +207,62 @@ class StrategySimulationMapperTest {
   }
 
   @Test
-  void builds_config_from_request() {
-    StrategySimulationRequestDto request =
-        new StrategySimulationRequestDto(
-            TestSimulations.START,
-            60,
-            5,
-            7L,
-            100.0,
-            0.08,
-            0.25,
-            new BacktestRequestDto("ma-crossover", Map.of(), 10_000.0, 0.0));
+  void scenario_detail_includes_the_model_it_was_generated_with() {
+    PriceModelSettings settings =
+        MODELS.settings("gbm", Map.of("annualDrift", "0.05", "annualVolatility", "0.4"));
 
-    SimulationConfig config = StrategySimulationMapper.toConfig(request);
+    StrategyScenarioDetailDto dto =
+        StrategySimulationMapper.toDetail(
+            new ScenarioBacktest(
+                0, 42L, TestCandles.flat(3, 100.0), new BacktestResult(List.of(), M3, List.of())),
+            settings,
+            MODELS);
+
+    assertThat(dto.model()).isEqualTo(PriceModelMapper.toGenerationModel(settings, MODELS));
+    assertThat(dto.model().id()).isEqualTo("gbm");
+    assertThat(dto.model().referenceVolatility()).isEqualTo(0.4);
+  }
+
+  private static StrategySimulationRequestDto requestWith(PriceModelRequestDto model) {
+    return new StrategySimulationRequestDto(
+        TestSimulations.START,
+        60,
+        5,
+        7L,
+        100.0,
+        model,
+        new BacktestRequestDto("ma-crossover", Map.of(), 10_000.0, 0.0));
+  }
+
+  @Test
+  void a_model_without_parameters_gets_the_defaults() {
+    SimulationConfig config =
+        StrategySimulationMapper.toConfig(
+            requestWith(new PriceModelRequestDto("gbm", null)), MODELS);
+
+    assertThat(config.model()).isEqualTo(MODELS.settings("gbm", Map.of()));
+  }
+
+  @Test
+  void an_unknown_model_is_rejected() {
+    StrategySimulationRequestDto request = requestWith(new PriceModelRequestDto("foo", null));
+
+    assertThatThrownBy(() -> StrategySimulationMapper.toConfig(request, MODELS))
+        .isInstanceOf(UnknownPriceModelException.class);
+  }
+
+  @Test
+  void builds_config_from_request() {
+    Map<String, String> parameters = Map.of("annualDrift", "0.08", "annualVolatility", "0.25");
+    StrategySimulationRequestDto request = requestWith(new PriceModelRequestDto("gbm", parameters));
+
+    SimulationConfig config = StrategySimulationMapper.toConfig(request, MODELS);
 
     assertThat(config.startDate()).isEqualTo(TestSimulations.START);
     assertThat(config.days()).isEqualTo(60);
     assertThat(config.paths()).isEqualTo(5);
     assertThat(config.seed()).isEqualTo(7L);
     assertThat(config.initialPrice()).isEqualTo(100.0);
-    assertThat(config.annualDrift()).isEqualTo(0.08);
-    assertThat(config.annualVolatility()).isEqualTo(0.25);
+    assertThat(config.model()).isEqualTo(MODELS.settings("gbm", parameters));
   }
 }

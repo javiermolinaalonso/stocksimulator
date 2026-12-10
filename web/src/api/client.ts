@@ -12,8 +12,14 @@ export type SimulationRequest = Schemas["SimulationRequestDto"];
 export type TickerImportRequest = Schemas["TickerImportRequestDto"];
 export type MarketData = DeepRequired<Schemas["MarketDataDto"]>;
 // openapi-typescript descarta el null de `market` porque el schema lo declara junto a un $ref.
-export type SimulationResponse = Omit<DeepRequired<Schemas["SimulationResponseDto"]>, "market"> & {
+export type GenerationModel = DeepRequired<Schemas["GenerationModelDto"]>;
+// Lo mismo ocurre con `model`, que es null en las acciones reales.
+export type SimulationResponse = Omit<
+  DeepRequired<Schemas["SimulationResponseDto"]>,
+  "market" | "model"
+> & {
   market: MarketData | null;
+  model: GenerationModel | null;
 };
 export type SimulationSummary = DeepRequired<Schemas["SimulationSummaryDto"]>;
 export type AssetSource = SimulationSummary["source"];
@@ -26,6 +32,10 @@ export type StrategyParameter = Omit<
 export type StrategyDescriptor = Omit<DeepRequired<Schemas["StrategyDto"]>, "parameters"> & {
   parameters: StrategyParameter[];
 };
+export type PriceModel = Omit<DeepRequired<Schemas["PriceModelDto"]>, "parameters"> & {
+  parameters: StrategyParameter[];
+};
+export type PriceModelRequest = Schemas["PriceModelRequestDto"];
 export type BacktestRequest = Schemas["BacktestRequestDto"];
 export type BacktestResponse = DeepRequired<Schemas["BacktestResponseDto"]>;
 
@@ -92,6 +102,10 @@ export function getSimulation(id: string): Promise<SimulationResponse> {
 
 export function listStrategies(): Promise<StrategyDescriptor[]> {
   return request<StrategyDescriptor[]>("/api/v1/strategies");
+}
+
+export function listPriceModels(): Promise<PriceModel[]> {
+  return request<PriceModel[]>("/api/v1/price-models");
 }
 
 export function runBacktest(

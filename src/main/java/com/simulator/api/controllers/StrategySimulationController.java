@@ -6,6 +6,8 @@ import com.simulator.api.request.StrategySimulationRequestDto;
 import com.simulator.api.response.StrategyScenarioDetailDto;
 import com.simulator.api.response.StrategySimulationResponseDto;
 import com.simulator.domain.backtest.BacktestSettings;
+import com.simulator.domain.engine.PriceModels;
+import com.simulator.domain.model.SimulationConfig;
 import com.simulator.service.StrategySimulationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -28,8 +30,11 @@ public class StrategySimulationController {
 
   private final StrategySimulationService service;
 
-  public StrategySimulationController(StrategySimulationService service) {
+  private final PriceModels models;
+
+  public StrategySimulationController(StrategySimulationService service, PriceModels models) {
     this.service = service;
+    this.models = models;
   }
 
   @PostMapping
@@ -56,7 +61,7 @@ public class StrategySimulationController {
     BacktestRequestDto strategy = request.strategy();
     return StrategySimulationMapper.toResponse(
         service.run(
-            StrategySimulationMapper.toConfig(request),
+            StrategySimulationMapper.toConfig(request, models),
             strategy.strategyId(),
             parametersOf(strategy),
             settingsOf(strategy)));
@@ -91,13 +96,12 @@ public class StrategySimulationController {
   public StrategyScenarioDetailDto scenario(
       @PathVariable int index, @Valid @RequestBody StrategySimulationRequestDto request) {
     BacktestRequestDto strategy = request.strategy();
+    SimulationConfig config = StrategySimulationMapper.toConfig(request, models);
     return StrategySimulationMapper.toDetail(
         service.scenario(
-            StrategySimulationMapper.toConfig(request),
-            index,
-            strategy.strategyId(),
-            parametersOf(strategy),
-            settingsOf(strategy)));
+            config, index, strategy.strategyId(), parametersOf(strategy), settingsOf(strategy)),
+        config.model(),
+        models);
   }
 
   private static Map<String, String> parametersOf(BacktestRequestDto strategy) {

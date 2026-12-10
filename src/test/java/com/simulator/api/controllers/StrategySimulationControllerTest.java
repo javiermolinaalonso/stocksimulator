@@ -45,11 +45,20 @@ class StrategySimulationControllerTest {
       {"strategyId":"ma-crossover","parameters":{},"initialCapital":10000,"commissionPercent":0}\
       """;
 
+  private static final String MODEL_PARAMETERS =
+      """
+      "annualDrift":"0.08","annualVolatility":"0.25"\
+      """;
+
+  private static final String MODEL =
+      "{\"modelId\":\"gbm\",\"parameters\":{" + MODEL_PARAMETERS + "}}";
+
   private static final String ASSET =
       """
       "startDate":"2026-01-02","days":60,"paths":5,"seed":42,"initialPrice":100.0,\
-      "annualDrift":0.08,"annualVolatility":0.25\
-      """;
+      "model":\
+      """
+          + MODEL;
 
   private static final String BASE_REQUEST = "{" + ASSET + ",\"strategy\":" + STRATEGY + "}";
 
@@ -232,6 +241,25 @@ class StrategySimulationControllerTest {
   }
 
   @Test
+  void omitted_model_parameters_use_the_model_defaults() throws Exception {
+    String defaults =
+        simulateOk(replacing("\"parameters\":{" + MODEL_PARAMETERS + "}", "\"parameters\":{}"));
+
+    assertThat(defaults).isEqualTo(simulateOk(BASE_REQUEST));
+  }
+
+  @ParameterizedTest(name = "scenario {0}")
+  @ValueSource(ints = {0, 1, 2})
+  void scenario_close_equals_the_final_price_of_the_batch(int index) throws Exception {
+    String detail = scenarioOk(index);
+    String summary = simulateOk(BASE_REQUEST);
+
+    Object lastClose = JsonPath.read(detail, "$.candles[-1].close");
+    Object finalPrice = JsonPath.read(summary, "$.scenarios[%d].finalPrice".formatted(index));
+    assertThat(lastClose).isEqualTo(finalPrice);
+  }
+
+  @Test
   void does_not_store_assets() throws Exception {
     int before = storedSimulations();
 
@@ -257,8 +285,8 @@ class StrategySimulationControllerTest {
     // Precio plano: las dos medias coinciden en cada sesión, no hay cruces ni operaciones.
     String flat =
         replacing(
-            "\"annualDrift\":0.08,\"annualVolatility\":0.25",
-            "\"annualDrift\":0,\"annualVolatility\":0");
+            "\"annualDrift\":\"0.08\",\"annualVolatility\":\"0.25\"",
+            "\"annualDrift\":\"0\",\"annualVolatility\":\"0\"");
 
     simulate(flat)
         .andExpect(status().isOk())
@@ -291,13 +319,50 @@ class StrategySimulationControllerTest {
             VALIDATION_FAILED,
             "$.errors",
             startsWith("initialPrice ")),
-        invalid(
+        Arguments.of(
             "negative volatility",
-            "\"annualVolatility\":0.25",
-            "\"annualVolatility\":-0.1",
+            replacing("\"annualVolatility\":\"0.25\"", "\"annualVolatility\":\"-0.1\""),
+            INVALID_PARAMETERS,
+            "$.parameter",
+            equalTo("annualVolatility")),
+        Arguments.of(
+            "volatility above 200 %",
+            replacing("\"annualVolatility\":\"0.25\"", "\"annualVolatility\":\"2.5\""),
+            INVALID_PARAMETERS,
+            "$.parameter",
+            equalTo("annualVolatility")),
+        Arguments.of(
+            "non numeric drift",
+            replacing("\"annualDrift\":\"0.08\"", "\"annualDrift\":\"alto\""),
+            INVALID_PARAMETERS,
+            "$.parameter",
+            equalTo("annualDrift")),
+        Arguments.of(
+            "unknown model parameter",
+            replacing("\"annualDrift\":\"0.08\"", "\"beta\":\"1\""),
+            INVALID_PARAMETERS,
+            "$.parameter",
+            equalTo("beta")),
+        Arguments.of(
+            "unknown model",
+            replacing("\"modelId\":\"gbm\"", "\"modelId\":\"foo\""),
+            "Modelo desconocido",
+            "$.status",
+            equalTo(400)),
+        invalid(
+            "blank model id",
+            "\"modelId\":\"gbm\"",
+            "\"modelId\":\"\"",
             VALIDATION_FAILED,
             "$.errors",
-            startsWith("annualVolatility ")),
+            startsWith("model.modelId ")),
+        invalid(
+            "missing model",
+            "\"initialPrice\":100.0,\"model\":" + MODEL,
+            "\"initialPrice\":100.0",
+            VALIDATION_FAILED,
+            "$.errors",
+            startsWith("model ")),
         invalid(
             "missing strategy",
             ",\"strategy\":" + STRATEGY,
@@ -408,7 +473,7 @@ class StrategySimulationControllerTest {
 
     Map<String, Object> response = JsonPath.read(detail, "$");
     assertThat(response)
-        .containsOnlyKeys("index", "seed", "candles", "metrics", "trades", "indicators");
+        .containsOnlyKeys("index", "seed", "candles", "metrics", "trades", "indicators", "model");
     Map<String, Object> metrics = JsonPath.read(detail, "$.metrics");
     Map<String, Object> row = JsonPath.read(summary, "$.scenarios[%d].metrics".formatted(SCENARIO));
     assertThat(metrics).isEqualTo(row);
@@ -417,6 +482,30 @@ class StrategySimulationControllerTest {
     assertThat(lastClose).isEqualTo(finalPrice);
     List<Object> trades = JsonPath.read(detail, "$.trades");
     assertThat(trades).hasSize((Integer) JsonPath.read(detail, "$.metrics.tradeCount"));
+  }
+
+  @Test
+  void scenario_detail_reports_the_model_of_the_request() throws Exception {
+    scenario(SCENARIO, BASE_REQUEST)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.model.id").value("gbm"))
+        .andExpect(jsonPath("$.model.name").value("Browniano geométrico"))
+        .andExpect(jsonPath("$.model.referenceVolatility").value(0.25))
+        .andExpect(jsonPath("$.model.parameters[0].name").value("annualDrift"))
+        .andExpect(jsonPath("$.model.parameters[0].value").value("0.08"))
+        .andExpect(jsonPath("$.model.parameters[1].name").value("annualVolatility"))
+        .andExpect(jsonPath("$.model.parameters[1].value").value("0.25"));
+  }
+
+  @Test
+  void scenario_detail_model_follows_the_requested_volatility() throws Exception {
+    String request =
+        BASE_REQUEST.replace("\"annualVolatility\":\"0.25\"", "\"annualVolatility\":\"0.4\"");
+
+    scenario(SCENARIO, request)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.model.referenceVolatility").value(0.4))
+        .andExpect(jsonPath("$.model.parameters[1].value").value("0.4"));
   }
 
   @Test

@@ -73,7 +73,8 @@ class TickerImportControllerTest {
     String request =
         """
         {"ticker":"%s","startDate":"2026-01-02","days":5,"paths":1,"seed":7,\
-        "initialPrice":100.0,"annualDrift":0.08,"annualVolatility":0.25}
+        "initialPrice":100.0,"model":{"modelId":"gbm",\
+        "parameters":{"annualDrift":"0.08","annualVolatility":"0.25"}}}
         """
             .formatted(ticker);
     return createdId(
@@ -104,8 +105,9 @@ class TickerImportControllerTest {
         .andExpect(jsonPath("$.days").value(4))
         .andExpect(jsonPath("$.startDate").value("2025-01-02"))
         .andExpect(jsonPath("$.seed").value(0))
-        .andExpect(jsonPath("$.annualDrift").value(0.0))
-        .andExpect(jsonPath("$.annualVolatility").value(0.0))
+        .andExpect(jsonPath("$.model").value(Matchers.nullValue()))
+        .andExpect(jsonPath("$.annualDrift").doesNotExist())
+        .andExpect(jsonPath("$.annualVolatility").doesNotExist())
         .andExpect(jsonPath("$.paths[0].candles[0].date").value("2025-01-02"))
         .andExpect(jsonPath("$.paths[0].candles[0].open").value(100.0))
         .andExpect(jsonPath("$.paths[0].candles[0].high").value(110.0))
@@ -146,12 +148,14 @@ class TickerImportControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.source").value("TWELVE_DATA"))
         .andExpect(jsonPath("$.market.symbol").value("LIST"))
-        .andExpect(jsonPath("$.market.name").value(TestMarketData.NAME));
+        .andExpect(jsonPath("$.market.name").value(TestMarketData.NAME))
+        .andExpect(jsonPath("$.model").value(Matchers.nullValue()));
     mockMvc
         .perform(get(SIMULATIONS + "/{id}", generatedId))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.source").value("SIMULATED"))
-        .andExpect(jsonPath("$.market").value(Matchers.nullValue()));
+        .andExpect(jsonPath("$.market").value(Matchers.nullValue()))
+        .andExpect(jsonPath("$.model.id").value("gbm"));
   }
 
   @Test
