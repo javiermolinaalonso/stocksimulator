@@ -25,12 +25,18 @@ public final class BacktestEngine {
       throw new IllegalArgumentException("strategy must return one signal per candle");
     }
     Portfolio portfolio = new Portfolio(settings);
-    List<Double> equityCurve = new ArrayList<>(candles.size());
+    // Mismo Portfolio que la estrategia con un BUY en cada apertura: sin fórmula de compra propia.
+    Portfolio dca = new Portfolio(settings);
+    List<Double> unitValues = new ArrayList<>(candles.size());
+    double uninvestedCash = 0.0;
     int last = candles.size() - 1;
     for (int t = 0; t <= last; t++) {
       Candle candle = candles.get(t);
       // El abono entra antes de las órdenes: un BUY de esta apertura ya puede invertirlo.
-      portfolio.deposit(settings.contributionOn(candles, t), candle.open());
+      double contribution = settings.contributionOn(candles, t);
+      portfolio.deposit(contribution, candle.open());
+      dca.deposit(contribution, candle.open());
+      dca.buy(candle.date(), candle.open());
       // La señal de t − 1 se decide con su cierre: la primera ejecución posible es esta apertura.
       if (t > 0) {
         execute(portfolio, signals.get(t - 1), candle.date(), candle.open());
@@ -38,14 +44,21 @@ public final class BacktestEngine {
       // La señal de la última vela no tiene apertura siguiente; lo que quede abierto se liquida al
       // cierre para que la equity final sea efectivo neto de comisión.
       if (t == last) {
+        uninvestedCash = portfolio.cash();
         portfolio.closeAtEnd(candle.date(), candle.close());
+        dca.closeAtEnd(candle.date(), candle.close());
       }
-      equityCurve.add(portfolio.equity(candle.close()));
+      unitValues.add(portfolio.unitValue(candle.close()));
     }
     List<Trade> trades = portfolio.trades();
+    double lastClose = candles.getLast().close();
+    AccountHistory history =
+        new AccountHistory(
+            unitValues, portfolio.equity(lastClose), portfolio.contributed(), uninvestedCash);
     return new BacktestResult(
         trades,
-        BacktestMetricsCalculator.calculate(candles, trades, equityCurve, settings),
+        BacktestMetricsCalculator.calculate(
+            candles, trades, history, dca.equity(lastClose), settings),
         evaluation.indicators());
   }
 

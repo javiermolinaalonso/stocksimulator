@@ -10,7 +10,10 @@ public record BacktestMetrics(
     double buyAndHoldReturn,
     int tradeCount,
     int winningTrades,
-    double maxDrawdown) {
+    double maxDrawdown,
+    double contributedCapital,
+    double uninvestedCash,
+    double dcaFinalCapital) {
 
   private static final double PERCENT = 100.0;
 
@@ -23,5 +26,17 @@ public record BacktestMetrics(
 
   public double excessReturnPoints() {
     return (totalReturn - buyAndHoldReturn) * PERCENT;
+  }
+
+  public double profit() {
+    return finalCapital - contributedCapital;
+  }
+
+  public double dcaReturn() {
+    return dcaFinalCapital / contributedCapital - 1.0;
+  }
+
+  public double dcaDifference() {
+    return finalCapital - dcaFinalCapital;
   }
 }

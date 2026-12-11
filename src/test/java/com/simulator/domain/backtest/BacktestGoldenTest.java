@@ -193,6 +193,18 @@ class BacktestGoldenTest {
   }
 
   @Test
+  void contribution_metrics_without_contributions_match_the_golden() {
+    for (List<Candle> candles : PATHS) {
+      BacktestMetrics metrics = run(candles, new BacktestSettings(CAPITAL, COMMISSION)).metrics();
+
+      assertThat(metrics.contributedCapital()).isEqualTo(10_000.0);
+      assertThat(metrics.dcaReturn()).isEqualTo(metrics.buyAndHoldReturn());
+      // El guion termina con posición abierta: no queda efectivo antes del cierre forzoso.
+      assertThat(metrics.uninvestedCash()).isZero();
+    }
+  }
+
+  @Test
   void explicit_zero_contribution_matches_the_golden() {
     for (List<Candle> candles : PATHS) {
       assertThat(run(candles, new BacktestSettings(CAPITAL, COMMISSION, 0.0)))

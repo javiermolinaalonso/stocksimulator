@@ -22,10 +22,20 @@ class BacktestMapperTest {
 
   // Rentabilidad 25,2475… % frente a un buy & hold 35 puntos mejor: ejercita redondeo y signo.
   private static final BacktestMetrics METRICS =
-      new BacktestMetrics(10_000.0, 12_524.752475, 0.2524752475, 0.6024752475, 2, 1, 1.0 / 3.0);
+      new BacktestMetrics(
+          10_000.0,
+          12_524.752475,
+          0.2524752475,
+          0.6024752475,
+          2,
+          1,
+          1.0 / 3.0,
+          10_000.0,
+          0.0,
+          16_024.752475);
 
   private static final BacktestMetrics NO_TRADES =
-      new BacktestMetrics(10_000.0, 10_000.0, 0.0, 0.1, 0, 0, 0.0);
+      new BacktestMetrics(10_000.0, 10_000.0, 0.0, 0.1, 0, 0, 0.0, 10_000.0, 10_000.0, 11_000.0);
 
   private static final Trade WINNER =
       new Trade(

@@ -383,4 +383,128 @@ class BacktestEngineTest {
 
     assertThat(runMonthly(script, CAPITAL, 1000.0)).isEqualTo(runMonthly(script, CAPITAL, 1000.0));
   }
+
+  private BacktestMetrics monthlyMetrics(String script, double capital, double contribution) {
+    return runMonthly(script, capital, contribution).metrics();
+  }
+
+  @Test
+  void drawdown_uses_the_time_weighted_index_not_the_deposits() {
+    // La equity bruta (2000, 2600, 2800) nunca cae; el índice por participación cae 20 %.
+    assertThat(monthlyMetrics(monthlyScript(0), CAPITAL, 1000.0).maxDrawdown())
+        .isCloseTo(0.2, withinPercentage(REL_PERCENT));
+  }
+
+  @Test
+  void reports_contributed_capital_profit_and_return() {
+    BacktestMetrics metrics = monthlyMetrics(monthlyScript(0), CAPITAL, 1000.0);
+
+    assertThat(metrics.contributedCapital()).isCloseTo(3000.0, withinPercentage(REL_PERCENT));
+    assertThat(metrics.finalCapital()).isCloseTo(2800.0, withinPercentage(REL_PERCENT));
+    assertThat(metrics.profit()).isCloseTo(-200.0, withinPercentage(REL_PERCENT));
+    assertThat(metrics.totalReturn()).isCloseTo(-200.0 / 3000.0, withinPercentage(REL_PERCENT));
+  }
+
+  @Test
+  void uninvested_cash_is_the_idle_cash_at_the_last_close() {
+    // El abono de la sesión 30 no se invirtió.
+    assertThat(monthlyMetrics(monthlyScript(0), CAPITAL, 1000.0).uninvestedCash())
+        .isCloseTo(1000.0, withinPercentage(REL_PERCENT));
+  }
+
+  @Test
+  void uninvested_cash_is_zero_when_every_contribution_was_invested() {
+    assertThat(monthlyMetrics(monthlyScript(0, 29), CAPITAL, 1000.0).uninvestedCash()).isZero();
+  }
+
+  @Test
+  void uninvested_cash_includes_proceeds_of_a_sale() {
+    char[] signals = monthlyScript(0).toCharArray();
+    signals[1] = 'S';
+
+    assertThat(monthlyMetrics(new String(signals), CAPITAL, 1000.0).uninvestedCash())
+        .isCloseTo(3000.0, withinPercentage(REL_PERCENT));
+  }
+
+  @Test
+  void uninvested_cash_is_the_initial_capital_without_signals_or_contributions() {
+    assertThat(run("......", 0.0).metrics().uninvestedCash()).isEqualTo(CAPITAL);
+  }
+
+  @Test
+  void dca_buys_each_contribution_at_its_session_open() {
+    // 200 acciones a 10 en la sesión 0 (capital + primer abono) y 125 a 8 en la 30.
+    BacktestMetrics metrics = monthlyMetrics(monthlyScript(0), CAPITAL, 1000.0);
+
+    assertThat(metrics.dcaFinalCapital()).isCloseTo(325.0 * 9.0, withinPercentage(REL_PERCENT));
+    assertThat(metrics.dcaReturn()).isCloseTo(-0.025, withinPercentage(REL_PERCENT));
+    assertThat(metrics.dcaDifference()).isCloseTo(-125.0, withinPercentage(REL_PERCENT));
+  }
+
+  @Test
+  void dca_ignores_the_strategy_signals() {
+    assertThat(monthlyMetrics(monthlyScript(), CAPITAL, 1000.0).dcaFinalCapital())
+        .isCloseTo(2925.0, withinPercentage(REL_PERCENT));
+  }
+
+  @Test
+  void dca_pays_commission_like_the_strategy() {
+    BacktestResult result =
+        engine.run(
+            MONTHLY,
+            ScriptedStrategy.of(monthlyScript(0)),
+            ScriptedStrategy.PARAMETERS,
+            new BacktestSettings(CAPITAL, 1.0, 1000.0));
+
+    // 2000 / 10.1 + 1000 / 8.08 acciones, liquidadas a 9 con 1 % de comisión.
+    assertThat(result.metrics().dcaFinalCapital())
+        .isCloseTo(321.78217821782175 * 9.0 * 0.99, withinPercentage(REL_PERCENT));
+  }
+
+  @Test
+  void buy_and_hold_invests_the_contributed_capital_at_the_first_open() {
+    assertThat(monthlyMetrics(monthlyScript(0), CAPITAL, 1000.0).buyAndHoldReturn())
+        .isCloseTo(-0.1, withinPercentage(REL_PERCENT));
+  }
+
+  @Test
+  void zero_initial_capital_reports_finite_metrics() {
+    BacktestMetrics metrics = monthlyMetrics(monthlyScript(0), 0.0, 500.0);
+
+    assertThat(metrics.contributedCapital()).isCloseTo(1000.0, withinPercentage(REL_PERCENT));
+    assertThat(metrics.finalCapital()).isCloseTo(950.0, withinPercentage(REL_PERCENT));
+    assertThat(metrics.totalReturn()).isCloseTo(-0.05, withinPercentage(REL_PERCENT));
+    assertThat(metrics.maxDrawdown()).isCloseTo(0.2, withinPercentage(REL_PERCENT));
+    assertThat(metrics.uninvestedCash()).isCloseTo(500.0, withinPercentage(REL_PERCENT));
+    assertThat(metrics.buyAndHoldReturn()).isCloseTo(-0.1, withinPercentage(REL_PERCENT));
+    assertThat(metrics.dcaFinalCapital()).isCloseTo(1012.5, withinPercentage(REL_PERCENT));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"......", ".B....", ".B.S..", ".BSBS.", "B.....", "S.S.S."})
+  void dca_equals_buy_and_hold_without_contributions(String script) {
+    BacktestMetrics metrics = run(script, 0.1).metrics();
+
+    assertThat(metrics.dcaReturn()).isEqualTo(metrics.buyAndHoldReturn());
+    assertThat(metrics.contributedCapital()).isEqualTo(metrics.initialCapital());
+  }
+
+  @Test
+  void dca_equals_buy_and_hold_on_simulated_paths() {
+    for (List<Candle> candles : TestCandles.simulated(3, 504)) {
+      BacktestMetrics metrics =
+          run(candles, ScriptedStrategy.of(scriptWith(504, 20, 200, 400)), 0.1).metrics();
+
+      assertThat(metrics.dcaReturn()).isEqualTo(metrics.buyAndHoldReturn());
+      assertThat(metrics.contributedCapital()).isEqualTo(metrics.initialCapital());
+    }
+  }
+
+  @Test
+  void metrics_with_contributions_are_deterministic() {
+    String script = monthlyScript(0, 29);
+
+    assertThat(runMonthly(script, CAPITAL, 1000.0)).isEqualTo(runMonthly(script, CAPITAL, 1000.0));
+    assertThat(monthlyMetrics(script, 0.0, 500.0)).isEqualTo(monthlyMetrics(script, 0.0, 500.0));
+  }
 }
