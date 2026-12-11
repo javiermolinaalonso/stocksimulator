@@ -173,8 +173,8 @@ class StrategySimulationControllerTest {
     Map<String, Object> response = JsonPath.read(body, "$");
     assertThat(response).containsOnlyKeys("scenarioCount", "summary", "histogram", "scenarios");
     Map<String, Object> summary = JsonPath.read(body, "$.summary");
-    assertThat(summary)
-        .containsOnlyKeys(
+    assertThat(summary.keySet())
+        .containsExactly(
             "totalReturnPercent",
             "buyAndHoldReturnPercent",
             "excessReturnPoints",
@@ -182,7 +182,14 @@ class StrategySimulationControllerTest {
             "tradeCount",
             "winRatePercent",
             "profitablePercent",
-            "beatBuyAndHoldPercent");
+            "beatBuyAndHoldPercent",
+            "contributedCapital",
+            "finalCapital",
+            "profit",
+            "dcaReturnPercent",
+            "dcaDifference",
+            "uninvestedCash",
+            "beatDcaPercent");
     Map<String, Object> distribution = JsonPath.read(body, "$.summary.totalReturnPercent");
     assertThat(distribution).containsOnlyKeys("mean", "median", "p5", "p95", "worst", "best");
     List<Map<String, Object>> bins = JsonPath.read(body, "$.histogram");
@@ -195,6 +202,23 @@ class StrategySimulationControllerTest {
     assertThat(scenarios)
         .allSatisfy(scenario ->
             assertThat(scenario).containsOnlyKeys("index", "seed", "finalPrice", "metrics"));
+  }
+
+  @Test
+  void without_contribution_summary_dca_equals_buy_and_hold() throws Exception {
+    String body = simulateOk(BASE_REQUEST);
+
+    Map<String, Object> dca = JsonPath.read(body, "$.summary.dcaReturnPercent");
+    Map<String, Object> buyAndHold = JsonPath.read(body, "$.summary.buyAndHoldReturnPercent");
+    assertThat(dca).isEqualTo(buyAndHold);
+  }
+
+  @Test
+  void beat_dca_percent_is_a_percentage() throws Exception {
+    String body = simulateOk(BASE_REQUEST);
+
+    double beatDca = JsonPath.read(body, "$.summary.beatDcaPercent");
+    assertThat(beatDca).isBetween(0.0, 100.0);
   }
 
   @Test

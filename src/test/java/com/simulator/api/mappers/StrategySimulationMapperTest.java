@@ -93,6 +93,25 @@ class StrategySimulationMapperTest {
   }
 
   @Test
+  void maps_contribution_distributions() {
+    StrategySimulationSummaryDto summary = map(FOUR).summary();
+
+    assertThat(summary.contributedCapital())
+        .isEqualTo(new DistributionDto(10000.0, 10000.0, 10000.0, 10000.0, 10000.0, 10000.0));
+    assertThat(summary.finalCapital())
+        .isEqualTo(new DistributionDto(10625.0, 10500.0, 9575.0, 11850.0, 9500.0, 12000.0));
+    assertThat(summary.profit())
+        .isEqualTo(new DistributionDto(625.0, 500.0, -425.0, 1850.0, -500.0, 2000.0));
+    assertThat(summary.dcaReturnPercent())
+        .isEqualTo(new DistributionDto(6.0, 3.5, -2.25, 17.75, -3.0, 20.0));
+    assertThat(summary.dcaDifference())
+        .isEqualTo(new DistributionDto(25.0, 150.0, -595.0, 470.0, -700.0, 500.0));
+    assertThat(summary.uninvestedCash())
+        .isEqualTo(new DistributionDto(4875.0, 4750.0, 0.0, 9925.0, 0.0, 10000.0));
+    assertThat(summary.beatDcaPercent()).isEqualTo(50.0);
+  }
+
+  @Test
   void single_scenario_statistics_equal_its_value() {
     StrategySimulationSummaryDto summary = map(List.of(M1)).summary();
 

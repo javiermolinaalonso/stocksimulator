@@ -824,6 +824,24 @@
             "type": "number",
             "format": "double",
             "description": "Percent of scenarios beating buy and hold"
+          },
+          "contributedCapital": {
+            "$ref": "#/components/schemas/DistributionDto"
+          },
+          "finalCapital": { "$ref": "#/components/schemas/DistributionDto" },
+          "profit": { "$ref": "#/components/schemas/DistributionDto" },
+          "dcaReturnPercent": {
+            "$ref": "#/components/schemas/DistributionDto"
+          },
+          "dcaDifference": {
+            "$ref": "#/components/schemas/DistributionDto",
+            "description": "Strategy final value minus DCA final value"
+          },
+          "uninvestedCash": { "$ref": "#/components/schemas/DistributionDto" },
+          "beatDcaPercent": {
+            "type": "number",
+            "format": "double",
+            "description": "Percent of scenarios ending above DCA"
           }
         }
       },

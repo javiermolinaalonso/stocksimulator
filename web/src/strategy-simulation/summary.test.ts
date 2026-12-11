@@ -33,6 +33,13 @@ const SUMMARY: StrategySimulationSummary = {
   winRatePercent: distribution(50, 50, 5, 95, 0, 100),
   profitablePercent: 50,
   beatBuyAndHoldPercent: 50,
+  contributedCapital: constant(10000),
+  finalCapital: distribution(10625, 10500, 9575, 11850, 9500, 12000),
+  profit: distribution(625, 500, -425, 1850, -500, 2000),
+  dcaReturnPercent: distribution(6, 3.5, -2.25, 17.75, -3, 20),
+  dcaDifference: distribution(25, 150, -595, 470, -700, 500),
+  uninvestedCash: distribution(4875, 4750, 0, 9925, 0, 10000),
+  beatDcaPercent: 50,
 };
 
 function bin(
@@ -108,6 +115,13 @@ describe("summaryRows", () => {
       winRatePercent: constant(100),
       profitablePercent: 100,
       beatBuyAndHoldPercent: 100,
+      contributedCapital: constant(10000),
+      finalCapital: constant(11250),
+      profit: constant(1250),
+      dcaReturnPercent: constant(-3),
+      dcaDifference: constant(1550),
+      uninvestedCash: constant(0),
+      beatDcaPercent: 100,
     };
 
     expect(summaryRows(single).map((row) => row.values)).toEqual([
