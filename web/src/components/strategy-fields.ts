@@ -24,27 +24,33 @@ export interface StrategyFields {
   setDisabled(disabled: boolean): void;
 }
 
-type CommonValues = Pick<BacktestFormValues, "initialCapital" | "commissionPercent">;
+type CommonValues = Pick<
+  BacktestFormValues,
+  "initialCapital" | "monthlyContribution" | "commissionPercent"
+>;
 
 const COMMON_FIELDS = {
   initialCapital: "Capital inicial",
+  monthlyContribution: "Aportación mensual",
   commissionPercent: "Comisión (%)",
 } as const;
 
 const commonFields: ExtraFields<StrategyDescriptor, CommonValues> = {
   defaults(strategy) {
-    const { initialCapital, commissionPercent } = defaultFormValues(strategy);
-    return { initialCapital, commissionPercent };
+    const { initialCapital, monthlyContribution, commissionPercent } = defaultFormValues(strategy);
+    return { initialCapital, monthlyContribution, commissionPercent };
   },
   html(values, idPrefix) {
     return [
-      commonField(idPrefix, "initialCapital", values.initialCapital, "0.01"),
+      commonField(idPrefix, "initialCapital", values.initialCapital, "0.01", "0"),
+      commonField(idPrefix, "monthlyContribution", values.monthlyContribution, "0.01", "0"),
       commonField(idPrefix, "commissionPercent", values.commissionPercent, "0.01", "0", "5"),
     ].join("");
   },
   read(control) {
     return {
       initialCapital: toNumber(control("initialCapital").value),
+      monthlyContribution: toNumber(control("monthlyContribution").value),
       commissionPercent: toNumber(control("commissionPercent").value),
     };
   },

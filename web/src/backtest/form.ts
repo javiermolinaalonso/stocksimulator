@@ -8,12 +8,14 @@ import {
 export interface BacktestFormValues {
   parameters: Record<string, string>;
   initialCapital: number;
+  monthlyContribution: number;
   commissionPercent: number;
 }
 
 export type FormErrors = Record<string, string>;
 
 const DEFAULT_CAPITAL = 10000;
+const DEFAULT_CONTRIBUTION = 0;
 const DEFAULT_COMMISSION = 0;
 const MAX_COMMISSION = 5;
 
@@ -21,6 +23,7 @@ export function defaultFormValues(strategy: StrategyDescriptor): BacktestFormVal
   return {
     parameters: defaultDisplayValues(strategy.parameters),
     initialCapital: DEFAULT_CAPITAL,
+    monthlyContribution: DEFAULT_CONTRIBUTION,
     commissionPercent: DEFAULT_COMMISSION,
   };
 }
@@ -33,8 +36,22 @@ export function validateForm(strategy: StrategyDescriptor, values: BacktestFormV
       errors[parameter.name] = message;
     }
   }
-  if (!Number.isFinite(values.initialCapital) || values.initialCapital <= 0) {
-    errors["initialCapital"] = "El capital inicial debe ser mayor que 0";
+  const capitalValid = Number.isFinite(values.initialCapital) && values.initialCapital >= 0;
+  const contributionValid =
+    Number.isFinite(values.monthlyContribution) && values.monthlyContribution >= 0;
+  if (!capitalValid) {
+    errors["initialCapital"] = "El capital inicial debe ser 0 o mayor";
+  }
+  if (!contributionValid) {
+    errors["monthlyContribution"] = "La aportación mensual debe ser 0 o mayor";
+  }
+  if (
+    capitalValid &&
+    contributionValid &&
+    values.initialCapital === 0 &&
+    values.monthlyContribution === 0
+  ) {
+    errors["initialCapital"] = "El capital inicial y la aportación mensual no pueden ser ambos 0";
   }
   const commission = values.commissionPercent;
   if (!Number.isFinite(commission) || commission < 0 || commission > MAX_COMMISSION) {
@@ -48,6 +65,7 @@ export function toBacktestRequest(strategyId: string, values: BacktestFormValues
     strategyId,
     parameters: { ...values.parameters },
     initialCapital: values.initialCapital,
+    monthlyContribution: values.monthlyContribution,
     commissionPercent: values.commissionPercent,
   };
 }

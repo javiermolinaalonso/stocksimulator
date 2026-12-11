@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, type PriceModel, type PriceModelRequest } from "../api/client";
 import { ASSET_DEFAULTS, type AssetParameters } from "../asset/params";
-import type { BacktestFormValues } from "../backtest/form";
+import { type BacktestFormValues, toBacktestRequest } from "../backtest/form";
 import { assetFieldsMarkup } from "../components/asset-fields";
+import { formatPrice } from "../format";
 import {
   STRATEGY_SIMULATION_DEFAULTS,
   configSummary,
@@ -59,6 +60,7 @@ function strategyValues(overrides: Partial<BacktestFormValues> = {}): BacktestFo
   return {
     parameters: { maType: "SMA", shortWindow: "7", longWindow: "21" },
     initialCapital: 10000,
+    monthlyContribution: 0,
     commissionPercent: 0,
     ...overrides,
   };
@@ -117,9 +119,17 @@ describe("toSimulationConfig", () => {
         strategyId: "ma-crossover",
         parameters: { maType: "SMA", shortWindow: "7", longWindow: "21" },
         initialCapital: 10000,
+        monthlyContribution: 0,
         commissionPercent: 0,
       },
     });
+  });
+
+  it("builds the strategy block with toBacktestRequest, contribution included", () => {
+    const values = strategyValues({ initialCapital: 0, monthlyContribution: 250.5 });
+
+    expect(build(values).strategy).toEqual(toBacktestRequest(STRATEGY_ID, values));
+    expect(build(values).strategy.monthlyContribution).toBe(250.5);
   });
 
   it("does not send drift or volatility at the top level", () => {
@@ -162,6 +172,7 @@ describe("configSummary", () => {
       { label: "Estrategia", value: "Cruce de medias" },
       { label: "Parámetros", value: "SMA · 7 · 21" },
       { label: "Capital", value: "10.000,00" },
+      { label: "Aportación mensual", value: formatPrice(0) },
       { label: "Comisión", value: "0 %" },
     ]);
   });
@@ -178,6 +189,7 @@ describe("configSummary", () => {
       "Estrategia",
       "Parámetros",
       "Capital",
+      "Aportación mensual",
       "Comisión",
     ]);
   });
@@ -197,6 +209,21 @@ describe("configSummary", () => {
     expect(configSummary(request, STRATEGY_NAME, GBM, SEED)).toContainEqual({
       label: "Parámetros",
       value: "21 · 7 · EMA",
+    });
+  });
+
+  it("shows the monthly contribution formatted as money right after the capital", () => {
+    const rows = configSummary(
+      build(strategyValues({ monthlyContribution: 1234.5 })),
+      STRATEGY_NAME,
+      GBM,
+      SEED,
+    );
+    const capital = rows.findIndex((row) => row.label === "Capital");
+
+    expect(rows[capital + 1]).toEqual({
+      label: "Aportación mensual",
+      value: formatPrice(1234.5),
     });
   });
 
