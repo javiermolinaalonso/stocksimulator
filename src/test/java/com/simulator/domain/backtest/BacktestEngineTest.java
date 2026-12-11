@@ -26,7 +26,18 @@ class BacktestEngineTest {
   private static final List<Candle> BASE =
       TestCandles.of(new double[][] {{10, 10}, {10, 11}, {12, 13}, {13, 14}, {15, 15}, {15, 16}});
 
+  // Sesiones 0-29 planas a 10, la 30 (2026-02-01, primera de febrero) cae a 8 y la 31 sube a 9.
+  private static final List<Candle> MONTHLY = monthlyCandles();
+
   private final BacktestEngine engine = new BacktestEngine();
+
+  private static List<Candle> monthlyCandles() {
+    double[][] openClose = new double[32][];
+    Arrays.fill(openClose, new double[] {10, 10});
+    openClose[30] = new double[] {8, 8};
+    openClose[31] = new double[] {8, 9};
+    return TestCandles.of(openClose);
+  }
 
   private BacktestResult run(String script, double commissionPercent) {
     return run(BASE, ScriptedStrategy.of(script), commissionPercent);
@@ -267,5 +278,109 @@ class BacktestEngineTest {
   void rejects_empty_candles() {
     assertThatThrownBy(() -> run(List.of(), ScriptedStrategy.of(""), 0.0))
         .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  private BacktestResult runMonthly(String script, double capital, double contribution) {
+    return engine.run(
+        MONTHLY,
+        ScriptedStrategy.of(script),
+        ScriptedStrategy.PARAMETERS,
+        new BacktestSettings(capital, 0.0, contribution));
+  }
+
+  // 32 sesiones: BUY en la 29 se ejecuta al open de la 30 (2026-02-01), primera sesión de febrero.
+  private static String monthlyScript(int... buyOrSellAt) {
+    return scriptWith(MONTHLY.size(), buyOrSellAt);
+  }
+
+  private static String scriptWith(int length, int... buyAt) {
+    char[] signals = new char[length];
+    Arrays.fill(signals, '.');
+    for (int index : buyAt) {
+      signals[index] = 'B';
+    }
+    return new String(signals);
+  }
+
+  @Test
+  void credits_the_contribution_before_the_session_orders() {
+    BacktestResult result = runMonthly(monthlyScript(29), CAPITAL, 1000.0);
+
+    Trade trade = result.trades().getFirst();
+    assertThat(trade.entryDate()).isEqualTo(MONTHLY.get(30).date());
+    assertThat(trade.entryPrice()).isEqualTo(8.0);
+    assertThat(trade.shares()).isCloseTo(375.0, withinPercentage(REL_PERCENT));
+    assertThat(result.metrics().finalCapital()).isCloseTo(3375.0, withinPercentage(REL_PERCENT));
+  }
+
+  @Test
+  void buy_invests_the_accumulated_contributions() {
+    BacktestResult result = runMonthly(monthlyScript(29), CAPITAL, 1000.0);
+
+    assertThat(result.trades()).hasSize(1);
+    assertThat(result.trades().getFirst().entryCapital())
+        .isCloseTo(3000.0, withinPercentage(REL_PERCENT));
+  }
+
+  @Test
+  void sell_leaves_later_contributions_as_cash_until_the_next_buy() {
+    char[] signals = monthlyScript(0).toCharArray();
+    signals[1] = 'S';
+
+    BacktestResult result = runMonthly(new String(signals), CAPITAL, 1000.0);
+
+    assertThat(result.trades()).hasSize(1);
+    Trade trade = result.trades().getFirst();
+    assertThat(trade.shares()).isCloseTo(200.0, withinPercentage(REL_PERCENT));
+    assertThat(trade.exitCapital()).isCloseTo(2000.0, withinPercentage(REL_PERCENT));
+    assertThat(trade.closedAtEnd()).isFalse();
+    assertThat(result.metrics().finalCapital()).isCloseTo(3000.0, withinPercentage(REL_PERCENT));
+  }
+
+  @Test
+  void buy_with_an_open_position_tops_it_up() {
+    BacktestResult result = runMonthly(monthlyScript(0, 29), CAPITAL, 1000.0);
+
+    assertThat(result.trades()).hasSize(1);
+    Trade trade = result.trades().getFirst();
+    assertThat(trade.entryDate()).isEqualTo(MONTHLY.get(1).date());
+    assertThat(trade.shares()).isCloseTo(325.0, withinPercentage(REL_PERCENT));
+    assertThat(trade.entryCapital()).isCloseTo(3000.0, withinPercentage(REL_PERCENT));
+    assertThat(trade.entryPrice()).isCloseTo(3000.0 / 325.0, withinPercentage(REL_PERCENT));
+    assertThat(trade.exitCapital()).isCloseTo(2925.0, withinPercentage(REL_PERCENT));
+    assertThat(trade.closedAtEnd()).isTrue();
+  }
+
+  @Test
+  void zero_initial_capital_buys_with_the_first_contribution() {
+    BacktestResult result = runMonthly(monthlyScript(0), 0.0, 500.0);
+
+    assertThat(result.trades()).hasSize(1);
+    Trade trade = result.trades().getFirst();
+    assertThat(trade.entryDate()).isEqualTo(MONTHLY.get(1).date());
+    assertThat(trade.shares()).isCloseTo(50.0, withinPercentage(REL_PERCENT));
+    // La aportación de febrero queda en efectivo: 50 x 9 + 500.
+    assertThat(result.metrics().finalCapital()).isCloseTo(950.0, withinPercentage(REL_PERCENT));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {".B....", ".B.S..", ".BSBS.", "....B.", ".BBSS.", "S.S.S.", "B....."})
+  void zero_contribution_matches_two_argument_settings(String script) {
+    BacktestResult twoArguments = run(script, 0.1);
+    BacktestResult explicitZero =
+        engine.run(
+            BASE,
+            ScriptedStrategy.of(script),
+            ScriptedStrategy.PARAMETERS,
+            new BacktestSettings(CAPITAL, 0.1, 0.0));
+
+    assertThat(explicitZero).isEqualTo(twoArguments);
+  }
+
+  @Test
+  void contributions_are_deterministic() {
+    String script = monthlyScript(0, 29);
+
+    assertThat(runMonthly(script, CAPITAL, 1000.0)).isEqualTo(runMonthly(script, CAPITAL, 1000.0));
   }
 }
