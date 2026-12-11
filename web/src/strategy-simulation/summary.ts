@@ -4,7 +4,7 @@ import type {
   StrategySimulationSummary,
 } from "../api/client";
 import { formatMagnitude, formatPoints } from "../backtest/presentation";
-import { formatPercent, trendClass } from "../format";
+import { formatPercent, formatPrice, trendClass } from "../format";
 
 export const SUMMARY_COLUMNS: readonly string[] = [
   "Media",
@@ -65,6 +65,12 @@ export function summaryRows(summary: StrategySimulationSummary): SummaryRow[] {
     row("Máximo drawdown", summary.maxDrawdownPercent, formatMagnitude),
     row("Nº de operaciones", summary.tradeCount, formatCount),
     row("% ganadoras", summary.winRatePercent, formatMagnitude),
+    row("Aportado", summary.contributedCapital, formatPrice),
+    row("Capital final", summary.finalCapital, formatPrice),
+    row("Ganancia", summary.profit, formatPrice),
+    row("Rentabilidad DCA", summary.dcaReturnPercent, formatPercent),
+    row("Diferencia vs DCA", summary.dcaDifference, formatPrice),
+    row("Efectivo sin invertir", summary.uninvestedCash, formatPrice),
   ];
 }
 
@@ -87,6 +93,7 @@ export function kpis(summary: StrategySimulationSummary): Kpi[] {
       value: formatMagnitude(summary.maxDrawdownPercent.mean),
       trend: "flat",
     },
+    { label: "Baten al DCA", value: formatMagnitude(summary.beatDcaPercent), trend: "flat" },
   ];
 }
 

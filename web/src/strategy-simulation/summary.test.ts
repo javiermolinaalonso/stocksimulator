@@ -4,6 +4,7 @@ import type {
   StrategySimulationResponse,
   StrategySimulationSummary,
 } from "../api/client";
+import { formatPrice } from "../format";
 import { SUMMARY_COLUMNS, histogramBars, kpis, summaryRows } from "./summary";
 
 type HistogramBin = StrategySimulationResponse["histogram"][number];
@@ -51,6 +52,14 @@ function bin(
   return { lowerPercent, upperPercent, count, profitableCount };
 }
 
+function money(values: number[]): string[] {
+  return values.map(formatPrice);
+}
+
+function sameMoney(value: number): string[] {
+  return money(Array<number>(6).fill(value));
+}
+
 const DASHES = ["—", "—", "—", "—", "—", "—"];
 
 describe("SUMMARY_COLUMNS", () => {
@@ -60,7 +69,7 @@ describe("SUMMARY_COLUMNS", () => {
 });
 
 describe("summaryRows", () => {
-  it("lists the six metrics in order", () => {
+  it("lists the twelve metrics in order", () => {
     expect(summaryRows(SUMMARY).map((row) => row.label)).toEqual([
       "Rentabilidad estrategia",
       "Buy & hold",
@@ -68,6 +77,12 @@ describe("summaryRows", () => {
       "Máximo drawdown",
       "Nº de operaciones",
       "% ganadoras",
+      "Aportado",
+      "Capital final",
+      "Ganancia",
+      "Rentabilidad DCA",
+      "Diferencia vs DCA",
+      "Efectivo sin invertir",
     ]);
   });
 
@@ -84,6 +99,12 @@ describe("summaryRows", () => {
     ["Máximo drawdown", ["6.25 %", "6.50 %", "0.75 %", "11.40 %", "12.00 %", "0.00 %"]],
     ["Nº de operaciones", ["1.50", "1.50", "0.15", "2.85", "0", "3"]],
     ["% ganadoras", ["50.00 %", "50.00 %", "5.00 %", "95.00 %", "0.00 %", "100.00 %"]],
+    ["Aportado", sameMoney(10000)],
+    ["Capital final", money([10625, 10500, 9575, 11850, 9500, 12000])],
+    ["Ganancia", money([625, 500, -425, 1850, -500, 2000])],
+    ["Rentabilidad DCA", ["+6.00 %", "+3.50 %", "-2.25 %", "+17.75 %", "-3.00 %", "+20.00 %"]],
+    ["Diferencia vs DCA", money([25, 150, -595, 470, -700, 500])],
+    ["Efectivo sin invertir", money([4875, 4750, 0, 9925, 0, 10000])],
   ])("formats %s in column order", (label, values) => {
     const row = summaryRows(SUMMARY).find((candidate) => candidate.label === label);
 
@@ -131,18 +152,33 @@ describe("summaryRows", () => {
       Array(6).fill("4.20 %"),
       Array(6).fill("2"),
       Array(6).fill("100.00 %"),
+      sameMoney(10000),
+      sameMoney(11250),
+      sameMoney(1250),
+      Array(6).fill("-3.00 %"),
+      sameMoney(1550),
+      sameMoney(0),
     ]);
   });
 });
 
 describe("kpis", () => {
-  it("shows mean return, profitable share, beat share and mean drawdown", () => {
+  it("shows mean return, profitable share, beat shares and mean drawdown", () => {
     expect(kpis(SUMMARY).map(({ label, value }) => ({ label, value }))).toEqual([
       { label: "Rentabilidad media", value: "+6.25 %" },
       { label: "Con beneficio", value: "50.00 %" },
       { label: "Baten al buy & hold", value: "50.00 %" },
       { label: "Drawdown medio", value: "6.25 %" },
+      { label: "Baten al DCA", value: "50.00 %" },
     ]);
+  });
+
+  it.each([0, 37.5, 100])("shows %s as the share beating the DCA with a flat trend", (share) => {
+    const kpi = kpis({ ...SUMMARY, beatDcaPercent: share }).find(
+      (candidate) => candidate.label === "Baten al DCA",
+    );
+
+    expect(kpi).toEqual({ label: "Baten al DCA", value: `${share.toFixed(2)} %`, trend: "flat" });
   });
 
   it.each([
