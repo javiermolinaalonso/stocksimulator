@@ -97,6 +97,7 @@ export function createStrategySimulationView(): StrategySimulationView {
 
   const model = createModelFields(ID_PREFIX);
   query<HTMLElement>(form, "[data-role='model-fields']").append(model.element);
+  query<HTMLElement>(form, "[data-role='profile-field']").append(model.profileElement);
   const fields = createStrategyFields({ idPrefix: ID_PREFIX, onRetry: () => void loadCatalog() });
   query<HTMLElement>(form, "[data-role='strategy-fields']").append(fields.element);
 

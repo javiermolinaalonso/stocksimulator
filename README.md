@@ -24,7 +24,8 @@ Documentación de la API: <http://localhost:8080/swagger-ui.html>.
 Con el backend y el frontend arrancados, abre <http://localhost:5173>. Desde el formulario
 «Nueva acción» se crean simulaciones con los mismos parámetros que la API; si no se toca nada se
 generan **2520 sesiones (diez años bursátiles)** con una semilla aleatoria, nueva en cada
-«Generar acción». El resto de ajustes está en el panel «Configuración avanzada».
+«Generar acción». El perfil y las sesiones están siempre a la vista; el resto de ajustes está en
+el panel «Configuración avanzada».
 
 - **Tickers repetidos:** no se sobrescriben. El segundo `ACME` se guarda como `ACME-001`, el
   siguiente como `ACME-002`, etc., y la respuesta devuelve el ticker final.

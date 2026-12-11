@@ -47,6 +47,7 @@ export function createCreateForm(onSubmit: (request: SimulationRequest) => void)
 
   const model = createModelFields("create-");
   query<HTMLElement>(form, "[data-role='model-fields']").append(model.element);
+  query<HTMLElement>(form, "[data-role='profile-field']").append(model.profileElement);
 
   const advanced = bindAdvancedSettings(form);
 
