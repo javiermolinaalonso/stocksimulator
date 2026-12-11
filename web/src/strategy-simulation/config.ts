@@ -17,12 +17,14 @@ export const STRATEGY_SIMULATION_DEFAULTS: Readonly<AssetDefaults> = {
   paths: DEFAULT_SCENARIOS,
 };
 
-export function toSimulationRequest(
+export type SimulationConfig = Omit<StrategySimulationRequest, "seed">;
+
+export function toSimulationConfig(
   asset: AssetParameters,
   model: PriceModelRequest,
   strategyId: string,
   values: BacktestFormValues,
-): StrategySimulationRequest {
+): SimulationConfig {
   // parseAssetParameters siempre rellena todos los campos; solo el tipo generado los marca opcionales.
   return {
     ...(asset as Required<AssetParameters>),
@@ -37,15 +39,16 @@ export function toSimulationRequest(
 }
 
 export function configSummary(
-  request: StrategySimulationRequest,
+  request: SimulationConfig,
   strategyName: string,
   model: PriceModel,
+  seed: number | null,
 ): { label: string; value: string }[] {
   const { strategy } = request;
   return [
     { label: "Escenarios", value: String(request.paths) },
     { label: "Sesiones", value: String(request.days) },
-    { label: "Semilla", value: String(request.seed) },
+    ...(seed === null ? [] : [{ label: "Semilla", value: String(seed) }]),
     { label: "Modelo", value: model.name },
     ...model.parameters.map((parameter) => ({
       label: parameter.label,

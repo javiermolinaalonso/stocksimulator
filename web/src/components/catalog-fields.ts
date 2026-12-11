@@ -1,4 +1,5 @@
 import type { StrategyParameter } from "../api/client";
+import { pickCatalogItem } from "../catalog";
 import { escapeHtml, query } from "../dom";
 import { defaultDisplayValue, defaultDisplayValues, parameterFieldHtml } from "../parameters";
 
@@ -45,6 +46,8 @@ export interface CatalogFieldsOptions<T extends CatalogItem, E> {
   onRetry(): void;
   extra: ExtraFields<T, E>;
   block?: FieldsBlock<T>;
+  // Elemento que aparece elegido al cargar; sin él o si no está, el primero.
+  initialId?: string;
 }
 
 export interface CatalogValues<E> {
@@ -80,7 +83,7 @@ export function createCatalogFields<T extends CatalogItem, E>(
 
   let items: T[] = [];
   let selected: T | null = null;
-  let selectedId: string | null = null;
+  let selectedId: string | null = options.initialId ?? null;
   let disabled = false;
   const remembered = new Map<string, CatalogValues<E>>();
 
@@ -106,8 +109,7 @@ export function createCatalogFields<T extends CatalogItem, E>(
       status.textContent = options.emptyText;
     } else {
       items = state.items;
-      const keep = items.find((candidate) => candidate.id === selectedId);
-      renderBody(keep ?? items[0] ?? null);
+      renderBody(pickCatalogItem(items, selectedId));
     }
   }
 

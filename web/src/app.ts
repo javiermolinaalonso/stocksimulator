@@ -29,7 +29,6 @@ import { createChartPanel } from "./components/chart-panel";
 import { createCreateForm } from "./components/create-form";
 import { createImportForm } from "./components/import-form";
 import { importFieldError } from "./imports/params";
-import { createStatsPanel } from "./components/stats";
 import { createStrategyDialog } from "./components/strategy-dialog";
 import { createWatchlist } from "./components/watchlist";
 import { createStrategySimulationView } from "./components/strategy-simulation-view";
@@ -85,7 +84,6 @@ export function mountApp(root: HTMLElement): void {
         </aside>
         <aside class="panel side-panel">
           <div data-role="form"></div>
-          <div data-role="stats"></div>
         </aside>
       </main>
 
@@ -98,7 +96,6 @@ export function mountApp(root: HTMLElement): void {
   const designSwitcher = query<HTMLElement>(root, "[data-role='designs']");
   const watchlistSlot = query<HTMLElement>(root, "[data-role='watchlist']");
   const formSlot = query<HTMLElement>(root, "[data-role='form']");
-  const statsSlot = query<HTMLElement>(root, "[data-role='stats']");
   const count = query<HTMLElement>(root, "[data-role='stock-count']");
   const toast = query<HTMLElement>(root, "[data-role='toast']");
   const heroTicker = query<HTMLElement>(root, "[data-role='hero-ticker']");
@@ -128,7 +125,6 @@ export function mountApp(root: HTMLElement): void {
     renderActive();
   });
   chartPanel.element.append(results.element);
-  const stats = createStatsPanel();
   const watchlist = createWatchlist((id) => {
     void selectStock(id);
   });
@@ -208,7 +204,6 @@ export function mountApp(root: HTMLElement): void {
   workspace.insertBefore(chartPanel.element, sidePanel);
   watchlistSlot.append(watchlist.element);
   formSlot.append(form.element, importForm.element);
-  statsSlot.append(stats.element);
 
   for (const design of DESIGNS) {
     const button = document.createElement("button");
@@ -261,6 +256,8 @@ export function mountApp(root: HTMLElement): void {
         showToast(`El ticker ${request.ticker} ya existía: se guardó como ${created.ticker}.`);
       }
     } catch (error) {
+      // Un campo deshabilitado no admite foco: hay que rehabilitar antes de enfocar el error del servidor.
+      form.setBusy(false);
       if (!form.showModelErrors(error)) {
         form.showError(messageOf(error));
       }
@@ -380,7 +377,6 @@ export function mountApp(root: HTMLElement): void {
     statisticsButton.disabled = currentDetail === null;
     renderHero(currentDetail, activePath);
     chartPanel.render(currentDetail, activePath);
-    stats.render(currentDetail, activePath);
   }
 
   function renderHero(detail: SimulationResponse | null, pathIndex: number): void {

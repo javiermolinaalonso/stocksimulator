@@ -7,7 +7,13 @@ import {
   type StrategySimulationResponse,
 } from "../api/client";
 import { toModelRequest, validateModelValues } from "../asset/model";
-import { type AssetFieldName, MAX_PATHS, parseAssetParameters } from "../asset/params";
+import {
+  type AssetFieldName,
+  type ErrorOrigin,
+  MAX_PATHS,
+  opensAdvancedSettings,
+  parseAssetParameters,
+} from "../asset/params";
 import { fieldErrorsFromProblem, validateForm } from "../backtest/form";
 import { fieldErrorsFromProblem as modelErrorsFromProblem } from "../parameters";
 import { buildOverlay } from "../backtest/chart-overlay";
@@ -18,9 +24,11 @@ import {
   configSummary,
   loadingMessage,
   simulationErrorMessage,
-  toSimulationRequest,
+  toSimulationConfig,
+  type SimulationConfig,
 } from "../strategy-simulation/config";
-import { assetFieldsMarkup, bindSeedField } from "./asset-fields";
+import { nextSeed } from "../asset/seed";
+import { assetFieldsMarkup, bindAdvancedSettings, showAssetFieldErrors } from "./asset-fields";
 import { createBacktestResults } from "./backtest-results";
 import { createChartPanel, type ChartPanel } from "./chart-panel";
 import { createModelFields } from "./model-fields";
@@ -65,6 +73,8 @@ export function createStrategySimulationView(): StrategySimulationView {
   const summary = query<HTMLElement>(element, "[data-role='summary']");
   const collapse = query<HTMLButtonElement>(element, "[data-role='collapse']");
   let scenarioChart: ChartPanel | null = null;
+  let lastSeed: number | null = null;
+  let batchSeed: number | null = null;
 
   const form = document.createElement("form");
   form.className = "create-form strategy-form";
@@ -72,7 +82,7 @@ export function createStrategySimulationView(): StrategySimulationView {
   form.innerHTML = `
     <fieldset class="strategy-fieldset" data-role="fieldset">
       <legend class="visually-hidden">Parámetros de la simulación</legend>
-      <div class="field-grid asset-grid">${assetFieldsMarkup(ID_PREFIX, STRATEGY_SIMULATION_DEFAULTS)}</div>
+      <div class="asset-fields">${assetFieldsMarkup(ID_PREFIX, STRATEGY_SIMULATION_DEFAULTS)}</div>
       <div data-role="strategy-fields"></div>
     </fieldset>
     <p class="form-error" role="alert" hidden></p>
@@ -87,10 +97,12 @@ export function createStrategySimulationView(): StrategySimulationView {
 
   const model = createModelFields(ID_PREFIX);
   query<HTMLElement>(form, "[data-role='model-fields']").append(model.element);
+  query<HTMLElement>(form, "[data-role='profile-field']").append(model.profileElement);
   const fields = createStrategyFields({ idPrefix: ID_PREFIX, onRetry: () => void loadCatalog() });
   query<HTMLElement>(form, "[data-role='strategy-fields']").append(fields.element);
 
-  bindSeedField(form);
+  const advanced = bindAdvancedSettings(form);
+
   updateButtonLabel();
 
   pathsInput.addEventListener("input", updateButtonLabel);
@@ -121,10 +133,13 @@ export function createStrategySimulationView(): StrategySimulationView {
 
   async function submit(): Promise<void> {
     showError(null);
-    const request = readRequest();
-    if (request === null) {
+    const config = readConfig();
+    if (config === null) {
       return;
     }
+    lastSeed = nextSeed(lastSeed);
+    // Los escenarios a demanda reutilizan esta misma petición, con la semilla del lote.
+    const request: StrategySimulationRequest = { ...config, seed: lastSeed };
     // El fieldset deshabilitado le quita el foco al botón, así que se anota antes.
     const hadFocus = configSlot.contains(document.activeElement);
     setBusy(true, request.paths);
@@ -134,10 +149,15 @@ export function createStrategySimulationView(): StrategySimulationView {
       scenarioChart = detail.chartPanel;
       resultsSlot.replaceChildren(createStrategySummary(response), detail.slot);
       detail.table.select(0);
+      batchSeed = request.seed ?? null;
       renderSummary(request);
       setCollapsed(true, hadFocus);
     } catch (failure) {
       scenarioChart = null;
+      batchSeed = null;
+      // Un campo deshabilitado no admite foco: se rehabilita antes de enfocar el error del servidor.
+      // setBusy sustituye resultsSlot, así que va antes de pintar la nota vacía.
+      setBusy(false, request.paths);
       resultsSlot.replaceChildren(emptyNote());
       showFailure(failure);
     } finally {
@@ -145,7 +165,7 @@ export function createStrategySimulationView(): StrategySimulationView {
     }
   }
 
-  function readRequest(): StrategySimulationRequest | null {
+  function readConfig(): SimulationConfig | null {
     const assetErrors: Partial<Record<AssetFieldName, string>> = {};
     const parsed = parseAssetParameters(
       (name) => query<HTMLInputElement>(form, `[name='${name}']`).value,
@@ -153,12 +173,13 @@ export function createStrategySimulationView(): StrategySimulationView {
     if (!parsed.ok) {
       assetErrors[parsed.field] = parsed.message;
     }
-    showAssetErrors(assetErrors);
+    showAssetFieldErrors(form, assetErrors);
 
     const priceModel = model.selected();
     const modelValues = model.read();
     if (priceModel === null || modelValues === null) {
       model.showErrors({});
+      openFor("model");
       showError("Elige un modelo para simular.");
       return null;
     }
@@ -175,11 +196,16 @@ export function createStrategySimulationView(): StrategySimulationView {
     const strategyErrors = validateForm(strategy, values);
     fields.showErrors(strategyErrors);
 
+    // Se abre aunque el foco vaya a otro campo: los errores pintados en el panel cerrado quedarían ocultos.
+    const invalidModel = Object.keys(modelErrors).at(0);
+    if (invalidModel !== undefined) {
+      openFor("model");
+    }
     if (!parsed.ok) {
+      openFor(parsed.field);
       query<HTMLElement>(form, `[name='${parsed.field}']`).focus();
       return null;
     }
-    const invalidModel = Object.keys(modelErrors).at(0);
     if (invalidModel !== undefined) {
       model.focusField(invalidModel);
       return null;
@@ -189,7 +215,7 @@ export function createStrategySimulationView(): StrategySimulationView {
       fields.focusField(firstInvalid);
       return null;
     }
-    return toSimulationRequest(
+    return toSimulationConfig(
       parsed.value,
       toModelRequest(priceModel, modelValues),
       strategy.id,
@@ -197,7 +223,7 @@ export function createStrategySimulationView(): StrategySimulationView {
     );
   }
 
-  function currentRequest(): StrategySimulationRequest | null {
+  function currentRequest(): SimulationConfig | null {
     const parsed = parseAssetParameters(
       (name) => query<HTMLInputElement>(form, `[name='${name}']`).value,
     );
@@ -220,7 +246,7 @@ export function createStrategySimulationView(): StrategySimulationView {
     ) {
       return null;
     }
-    return toSimulationRequest(
+    return toSimulationConfig(
       parsed.value,
       toModelRequest(priceModel, modelValues),
       strategy.id,
@@ -237,6 +263,7 @@ export function createStrategySimulationView(): StrategySimulationView {
       const firstModel = Object.keys(modelErrors).at(0);
       if (firstModel !== undefined) {
         model.showErrors(modelErrors);
+        openFor("model");
         model.focusField(firstModel);
         return;
       }
@@ -253,18 +280,9 @@ export function createStrategySimulationView(): StrategySimulationView {
     showError(simulationErrorMessage(failure));
   }
 
-  function showAssetErrors(errors: Partial<Record<AssetFieldName, string>>): void {
-    for (const slot of form.querySelectorAll<HTMLElement>(".asset-grid [data-field-error]")) {
-      const name = slot.dataset["fieldError"] ?? "";
-      const message = errors[name as AssetFieldName];
-      slot.textContent = message ?? "";
-      slot.hidden = message === undefined;
-      const control = form.querySelector<HTMLElement>(`[name='${name}']`);
-      if (message === undefined) {
-        control?.removeAttribute("aria-invalid");
-      } else {
-        control?.setAttribute("aria-invalid", "true");
-      }
+  function openFor(origin: ErrorOrigin): void {
+    if (opensAdvancedSettings(origin)) {
+      advanced.open();
     }
   }
 
@@ -277,6 +295,7 @@ export function createStrategySimulationView(): StrategySimulationView {
     fieldset.disabled = busy;
     fields.setDisabled(busy);
     model.setDisabled(busy);
+    advanced.setDisabled(busy);
     button.disabled = busy;
     form.setAttribute("aria-busy", String(busy));
     if (busy) {
@@ -297,14 +316,14 @@ export function createStrategySimulationView(): StrategySimulationView {
         : `Simular ${paths} escenarios`;
   }
 
-  function renderSummary(request: StrategySimulationRequest): void {
+  function renderSummary(request: SimulationConfig): void {
     const priceModel = model.selected();
     if (priceModel === null) {
       return;
     }
     const name = fields.selected()?.name ?? request.strategy.strategyId;
     summary.replaceChildren(
-      ...configSummary(request, name, priceModel).map(({ label, value }) => {
+      ...configSummary(request, name, priceModel, batchSeed).map(({ label, value }) => {
         const item = document.createElement("div");
         const term = document.createElement("dt");
         term.textContent = label;

@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { Candle, SimulationResponse, StrategyParameter } from "../api/client";
+import type { Candle, SimulationResponse } from "../api/client";
 import { formatDate, formatPercent, formatVolatility } from "../format";
-import { formatParameterValue } from "../parameters";
 import {
   REAL_TAG,
   chartTitle,
   isReal,
   marketFacts,
-  modelFacts,
   referenceVolatility,
   sourceBadge,
 } from "./source";
@@ -47,25 +45,6 @@ function realDetail(market: Partial<MarketData> = {}): SimulationResponse {
     paths: [{ index: 0, candles: REAL_CANDLES }],
   };
 }
-
-const DRIFT: StrategyParameter = {
-  name: "annualDrift",
-  label: "Deriva anual",
-  type: "PERCENT",
-  defaultValue: "0.08",
-  min: -1,
-  max: 1,
-  options: [],
-};
-const VOLATILITY: StrategyParameter = {
-  name: "annualVolatility",
-  label: "Volatilidad anual",
-  type: "PERCENT",
-  defaultValue: "0.25",
-  min: 0,
-  max: 2,
-  options: [],
-};
 
 const GBM: NonNullable<SimulationResponse["model"]> = {
   id: "gbm",
@@ -166,38 +145,6 @@ describe("marketFacts", () => {
     const facts = marketFacts(realDetail(market));
 
     expect(facts.find((fact) => fact.label === label)?.value).toBe(NO_VALUE);
-  });
-});
-
-describe("modelFacts", () => {
-  it("lists the model name and then its parameters in order for a generated asset", () => {
-    expect(modelFacts(simulatedDetail())).toEqual([
-      { label: "Modelo", value: "Browniano geométrico" },
-      { label: "Deriva anual", value: formatParameterValue(DRIFT, "0.08") },
-      { label: "Volatilidad anual", value: formatParameterValue(VOLATILITY, "0.25") },
-    ]);
-  });
-
-  it("shows PERCENT parameters as percentages with two decimals, not as fractions", () => {
-    const values = modelFacts(simulatedDetail()).map((fact) => fact.value);
-
-    expect(values).toEqual(["Browniano geométrico", "8.00 %", "25.00 %"]);
-  });
-
-  it("shows the parameters that are not PERCENT as stored", () => {
-    const model = {
-      ...GBM,
-      parameters: [{ name: "window", label: "Ventana", type: "INTEGER", value: "21" }],
-    };
-
-    expect(modelFacts(simulatedDetail(model))).toEqual([
-      { label: "Modelo", value: "Browniano geométrico" },
-      { label: "Ventana", value: "21" },
-    ]);
-  });
-
-  it("shows no model rows for an imported asset", () => {
-    expect(modelFacts(realDetail())).toEqual([]);
   });
 });
 

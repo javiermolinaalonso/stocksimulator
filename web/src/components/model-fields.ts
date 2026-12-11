@@ -9,6 +9,7 @@ import {
   selectionAfterPick,
   selectionForModelChange,
 } from "../asset/profiles";
+import { FORM_DEFAULT_MODEL_ID } from "../asset/model";
 import { escapeHtml } from "../dom";
 import {
   type CatalogFields,
@@ -19,6 +20,8 @@ import {
 
 export interface ModelFields {
   element: HTMLElement;
+  // Va fuera del panel avanzado, junto a «Sesiones»; lo coloca el formulario.
+  profileElement: HTMLElement;
   selected(): PriceModel | null;
   // También recuerda los valores leídos para el modelo elegido.
   read(): Record<string, string> | null;
@@ -33,7 +36,10 @@ const noExtraFields: ExtraFields<PriceModel, null> = {
   read: () => null,
 };
 
-function createProfileBlock(idPrefix: string): FieldsBlock<PriceModel> {
+function createProfileBlock(
+  idPrefix: string,
+  profileElement: HTMLElement,
+): FieldsBlock<PriceModel> {
   const selectId = `${idPrefix}profile-select`;
   let selection: ProfileSelection | null = null;
   let select: HTMLSelectElement | null = null;
@@ -53,20 +59,21 @@ function createProfileBlock(idPrefix: string): FieldsBlock<PriceModel> {
       selection = selection === null ? initialSelection(model) : selectionForModelChange(selection);
       const values = profileDisplayValues(model, selection.current);
       if (model.profiles.length === 0) {
-        return { html: "", values };
-      }
-      return {
-        html: `
+        profileElement.innerHTML = "";
+        profileElement.hidden = true;
+      } else {
+        profileElement.innerHTML = `
           <label class="field" for="${selectId}">
             <span>Perfil</span>
             <select id="${selectId}" data-role="profile">${optionsHtml(model, selection)}</select>
           </label>
-        `,
-        values,
-      };
+        `;
+        profileElement.hidden = false;
+      }
+      return { html: "", values };
     },
     attach(body, model, controls) {
-      select = body.querySelector<HTMLSelectElement>("[data-role='profile']");
+      select = profileElement.querySelector<HTMLSelectElement>("[data-role='profile']");
       if (select === null || selection === null) {
         return;
       }
@@ -100,6 +107,8 @@ function createProfileBlock(idPrefix: string): FieldsBlock<PriceModel> {
 }
 
 export function createModelFields(idPrefix: string): ModelFields {
+  const profileElement = document.createElement("div");
+  profileElement.hidden = true;
   const catalog: CatalogFields<PriceModel, null> = createCatalogFields({
     idPrefix,
     role: "model",
@@ -109,7 +118,8 @@ export function createModelFields(idPrefix: string): ModelFields {
     errorText: "No se pudo cargar el catálogo de modelos",
     onRetry: () => void load(),
     extra: noExtraFields,
-    block: createProfileBlock(idPrefix),
+    block: createProfileBlock(idPrefix, profileElement),
+    initialId: FORM_DEFAULT_MODEL_ID,
   });
 
   async function load(): Promise<void> {
@@ -126,6 +136,7 @@ export function createModelFields(idPrefix: string): ModelFields {
 
   return {
     element: catalog.element,
+    profileElement,
     selected: () => catalog.selected(),
     read: () => catalog.read()?.parameters ?? null,
     showErrors: (errors) => catalog.showErrors(errors),

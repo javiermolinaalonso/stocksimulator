@@ -17,9 +17,25 @@ export const ASSET_DEFAULTS: AssetDefaults = {
   paths: 1,
 };
 
-export type AssetFieldName = "startDate" | "initialPrice" | "days" | "paths" | "seed";
+export type AssetFieldName = "startDate" | "initialPrice" | "days" | "paths";
 
-export type AssetParameters = Omit<SimulationRequest, "ticker" | "model">;
+export const ASSET_FIELD_NAMES: readonly AssetFieldName[] = [
+  "startDate",
+  "initialPrice",
+  "days",
+  "paths",
+];
+
+export type ErrorOrigin = AssetFieldName | "ticker" | "model" | "strategy";
+
+// Lista explícita de lo que vive en el panel plegable: un campo nuevo no lo abre por omisión.
+const ADVANCED_ORIGINS: readonly ErrorOrigin[] = ["paths", "startDate", "model"];
+
+export function opensAdvancedSettings(origin: ErrorOrigin): boolean {
+  return ADVANCED_ORIGINS.includes(origin);
+}
+
+export type AssetParameters = Omit<SimulationRequest, "ticker" | "model" | "seed">;
 
 export type AssetParseResult =
   { ok: true; value: AssetParameters } | { ok: false; field: AssetFieldName; message: string };
@@ -37,7 +53,6 @@ export function parseAssetParameters(read: (name: AssetFieldName) => string): As
   const initialPrice = toNumber(read("initialPrice"));
   const days = toNumber(read("days"));
   const paths = toNumber(read("paths"));
-  const seed = toNumber(read("seed"));
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
     return fail("startDate", "La fecha de inicio no es válida.");
@@ -51,9 +66,6 @@ export function parseAssetParameters(read: (name: AssetFieldName) => string): As
   if (!Number.isInteger(paths) || paths < 1 || paths > MAX_PATHS) {
     return fail("paths", `Los escenarios deben estar entre 1 y ${MAX_PATHS}.`);
   }
-  if (!Number.isInteger(seed)) {
-    return fail("seed", "La semilla debe ser un número entero.");
-  }
 
   return {
     ok: true,
@@ -61,7 +73,6 @@ export function parseAssetParameters(read: (name: AssetFieldName) => string): As
       startDate,
       days,
       paths,
-      seed,
       initialPrice,
     },
   };
