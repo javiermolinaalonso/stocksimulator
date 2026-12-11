@@ -5,6 +5,7 @@ import static com.simulator.domain.statistics.Orientation.LOWER_IS_BETTER;
 
 import com.simulator.domain.statistics.Distribution;
 import com.simulator.domain.statistics.Histogram;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -23,6 +24,13 @@ public final class StrategySimulationSummary {
   private final Distribution winRate;
   private final double profitableShare;
   private final double beatBuyAndHoldShare;
+  private final Distribution contributedCapital;
+  private final Distribution finalCapital;
+  private final Distribution profit;
+  private final Distribution dcaReturn;
+  private final Distribution dcaDifference;
+  private final Distribution uninvestedCash;
+  private final double beatDcaShare;
   private final Histogram returnHistogram;
 
   private StrategySimulationSummary(List<BacktestMetrics> scenarios) {
@@ -41,6 +49,20 @@ public final class StrategySimulationSummary {
     this.winRate = winRateOrNull(scenarios);
     this.profitableShare = share(scenarios, metrics -> metrics.totalReturn() > 0);
     this.beatBuyAndHoldShare = share(scenarios, metrics -> metrics.excessReturnPoints() > 0);
+    // Aportado y efectivo sin invertir son neutras: peor = mínimo y mejor = máximo, como
+    // tradeCount.
+    this.contributedCapital =
+        Distribution.of(values(scenarios, BacktestMetrics::contributedCapital), HIGHER_IS_BETTER);
+    this.finalCapital =
+        Distribution.of(values(scenarios, BacktestMetrics::finalCapital), HIGHER_IS_BETTER);
+    this.profit = Distribution.of(values(scenarios, BacktestMetrics::profit), HIGHER_IS_BETTER);
+    this.dcaReturn =
+        Distribution.of(values(scenarios, BacktestMetrics::dcaReturn), HIGHER_IS_BETTER);
+    this.dcaDifference =
+        Distribution.of(values(scenarios, BacktestMetrics::dcaDifference), HIGHER_IS_BETTER);
+    this.uninvestedCash =
+        Distribution.of(values(scenarios, BacktestMetrics::uninvestedCash), HIGHER_IS_BETTER);
+    this.beatDcaShare = share(scenarios, metrics -> metrics.dcaDifference() > 0);
     this.returnHistogram = Histogram.of(totalReturns);
   }
 
@@ -103,7 +125,68 @@ public final class StrategySimulationSummary {
     return beatBuyAndHoldShare;
   }
 
+  public Distribution contributedCapital() {
+    return contributedCapital;
+  }
+
+  public Distribution finalCapital() {
+    return finalCapital;
+  }
+
+  public Distribution profit() {
+    return profit;
+  }
+
+  public Distribution dcaReturn() {
+    return dcaReturn;
+  }
+
+  public Distribution dcaDifference() {
+    return dcaDifference;
+  }
+
+  public Distribution uninvestedCash() {
+    return uninvestedCash;
+  }
+
+  public double beatDcaShare() {
+    return beatDcaShare;
+  }
+
   public Histogram returnHistogram() {
     return returnHistogram;
+  }
+
+  @Override
+  public boolean equals(Object other) {
+    return other instanceof StrategySimulationSummary that && state().equals(that.state());
+  }
+
+  @Override
+  public int hashCode() {
+    return state().hashCode();
+  }
+
+  // Igualdad por valor para que dos ejecuciones con la misma semilla den resultados iguales
+  // (CA-8). Arrays.asList admite el null de winRate y compara los double como un record.
+  private List<Object> state() {
+    return Arrays.asList(
+        scenarioCount,
+        totalReturn,
+        buyAndHoldReturn,
+        excessReturnPoints,
+        maxDrawdown,
+        tradeCount,
+        winRate,
+        profitableShare,
+        beatBuyAndHoldShare,
+        contributedCapital,
+        finalCapital,
+        profit,
+        dcaReturn,
+        dcaDifference,
+        uninvestedCash,
+        beatDcaShare,
+        returnHistogram);
   }
 }
