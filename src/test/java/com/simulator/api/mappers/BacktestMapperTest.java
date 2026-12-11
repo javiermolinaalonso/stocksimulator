@@ -2,17 +2,20 @@ package com.simulator.api.mappers;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.simulator.api.request.BacktestRequestDto;
 import com.simulator.api.response.BacktestMetricsDto;
 import com.simulator.api.response.BacktestResponseDto;
 import com.simulator.api.response.IndicatorLineDto;
 import com.simulator.api.response.TradeDto;
 import com.simulator.domain.backtest.BacktestMetrics;
 import com.simulator.domain.backtest.BacktestResult;
+import com.simulator.domain.backtest.BacktestSettings;
 import com.simulator.domain.backtest.Trade;
 import com.simulator.domain.strategy.IndicatorLine;
 import com.simulator.support.TestSimulations;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class BacktestMapperTest {
@@ -91,6 +94,43 @@ class BacktestMapperTest {
     assertThat(metrics.winningTrades()).isEqualTo(1);
     assertThat(metrics.winRatePercent()).isEqualTo(50.0);
     assertThat(metrics.maxDrawdownPercent()).isEqualTo(33.33);
+  }
+
+  @Test
+  void maps_contribution_metrics() {
+    BacktestMetrics contributed =
+        new BacktestMetrics(
+            10_000.0,
+            12_524.752475,
+            0.2524752475,
+            0.6024752475,
+            2,
+            1,
+            1.0 / 3.0,
+            12_000.0,
+            1_234.5678,
+            12_600.004);
+
+    BacktestMetricsDto metrics = map(List.of(), contributed, List.of()).metrics();
+
+    assertThat(metrics.contributedCapital()).isEqualTo(12_000.0);
+    assertThat(metrics.profit()).isEqualTo(524.75);
+    assertThat(metrics.uninvestedCash()).isEqualTo(1_234.57);
+    assertThat(metrics.dcaFinalCapital()).isEqualTo(12_600.0);
+    assertThat(metrics.dcaReturnPercent()).isEqualTo(5.0);
+    assertThat(metrics.dcaDifference()).isEqualTo(-75.25);
+  }
+
+  @Test
+  void to_settings_defaults_a_missing_contribution_to_zero() {
+    assertThat(BacktestMapper.toSettings(request(null)))
+        .isEqualTo(new BacktestSettings(10_000.0, 0.1, 0.0));
+    assertThat(BacktestMapper.toSettings(request(250.0)))
+        .isEqualTo(new BacktestSettings(10_000.0, 0.1, 250.0));
+  }
+
+  private static BacktestRequestDto request(Double monthlyContribution) {
+    return new BacktestRequestDto("ma-crossover", Map.of(), 10_000.0, 0.1, monthlyContribution);
   }
 
   @Test

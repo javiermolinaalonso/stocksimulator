@@ -37,6 +37,12 @@ function scenario(index: number, values: ScenarioValues): Scenario {
       winningTrades: winRate === null ? 0 : Math.round((trades * winRate) / 100),
       winRatePercent: winRate,
       maxDrawdownPercent: maxDrawdown,
+      contributedCapital: 10000,
+      profit: 10000 * (totalReturn / 100),
+      uninvestedCash: 0,
+      dcaFinalCapital: 10000 * (1 + buyAndHold / 100),
+      dcaReturnPercent: buyAndHold,
+      dcaDifference: 10000 * ((totalReturn - buyAndHold) / 100),
     },
   };
 }

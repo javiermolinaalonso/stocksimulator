@@ -389,7 +389,9 @@ class StrategySimulationControllerTest {
             "\"initialCapital\":0",
             VALIDATION_FAILED,
             "$.errors",
-            equalTo("strategy.initialCapital El capital inicial debe ser mayor que 0")),
+            equalTo(
+                "strategy.capitalOrContribution El capital inicial y la aportación mensual no"
+                    + " pueden ser ambos 0")),
         invalid(
             "commission 5.1",
             "\"commissionPercent\":0",
@@ -583,6 +585,49 @@ class StrategySimulationControllerTest {
       Object actual = JsonPath.read(detail, "$." + field);
       assertThat(actual).as(field).isEqualTo(expected);
     }
+  }
+
+  private static String withContribution(String initialCapital, String monthlyContribution) {
+    return replacing(
+        "\"initialCapital\":10000,\"commissionPercent\":0",
+        "\"initialCapital\":"
+            + initialCapital
+            + ",\"commissionPercent\":0,\"monthlyContribution\":"
+            + monthlyContribution);
+  }
+
+  @Test
+  void scenario_with_zero_capital_and_contribution_reports_contributed_capital() throws Exception {
+    String detail = scenarioOk(0, withContribution("0", "500"));
+
+    List<String> dates = JsonPath.read(detail, "$.candles[*].date");
+    long months =
+        dates.stream().map(date -> date.substring(0, "yyyy-MM".length())).distinct().count();
+    double contributed = JsonPath.read(detail, "$.metrics.contributedCapital");
+    assertThat(months).isGreaterThan(1);
+    assertThat(contributed).isEqualTo(500.0 * months);
+  }
+
+  @Test
+  void same_request_with_contribution_returns_the_same_body() throws Exception {
+    String request = withContribution("10000", "500");
+
+    String first = simulateOk(request);
+    String second = simulateOk(request);
+
+    assertThat(second).isEqualTo(first);
+  }
+
+  @Test
+  void rejects_negative_contribution_in_the_strategy_block() throws Exception {
+    simulate(withContribution("10000", "-1"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.title").value(VALIDATION_FAILED))
+        .andExpect(
+            jsonPath("$.errors")
+                .value(
+                    hasItem(
+                        "strategy.monthlyContribution La aportación mensual debe ser 0 o mayor")));
   }
 
   @Test

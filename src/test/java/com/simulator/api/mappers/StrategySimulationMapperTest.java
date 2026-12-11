@@ -231,7 +231,7 @@ class StrategySimulationMapperTest {
         7L,
         100.0,
         model,
-        new BacktestRequestDto("ma-crossover", Map.of(), 10_000.0, 0.0));
+        new BacktestRequestDto("ma-crossover", Map.of(), 10_000.0, 0.0, null));
   }
 
   @Test

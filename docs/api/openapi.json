@@ -579,7 +579,7 @@
             "format": "double",
             "description": "Starting cash in account currency",
             "example": 10000,
-            "exclusiveMinimum": 0
+            "minimum": 0
           },
           "commissionPercent": {
             "type": "number",
@@ -587,6 +587,13 @@
             "description": "Commission as percent of the traded amount, 0 to 5",
             "example": 0.1,
             "maximum": 5,
+            "minimum": 0
+          },
+          "monthlyContribution": {
+            "type": "number",
+            "format": "double",
+            "description": "Credited on the first session of each calendar month, the first of the series included; null or absent is 0",
+            "example": 500,
             "minimum": 0
           }
         },
@@ -685,6 +692,36 @@
             "type": "number",
             "format": "double",
             "description": "Maximum drawdown as a positive percentage"
+          },
+          "contributedCapital": {
+            "type": "number",
+            "format": "double",
+            "description": "Initial capital plus every monthly contribution"
+          },
+          "profit": {
+            "type": "number",
+            "format": "double",
+            "description": "Final capital minus contributed capital"
+          },
+          "uninvestedCash": {
+            "type": "number",
+            "format": "double",
+            "description": "Cash not invested at the end of the series"
+          },
+          "dcaFinalCapital": {
+            "type": "number",
+            "format": "double",
+            "description": "Final capital of the DCA baseline, buying on each contribution"
+          },
+          "dcaReturnPercent": {
+            "type": "number",
+            "format": "double",
+            "description": "DCA baseline return over the contributed capital, in percent"
+          },
+          "dcaDifference": {
+            "type": "number",
+            "format": "double",
+            "description": "Strategy final capital minus DCA final capital"
           }
         }
       },
