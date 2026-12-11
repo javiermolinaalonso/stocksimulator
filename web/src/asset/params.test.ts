@@ -202,12 +202,15 @@ describe("assetFieldsMarkup", () => {
     expect(markup).toContain('data-role="model-fields"');
   });
 
-  it("places the model slot between the initial price and the sessions", () => {
+  it("places the model slot inside the panel after the initial price and the sessions", () => {
     const markup = assetFieldsMarkup("create-");
-    const slot = markup.indexOf('data-role="model-fields"');
 
-    expect(markup.indexOf('name="initialPrice"')).toBeLessThan(slot);
-    expect(slot).toBeLessThan(markup.indexOf('name="days"'));
+    expectInOrder(markup, [
+      'name="initialPrice"',
+      'name="days"',
+      "<details",
+      'data-role="model-fields"',
+    ]);
   });
 
   it("keeps the current limits on sessions and scenarios", () => {
@@ -247,7 +250,7 @@ describe("ASSET_FIELD_NAMES", () => {
 
 describe("opensAdvancedSettings", () => {
   it.each<[ErrorOrigin, boolean]>([
-    ["days", true],
+    ["days", false],
     ["paths", true],
     ["startDate", true],
     ["model", true],
@@ -281,24 +284,79 @@ describe("advanced settings panel", () => {
     expect(panel).toMatch(/<summary\b[^>]*>\s*Configuración avanzada\s*<\/summary>/);
     expect(markup.indexOf('name="initialPrice"')).toBeLessThan(markup.indexOf("<details"));
     expect(panel).not.toContain('name="initialPrice"');
-    expectInOrder(panel, [
-      'data-role="model-fields"',
-      'name="days"',
-      'name="paths"',
-      'name="startDate"',
-    ]);
+    expectInOrder(panel, ['data-role="model-fields"', 'name="paths"', 'name="startDate"']);
     expect(markup).not.toContain('name="ticker"');
   });
 
-  it("puts the leading field and the initial price in the primary row before the panel", () => {
-    const markup = assetFieldsMarkup("create-", ASSET_DEFAULTS, '<input name="ticker" />');
+  it.each(forms)("has one profile row outside the panel in the %s form", (_form, build) => {
+    const markup = build();
+    const row = markup.indexOf('data-role="profile-fields"');
+
+    expect(markup.match(/data-role="profile-fields"/g)).toHaveLength(1);
+    expect(row).toBeGreaterThan(markup.indexOf('data-role="primary-fields"'));
+    expect(row).toBeLessThan(markup.indexOf("<details"));
+  });
+
+  it.each(forms)("orders the profile slot and the sessions in the %s form", (_form, build) => {
+    expectInOrder(build(), [
+      'data-role="profile-fields"',
+      'data-role="profile-field"',
+      'name="days"',
+      "<details",
+    ]);
+  });
+
+  it.each(forms)(
+    "keeps sessions and the profile slot out of the panel in the %s form",
+    (_form, build) => {
+      const panel = advancedPanel(build());
+
+      expect(panel).not.toContain('name="days"');
+      expect(panel).not.toContain('data-role="profile-field"');
+    },
+  );
+
+  it.each(forms)(
+    "keeps only model, scenarios and start date in the panel in the %s form",
+    (_form, build) => {
+      const panel = advancedPanel(build());
+
+      expectInOrder(panel, ['data-role="model-fields"', 'name="paths"', 'name="startDate"']);
+      expect(panel).not.toContain('name="initialPrice"');
+      expect(panel).not.toContain('name="days"');
+    },
+  );
+
+  it.each(forms)(
+    "gives the profile slot no id and no field class in the %s form",
+    (_form, build) => {
+      const slot = /<div\b[^>]*data-role="profile-field"[^>]*>/.exec(build());
+
+      expect(slot, "profile slot").not.toBeNull();
+      expect(slot?.[0]).not.toMatch(/\bid=/);
+      expect(slot?.[0]).not.toMatch(/class="[^"]*\bfield\b/);
+    },
+  );
+
+  it.each([
+    ["new stock", (leading: string) => assetFieldsMarkup("create-", ASSET_DEFAULTS, leading)],
+    [
+      "strategies",
+      (leading: string) => assetFieldsMarkup("strategy-", STRATEGY_SIMULATION_DEFAULTS, leading),
+    ],
+  ])("lays out the leading field, price, profile row and panel in the %s form", (_form, build) => {
+    const markup = build('<input name="ticker" />');
 
     expectInOrder(markup, [
       'data-role="primary-fields"',
       'name="ticker"',
       'name="initialPrice"',
+      'data-role="profile-fields"',
+      'data-role="profile-field"',
+      'name="days"',
       "<details",
     ]);
+    expect(markup.match(/name="ticker"/g)).toHaveLength(1);
     expect(advancedPanel(markup)).not.toContain('name="ticker"');
   });
 });

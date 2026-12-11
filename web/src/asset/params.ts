@@ -29,7 +29,7 @@ export const ASSET_FIELD_NAMES: readonly AssetFieldName[] = [
 export type ErrorOrigin = AssetFieldName | "ticker" | "model" | "strategy";
 
 // Lista explícita de lo que vive en el panel plegable: un campo nuevo no lo abre por omisión.
-const ADVANCED_ORIGINS: readonly ErrorOrigin[] = ["days", "paths", "startDate", "model"];
+const ADVANCED_ORIGINS: readonly ErrorOrigin[] = ["paths", "startDate", "model"];
 
 export function opensAdvancedSettings(origin: ErrorOrigin): boolean {
   return ADVANCED_ORIGINS.includes(origin);

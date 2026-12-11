@@ -28,17 +28,20 @@ export function assetFieldsMarkup(
           ${errorSlot("initialPrice")}
         </div>
       </div>
+      <div class="field-grid" data-role="profile-fields">
+        <div data-role="profile-field"></div>
+        <div class="field">
+          <label for="${id("days")}">Sesiones</label>
+          <input id="${id("days")}" name="days" type="number" value="${defaults.days}"
+                 min="1" max="${MAX_DAYS}" step="1" required aria-describedby="${id("error-days")}" />
+          ${errorSlot("days")}
+        </div>
+      </div>
       <details class="advanced-settings" data-role="advanced-settings">
         <summary>Configuración avanzada</summary>
         <fieldset class="field-grid advanced-fields" data-role="advanced-fields">
           <legend class="visually-hidden">Configuración avanzada</legend>
           <div class="field-wide" data-role="model-fields"></div>
-          <div class="field">
-            <label for="${id("days")}">Sesiones</label>
-            <input id="${id("days")}" name="days" type="number" value="${defaults.days}"
-                   min="1" max="${MAX_DAYS}" step="1" required aria-describedby="${id("error-days")}" />
-            ${errorSlot("days")}
-          </div>
           <div class="field" title="Cada escenario es una simulación independiente: semilla + índice">
             <label for="${id("paths")}">Escenarios</label>
             <input id="${id("paths")}" name="paths" type="number" value="${defaults.paths}"
