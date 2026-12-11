@@ -33,6 +33,7 @@ const REQUEST = {
   ...toSimulationConfig(ASSET, MODEL_REQUEST, "ma-crossover", {
     parameters: { maType: "SMA", shortWindow: "7", longWindow: "21" },
     initialCapital: 10000,
+    monthlyContribution: 0,
     commissionPercent: 0,
   }),
   seed: 42,
