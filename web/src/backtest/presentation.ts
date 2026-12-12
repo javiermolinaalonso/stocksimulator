@@ -1,5 +1,5 @@
 import { ApiError, type BacktestResponse, type StrategyDescriptor } from "../api/client";
-import { formatDate, formatPercent, formatPrice, trendClass } from "../format";
+import { formatDate, formatMoney, formatPercent, formatPrice, trendClass } from "../format";
 
 export const NO_TRADES_MESSAGE = "La estrategia no generó operaciones en este escenario";
 
@@ -38,8 +38,8 @@ export function metricGroups(response: ResultsData, strategyName: string): Metri
       id: "reference",
       title: "Referencia (DCA)",
       rows: [
-        { label: "Aportado", value: formatPrice(metrics.contributedCapital) },
-        { label: "Valor final DCA", value: formatPrice(metrics.dcaFinalCapital) },
+        { label: "Aportado", value: formatMoney(metrics.contributedCapital) },
+        { label: "Valor final DCA", value: formatMoney(metrics.dcaFinalCapital) },
         { label: "Rentabilidad DCA", value: formatPercent(metrics.dcaReturnPercent) },
       ],
     },
@@ -47,11 +47,11 @@ export function metricGroups(response: ResultsData, strategyName: string): Metri
       id: "strategy",
       title: `Estrategia: ${strategyName}`,
       rows: [
-        { label: "Capital final", value: formatPrice(metrics.finalCapital) },
-        { label: "Ganancia", value: formatPrice(metrics.profit) },
+        { label: "Capital final", value: formatMoney(metrics.finalCapital) },
+        { label: "Ganancia", value: formatMoney(metrics.profit) },
         { label: "Rentabilidad total", value: formatPercent(metrics.totalReturnPercent) },
-        { label: "Diferencia vs DCA", value: formatPrice(metrics.dcaDifference) },
-        { label: "Efectivo sin invertir", value: formatPrice(metrics.uninvestedCash) },
+        { label: "Diferencia vs DCA", value: formatMoney(metrics.dcaDifference) },
+        { label: "Efectivo sin invertir", value: formatMoney(metrics.uninvestedCash) },
         { label: "Nº de operaciones", value: String(metrics.tradeCount) },
         {
           label: "% ganadoras",
@@ -79,10 +79,10 @@ export function tradeRows(response: ResultsData): TradeRow[] {
     entryPrice: formatPrice(trade.entryPrice),
     exitDate: formatDate(trade.exitDate),
     exitPrice: formatPrice(trade.exitPrice),
-    entryCapital: formatPrice(trade.entryCapital),
-    exitCapital: formatPrice(trade.exitCapital),
+    entryCapital: formatMoney(trade.entryCapital),
+    exitCapital: formatMoney(trade.exitCapital),
     returnPercent: formatPercent(trade.returnPercent),
-    profit: formatPrice(trade.profit),
+    profit: formatMoney(trade.profit),
     closedAtEnd: trade.closedAtEnd ? "Cerrada al final" : "",
     trend: trendClass(trade.returnPercent),
   }));

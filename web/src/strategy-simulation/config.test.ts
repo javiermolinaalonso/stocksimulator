@@ -3,7 +3,7 @@ import { ApiError, type PriceModel, type PriceModelRequest } from "../api/client
 import { ASSET_DEFAULTS, type AssetParameters } from "../asset/params";
 import { type BacktestFormValues, toBacktestRequest } from "../backtest/form";
 import { assetFieldsMarkup } from "../components/asset-fields";
-import { formatPrice } from "../format";
+import { formatMoney } from "../format";
 import {
   STRATEGY_SIMULATION_DEFAULTS,
   configSummary,
@@ -171,8 +171,8 @@ describe("configSummary", () => {
       { label: "Volatilidad anual", value: "25.00 %" },
       { label: "Estrategia", value: "Cruce de medias" },
       { label: "Parámetros", value: "SMA · 7 · 21" },
-      { label: "Capital", value: "10.000,00" },
-      { label: "Aportación mensual", value: formatPrice(0) },
+      { label: "Capital", value: "$10.000,00" },
+      { label: "Aportación mensual", value: formatMoney(0) },
       { label: "Comisión", value: "0 %" },
     ]);
   });
@@ -223,7 +223,7 @@ describe("configSummary", () => {
 
     expect(rows[capital + 1]).toEqual({
       label: "Aportación mensual",
-      value: formatPrice(1234.5),
+      value: formatMoney(1234.5),
     });
   });
 

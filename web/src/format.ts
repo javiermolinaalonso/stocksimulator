@@ -25,6 +25,11 @@ export function formatPrice(value: number): string {
   return priceFormatter.format(value);
 }
 
+export function formatMoney(value: number): string {
+  const sign = value < 0 ? "-" : "";
+  return `${sign}$${formatPrice(Math.abs(value))}`;
+}
+
 export function formatPercent(value: number): string {
   const sign = value > 0 ? "+" : "";
   return `${sign}${value.toFixed(2)} %`;

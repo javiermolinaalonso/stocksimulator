@@ -1,5 +1,5 @@
 import { valueDomain, type PriceDomain } from "../chart/scale";
-import { formatPrice } from "../format";
+import { formatMoney } from "../format";
 
 export interface EquityCurve {
   strategy: readonly number[];
@@ -32,9 +32,9 @@ export function equityAt(equity: EquityCurve, index: number): EquityRow[] | null
     return null;
   }
   return [
-    { label: "Estrategia", value: formatPrice(strategy) },
-    { label: "DCA", value: formatPrice(dca) },
-    { label: "Aportado", value: formatPrice(contributed) },
+    { label: "Estrategia", value: formatMoney(strategy) },
+    { label: "DCA", value: formatMoney(dca) },
+    { label: "Aportado", value: formatMoney(contributed) },
   ];
 }
 

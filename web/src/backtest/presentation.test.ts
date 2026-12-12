@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, type BacktestResponse } from "../api/client";
-import { formatPercent, formatPrice } from "../format";
+import { formatMoney, formatPercent } from "../format";
 import {
   NO_TRADES_MESSAGE,
   backtestErrorMessage,
@@ -138,8 +138,8 @@ describe("metricGroups", () => {
       "Rentabilidad DCA",
     ]);
     expect(rows.map((row) => row.value)).toEqual([
-      formatPrice(10000),
-      formatPrice(16025),
+      formatMoney(10000),
+      formatMoney(16025),
       formatPercent(60.25),
     ]);
   });
@@ -157,11 +157,11 @@ describe("metricGroups", () => {
       "Máximo drawdown",
     ]);
     expect(rows.map((row) => row.value)).toEqual([
-      formatPrice(12525),
-      formatPrice(2525),
+      formatMoney(12525),
+      formatMoney(2525),
       "+25.25 %",
-      formatPrice(-3500),
-      formatPrice(0),
+      formatMoney(-3500),
+      formatMoney(0),
       "3",
       "66.67 %",
       "12.30 %",
@@ -192,7 +192,7 @@ describe("metricGroups", () => {
     const groups = metricGroups(withoutTrades, NAME);
     expect(groups.map((group) => group.rows.length)).toEqual([3, 8]);
     const rows = groups.flatMap((group) => group.rows);
-    expect(valueOf(rows, "Aportado")).toBe(formatPrice(10000));
+    expect(valueOf(rows, "Aportado")).toBe(formatMoney(10000));
     expect(valueOf(rows, "Rentabilidad DCA")).toBe(formatPercent(4.5));
     expect(valueOf(rows, "% ganadoras")).toBe("—");
   });
@@ -209,7 +209,7 @@ describe("metricGroups", () => {
     ["uninvestedCash", "Efectivo sin invertir", 8765.43],
   ] as const)("formats %s as money under %s", (field, label, amount) => {
     const response = backtest({ metrics: { ...backtest().metrics, [field]: amount } });
-    expect(valueOf(rowsOf(response), label)).toBe(formatPrice(amount));
+    expect(valueOf(rowsOf(response), label)).toBe(formatMoney(amount));
   });
 
   it("formats the DCA return as a signed percentage", () => {
@@ -219,14 +219,14 @@ describe("metricGroups", () => {
 
   it("shows_a_negative_difference_against_dca", () => {
     const response = backtest({ metrics: { ...backtest().metrics, dcaDifference: -125 } });
-    expect(valueOf(rowsOf(response), "Diferencia vs DCA")).toBe(formatPrice(-125));
+    expect(valueOf(rowsOf(response), "Diferencia vs DCA")).toBe(formatMoney(-125));
   });
 
   it("shows the dca return when nothing is contributed", () => {
     const rows = rowsOf(withoutTrades);
-    expect(valueOf(rows, "Aportado")).toBe(formatPrice(10000));
+    expect(valueOf(rows, "Aportado")).toBe(formatMoney(10000));
     expect(valueOf(rows, "Rentabilidad DCA")).toBe(formatPercent(4.5));
-    expect(valueOf(rows, "Efectivo sin invertir")).toBe(formatPrice(0));
+    expect(valueOf(rows, "Efectivo sin invertir")).toBe(formatMoney(0));
   });
 
   it("does not show buy and hold rows", () => {
@@ -253,10 +253,10 @@ describe("tradeRows", () => {
         entryPrice: "100,00",
         exitDate: "20 feb 2024",
         exitPrice: "125,25",
-        entryCapital: "10.000,00",
-        exitCapital: "12.525,00",
+        entryCapital: "$10.000,00",
+        exitCapital: "$12.525,00",
         returnPercent: "+25.25 %",
-        profit: "2525,00",
+        profit: "$2525,00",
         closedAtEnd: "",
         trend: "up",
       },
@@ -265,10 +265,10 @@ describe("tradeRows", () => {
         entryPrice: "130,00",
         exitDate: "29 mar 2024",
         exitPrice: "128,50",
-        entryCapital: "12.625,00",
-        exitCapital: "12.479,30",
+        entryCapital: "$12.625,00",
+        exitCapital: "$12.479,30",
         returnPercent: "-1.15 %",
-        profit: "-145,70",
+        profit: "-$145,70",
         closedAtEnd: "Cerrada al final",
         trend: "down",
       },
@@ -279,16 +279,16 @@ describe("tradeRows", () => {
     const response = backtest();
     const rows = tradeRows(response);
     expect(rows.map((row) => row.entryCapital)).toEqual(
-      response.trades.map((trade) => formatPrice(trade.entryCapital)),
+      response.trades.map((trade) => formatMoney(trade.entryCapital)),
     );
     expect(rows.map((row) => row.exitCapital)).toEqual(
-      response.trades.map((trade) => formatPrice(trade.exitCapital)),
+      response.trades.map((trade) => formatMoney(trade.exitCapital)),
     );
   });
 
   it("profit is shown as returned by the API", () => {
     const trade = { ...winningTrade, profit: 1 };
-    expect(tradeRows(backtest({ trades: [trade] }))[0]?.profit).toBe(formatPrice(1));
+    expect(tradeRows(backtest({ trades: [trade] }))[0]?.profit).toBe(formatMoney(1));
   });
 
   it("marks only trades force-closed at the last candle", () => {
@@ -301,16 +301,16 @@ describe("tradeRows", () => {
   });
 });
 
-// Importes y precios comparten formateador: 4 cifras sin separador de miles, 5 con él (es-ES).
+// Los importes usan «$» y el formato es-ES de precios: 4 cifras sin separador de miles, 5 con él.
 describe("amounts", () => {
-  it.each([9876.5, 12525])("formats final capital %d like a price", (finalCapital) => {
+  it.each([9876.5, 12525])("formats final capital %d as money", (finalCapital) => {
     const response = backtest({ metrics: { ...backtest().metrics, finalCapital } });
-    expect(valueOf(rowsOf(response), "Capital final")).toBe(formatPrice(finalCapital));
+    expect(valueOf(rowsOf(response), "Capital final")).toBe(formatMoney(finalCapital));
   });
 
-  it.each([2525, -1234.5, 12525])("formats trade profit %d like a price", (profit) => {
+  it.each([2525, -1234.5, 12525])("formats trade profit %d as money", (profit) => {
     const response = backtest({ trades: [{ ...winningTrade, profit }] });
-    expect(tradeRows(response)[0]?.profit).toBe(formatPrice(profit));
+    expect(tradeRows(response)[0]?.profit).toBe(formatMoney(profit));
   });
 });
 
