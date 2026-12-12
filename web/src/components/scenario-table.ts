@@ -1,5 +1,6 @@
 import type { StrategySimulationResponse } from "../api/client";
 import { escapeHtml, query } from "../dom";
+import { pairMarkup } from "./value-pair";
 import {
   INITIAL_SORT,
   SCENARIO_COLUMNS,
@@ -134,8 +135,10 @@ export function createScenarioTable(scenarios: readonly Scenario[]): ScenarioTab
       .map((scenario) => {
         const row = scenarioRow(scenario);
         const cells = SCENARIO_COLUMNS.map(({ id }) => {
-          const trend = id === "totalReturn" ? ` class="trend ${row.trend}"` : "";
-          return `<td${trend}>${escapeHtml(row[id])}</td>`;
+          if (id === "totalReturn") {
+            return `<td class="trend ${row.trend}">${pairMarkup(row[id])}</td>`;
+          }
+          return `<td>${escapeHtml(row[id])}</td>`;
         }).join("");
         return `<tr data-index="${scenario.index}" tabindex="-1" aria-selected="false">${cells}</tr>`;
       })

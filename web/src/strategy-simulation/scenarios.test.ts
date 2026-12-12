@@ -291,7 +291,7 @@ describe("scenarioRow", () => {
       scenario: "3",
       seed: "44",
       finalPrice: "123,46",
-      totalReturn: "0.00 % / -3.00 %",
+      totalReturn: { strategy: "0.00 %", dca: "-3.00 %" },
       trades: "0",
       winRate: "—",
       maxDrawdown: "0.00 %",
@@ -304,7 +304,7 @@ describe("scenarioRow", () => {
       scenario: "4",
       seed: "45",
       finalPrice: "90,00",
-      totalReturn: "+20.00 % / +1.00 %",
+      totalReturn: { strategy: "+20.00 %", dca: "+1.00 %" },
       trades: "3",
       winRate: "100.00 %",
       maxDrawdown: "5.00 %",
@@ -313,7 +313,10 @@ describe("scenarioRow", () => {
   });
 
   it("shows the strategy return on the left and the DCA return on the right", () => {
-    expect(scenarioRow(FIXTURE[1] as Scenario).totalReturn).toBe("-5.00 % / +12.00 %");
+    expect(scenarioRow(FIXTURE[1] as Scenario).totalReturn).toEqual({
+      strategy: "-5.00 %",
+      dca: "+12.00 %",
+    });
   });
 
   it("shows a zero win rate as a percentage, not as a dash", () => {
