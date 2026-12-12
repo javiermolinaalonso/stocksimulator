@@ -46,7 +46,7 @@ public record BacktestSettings(
   }
 
   // La comisión es c sobre el importe negociado, así que shares·p·(1 + c) agota el efectivo.
-  // Única fuente de estas fórmulas: las usan el motor y el buy & hold.
+  // Única fuente de estas fórmulas: las usa `Portfolio`, para la estrategia y para el DCA.
   public double sharesBought(double cash, double price) {
     return cash / (price * (1.0 + commissionRate()));
   }

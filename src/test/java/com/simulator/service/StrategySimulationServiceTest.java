@@ -150,10 +150,9 @@ class StrategySimulationServiceTest {
   }
 
   @Test
-  void without_contributions_the_dca_summary_matches_buy_and_hold() {
+  void without_contributions_the_summary_contributes_only_the_initial_capital() {
     StrategySimulationSummary summary = run(CONFIG, DEFAULTS).summary();
 
-    assertThat(summary.dcaReturn()).isEqualTo(summary.buyAndHoldReturn());
     assertThat(summary.contributedCapital())
         .isEqualTo(new Distribution(10_000.0, 10_000.0, 10_000.0, 10_000.0, 10_000.0, 10_000.0));
   }

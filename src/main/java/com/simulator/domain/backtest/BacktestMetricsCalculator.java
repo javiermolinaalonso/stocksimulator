@@ -30,21 +30,12 @@ public final class BacktestMetricsCalculator {
         finalCapital,
         // Escrito como final / aportado − 1 para que sin aportaciones sea bit a bit la de siempre.
         finalCapital / contributedCapital - 1.0,
-        buyAndHoldReturn(candles, contributedCapital, settings),
         trades.size(),
         winningTrades,
         maxDrawdown(strategy.unitValues()),
         contributedCapital,
         strategy.uninvestedCash(),
         dcaFinalCapital);
-  }
-
-  // La tasa no depende del importe: con lo aportado como capital tampoco se divide por 0 si el
-  // capital inicial es 0.
-  private static double buyAndHoldReturn(
-      List<Candle> candles, double capital, BacktestSettings settings) {
-    double shares = settings.sharesBought(capital, candles.getFirst().open());
-    return settings.proceeds(shares, candles.getLast().close()) / capital - 1.0;
   }
 
   // (pico − valor) / pico en lugar de 1 − valor / pico para no perder precisión por cancelación.

@@ -23,7 +23,7 @@ class BacktestGoldenTest {
   private record Golden(
       double finalCapital,
       double totalReturn,
-      double buyAndHoldReturn,
+      double dcaReturn,
       double maxDrawdown,
       int tradeCount,
       int winningTrades,
@@ -184,7 +184,7 @@ class BacktestGoldenTest {
 
       assertThat(metrics.finalCapital()).isEqualTo(golden.finalCapital());
       assertThat(metrics.totalReturn()).isEqualTo(golden.totalReturn());
-      assertThat(metrics.buyAndHoldReturn()).isEqualTo(golden.buyAndHoldReturn());
+      assertThat(metrics.dcaReturn()).isEqualTo(golden.dcaReturn());
       assertThat(metrics.maxDrawdown()).isEqualTo(golden.maxDrawdown());
       assertThat(metrics.tradeCount()).isEqualTo(golden.tradeCount());
       assertThat(metrics.winningTrades()).isEqualTo(golden.winningTrades());
@@ -198,7 +198,6 @@ class BacktestGoldenTest {
       BacktestMetrics metrics = run(candles, new BacktestSettings(CAPITAL, COMMISSION)).metrics();
 
       assertThat(metrics.contributedCapital()).isEqualTo(10_000.0);
-      assertThat(metrics.dcaReturn()).isEqualTo(metrics.buyAndHoldReturn());
       // El guion termina con posición abierta: no queda efectivo antes del cierre forzoso.
       assertThat(metrics.uninvestedCash()).isZero();
     }

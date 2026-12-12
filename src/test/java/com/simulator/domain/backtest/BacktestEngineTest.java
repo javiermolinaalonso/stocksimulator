@@ -176,8 +176,9 @@ class BacktestEngineTest {
     assertThat(metrics.finalCapital()).isCloseTo(1250.0, withinPercentage(REL_PERCENT));
     assertThat(metrics.totalReturn()).isCloseTo(0.25, withinPercentage(REL_PERCENT));
     // 16 / 10 - 1.
-    assertThat(metrics.buyAndHoldReturn()).isCloseTo(0.6, withinPercentage(REL_PERCENT));
-    assertThat(metrics.excessReturnPoints()).isCloseTo(-35.0, withinPercentage(REL_PERCENT));
+    assertThat(metrics.dcaReturn()).isCloseTo(0.6, withinPercentage(REL_PERCENT));
+    // 1250 - 1600.
+    assertThat(metrics.dcaDifference()).isCloseTo(-350.0, withinPercentage(REL_PERCENT));
     // Equity [1000, 1000, 1083.3, 1166.7, 1250, 1250]: nunca cae.
     assertThat(metrics.maxDrawdown()).isZero();
   }
@@ -461,10 +462,13 @@ class BacktestEngineTest {
         .isCloseTo(321.78217821782175 * 9.0 * 0.99, withinPercentage(REL_PERCENT));
   }
 
-  @Test
-  void buy_and_hold_invests_the_contributed_capital_at_the_first_open() {
-    assertThat(monthlyMetrics(monthlyScript(0), CAPITAL, 1000.0).buyAndHoldReturn())
-        .isCloseTo(-0.1, withinPercentage(REL_PERCENT));
+  private static double holdReturn(List<Candle> candles) {
+    BacktestSettings settings = new BacktestSettings(CAPITAL, 0.1);
+    return settings.proceeds(
+                settings.sharesBought(CAPITAL, candles.getFirst().open()),
+                candles.getLast().close())
+            / CAPITAL
+        - 1.0;
   }
 
   @Test
@@ -476,26 +480,25 @@ class BacktestEngineTest {
     assertThat(metrics.totalReturn()).isCloseTo(-0.05, withinPercentage(REL_PERCENT));
     assertThat(metrics.maxDrawdown()).isCloseTo(0.2, withinPercentage(REL_PERCENT));
     assertThat(metrics.uninvestedCash()).isCloseTo(500.0, withinPercentage(REL_PERCENT));
-    assertThat(metrics.buyAndHoldReturn()).isCloseTo(-0.1, withinPercentage(REL_PERCENT));
     assertThat(metrics.dcaFinalCapital()).isCloseTo(1012.5, withinPercentage(REL_PERCENT));
   }
 
   @ParameterizedTest
   @ValueSource(strings = {"......", ".B....", ".B.S..", ".BSBS.", "B.....", "S.S.S."})
-  void dca_equals_buy_and_hold_without_contributions(String script) {
+  void dca_without_contributions_buys_at_the_first_open_and_holds(String script) {
     BacktestMetrics metrics = run(script, 0.1).metrics();
 
-    assertThat(metrics.dcaReturn()).isEqualTo(metrics.buyAndHoldReturn());
+    assertThat(metrics.dcaReturn()).isEqualTo(holdReturn(BASE));
     assertThat(metrics.contributedCapital()).isEqualTo(metrics.initialCapital());
   }
 
   @Test
-  void dca_equals_buy_and_hold_on_simulated_paths() {
+  void dca_without_contributions_holds_on_simulated_paths() {
     for (List<Candle> candles : TestCandles.simulated(3, 504)) {
       BacktestMetrics metrics =
           run(candles, ScriptedStrategy.of(scriptWith(504, 20, 200, 400)), 0.1).metrics();
 
-      assertThat(metrics.dcaReturn()).isEqualTo(metrics.buyAndHoldReturn());
+      assertThat(metrics.dcaReturn()).isEqualTo(holdReturn(candles));
       assertThat(metrics.contributedCapital()).isEqualTo(metrics.initialCapital());
     }
   }

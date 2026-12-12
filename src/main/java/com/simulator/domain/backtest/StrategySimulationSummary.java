@@ -14,15 +14,12 @@ public final class StrategySimulationSummary {
 
   private final int scenarioCount;
   private final Distribution totalReturn;
-  private final Distribution buyAndHoldReturn;
-  private final Distribution excessReturnPoints;
   private final Distribution maxDrawdown;
   private final Distribution tradeCount;
   // Anulable en vez de Optional (convención: Optional solo como retorno): null si ningún
   // escenario tiene operaciones (CA-8).
   private final Distribution winRate;
   private final double profitableShare;
-  private final double beatBuyAndHoldShare;
   private final Distribution contributedCapital;
   private final Distribution finalCapital;
   private final Distribution profit;
@@ -36,10 +33,6 @@ public final class StrategySimulationSummary {
     List<Double> totalReturns = values(scenarios, BacktestMetrics::totalReturn);
     this.scenarioCount = scenarios.size();
     this.totalReturn = Distribution.of(totalReturns, HIGHER_IS_BETTER);
-    this.buyAndHoldReturn =
-        Distribution.of(values(scenarios, BacktestMetrics::buyAndHoldReturn), HIGHER_IS_BETTER);
-    this.excessReturnPoints =
-        Distribution.of(values(scenarios, BacktestMetrics::excessReturnPoints), HIGHER_IS_BETTER);
     this.maxDrawdown =
         Distribution.of(values(scenarios, BacktestMetrics::maxDrawdown), LOWER_IS_BETTER);
     // Métrica neutra: peor = mínimo y mejor = máximo por decisión del usuario (plan de #16).
@@ -47,7 +40,6 @@ public final class StrategySimulationSummary {
         Distribution.of(values(scenarios, BacktestMetrics::tradeCount), HIGHER_IS_BETTER);
     this.winRate = winRateOrNull(scenarios);
     this.profitableShare = share(scenarios, metrics -> metrics.totalReturn() > 0);
-    this.beatBuyAndHoldShare = share(scenarios, metrics -> metrics.excessReturnPoints() > 0);
     // Aportado y efectivo sin invertir son neutras: peor = mínimo y mejor = máximo, como
     // tradeCount.
     this.contributedCapital =
@@ -96,14 +88,6 @@ public final class StrategySimulationSummary {
     return totalReturn;
   }
 
-  public Distribution buyAndHoldReturn() {
-    return buyAndHoldReturn;
-  }
-
-  public Distribution excessReturnPoints() {
-    return excessReturnPoints;
-  }
-
   public Distribution maxDrawdown() {
     return maxDrawdown;
   }
@@ -118,10 +102,6 @@ public final class StrategySimulationSummary {
 
   public double profitableShare() {
     return profitableShare;
-  }
-
-  public double beatBuyAndHoldShare() {
-    return beatBuyAndHoldShare;
   }
 
   public Distribution contributedCapital() {

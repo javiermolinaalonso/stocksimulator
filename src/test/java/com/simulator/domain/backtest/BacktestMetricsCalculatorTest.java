@@ -9,8 +9,6 @@ import com.simulator.support.TestCandles;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 
 class BacktestMetricsCalculatorTest {
 
@@ -93,7 +91,7 @@ class BacktestMetricsCalculatorTest {
   @Test
   void derives_profit_and_dca_comparison() {
     BacktestMetrics metrics =
-        new BacktestMetrics(1000.0, 1250.0, 0.25, 0.6, 0, 0, 0.0, 1000.0, 0.0, 1100.0);
+        new BacktestMetrics(1000.0, 1250.0, 0.25, 0, 0, 0.0, 1000.0, 0.0, 1100.0);
 
     assertThat(metrics.profit()).isCloseTo(250.0, withinPercentage(REL_PERCENT));
     assertThat(metrics.dcaReturn()).isCloseTo(0.1, withinPercentage(REL_PERCENT));
@@ -132,33 +130,6 @@ class BacktestMetricsCalculatorTest {
     assertThat(metrics.initialCapital()).isEqualTo(1000.0);
     assertThat(metrics.finalCapital()).isEqualTo(1250.0);
     assertThat(metrics.totalReturn()).isCloseTo(0.25, withinPercentage(REL_PERCENT));
-  }
-
-  @ParameterizedTest
-  @CsvSource({
-    // c = 0: 110 / 100 - 1.
-    "0.0, 0.1",
-    // c = 1 %: acciones = C / (100 x 1.01); venta = acciones x 110 x 0.99.
-    "1.0, 0.0782178217821782"
-  })
-  void buy_and_hold_buys_first_open_sells_last_close(double commissionPercent, double expected) {
-    BacktestMetrics metrics =
-        BacktestMetricsCalculator.calculate(
-            THREE_CANDLES,
-            List.of(),
-            withoutContributions(List.of(1000.0, 1000.0, 1000.0), 1000.0),
-            1000.0,
-            new BacktestSettings(1000.0, commissionPercent));
-
-    assertThat(metrics.buyAndHoldReturn()).isCloseTo(expected, withinPercentage(REL_PERCENT));
-  }
-
-  @Test
-  void excess_return_is_in_percentage_points() {
-    BacktestMetrics metrics =
-        new BacktestMetrics(1000.0, 1250.0, 0.25, 0.6, 0, 0, 0.0, 1000.0, 0.0, 1600.0);
-
-    assertThat(metrics.excessReturnPoints()).isCloseTo(-35.0, withinPercentage(REL_PERCENT));
   }
 
   @Test
@@ -247,13 +218,12 @@ class BacktestMetricsCalculatorTest {
     // 95040 x 98.01 / (101 x 82.82 x 1000) - 1
     double totalReturn = 0.11357690900700779;
     // 99 x 0.99 / (100 x 1.01) - 1
-    double buyAndHold = -2.99 / 101.0;
+    double dcaReturn = -2.99 / 101.0;
     assertThat(metrics.initialCapital()).isEqualTo(1000.0);
     assertThat(metrics.finalCapital()).isCloseTo(1113.5769090070078, withinPercentage(REL_PERCENT));
     assertThat(metrics.totalReturn()).isCloseTo(totalReturn, withinPercentage(REL_PERCENT));
-    assertThat(metrics.buyAndHoldReturn()).isCloseTo(buyAndHold, withinPercentage(REL_PERCENT));
-    assertThat(metrics.excessReturnPoints())
-        .isCloseTo(14.318086940304731, withinPercentage(REL_PERCENT));
+    assertThat(metrics.dcaReturn()).isCloseTo(dcaReturn, withinPercentage(REL_PERCENT));
+    assertThat(metrics.dcaDifference()).isCloseTo(143.1808694030473, withinPercentage(REL_PERCENT));
     assertThat(metrics.tradeCount()).isEqualTo(2);
     assertThat(metrics.winningTrades()).isEqualTo(1);
     assertThat(metrics.winRate().getAsDouble()).isCloseTo(0.5, withinPercentage(REL_PERCENT));
