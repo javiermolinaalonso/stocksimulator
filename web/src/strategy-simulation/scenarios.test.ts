@@ -126,6 +126,20 @@ describe("SCENARIO_COLUMNS", () => {
     ]);
   });
 
+  it("labels the return column with the strategy / DCA pair", () => {
+    const labels = SCENARIO_COLUMNS.map((column) => column.label);
+
+    expect(labels).toEqual([
+      "Escenario",
+      "Semilla",
+      "Precio final",
+      "Rentabilidad (estrategia / DCA)",
+      "Operaciones",
+      "% ganadoras",
+      "Drawdown",
+    ]);
+  });
+
   it("gives every column a visible label", () => {
     for (const column of SCENARIO_COLUMNS) {
       expect(column.label.trim()).not.toBe("");
@@ -193,6 +207,14 @@ describe("sortScenarios", () => {
   it("sorts by strategy return", () => {
     expect(sortedIndices("totalReturn", "asc")).toEqual([1, 2, 0, 3]);
     expect(sortedIndices("totalReturn", "desc")).toEqual([3, 0, 2, 1]);
+  });
+
+  it("sorts by strategy return when the DCA order is the opposite", () => {
+    const first = scenario(0, { ...valuesOf(FIXTURE[0]), totalReturn: 1, dca: 50 });
+    const second = scenario(1, { ...valuesOf(FIXTURE[1]), totalReturn: 2, dca: -50 });
+
+    expect(sortedIndices("totalReturn", "asc", [second, first])).toEqual([0, 1]);
+    expect(sortedIndices("totalReturn", "desc", [first, second])).toEqual([1, 0]);
   });
 
   it.each<[ScenarioColumn, number[]]>([
@@ -269,7 +291,7 @@ describe("scenarioRow", () => {
       scenario: "3",
       seed: "44",
       finalPrice: "123,46",
-      totalReturn: "0.00 %",
+      totalReturn: "0.00 % / -3.00 %",
       trades: "0",
       winRate: "—",
       maxDrawdown: "0.00 %",
@@ -282,12 +304,16 @@ describe("scenarioRow", () => {
       scenario: "4",
       seed: "45",
       finalPrice: "90,00",
-      totalReturn: "+20.00 %",
+      totalReturn: "+20.00 % / +1.00 %",
       trades: "3",
       winRate: "100.00 %",
       maxDrawdown: "5.00 %",
       trend: "up",
     });
+  });
+
+  it("shows the strategy return on the left and the DCA return on the right", () => {
+    expect(scenarioRow(FIXTURE[1] as Scenario).totalReturn).toBe("-5.00 % / +12.00 %");
   });
 
   it("shows a zero win rate as a percentage, not as a dash", () => {

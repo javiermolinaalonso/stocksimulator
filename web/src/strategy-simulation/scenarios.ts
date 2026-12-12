@@ -20,7 +20,7 @@ export const SCENARIO_COLUMNS: readonly { id: ScenarioColumn; label: string }[] 
   { id: "scenario", label: "Escenario" },
   { id: "seed", label: "Semilla" },
   { id: "finalPrice", label: "Precio final" },
-  { id: "totalReturn", label: "Rentabilidad" },
+  { id: "totalReturn", label: "Rentabilidad (estrategia / DCA)" },
   { id: "trades", label: "Operaciones" },
   { id: "winRate", label: "% ganadoras" },
   { id: "maxDrawdown", label: "Drawdown" },
@@ -78,7 +78,7 @@ export function scenarioRow(scenario: Scenario): ScenarioRow {
     scenario: String(scenario.index + 1),
     seed: String(scenario.seed),
     finalPrice: formatPrice(scenario.finalPrice),
-    totalReturn: formatPercent(metrics.totalReturnPercent),
+    totalReturn: `${formatPercent(metrics.totalReturnPercent)} / ${formatPercent(metrics.dcaReturnPercent)}`,
     trades: String(metrics.tradeCount),
     winRate:
       metrics.winRatePercent === null ? NOT_AVAILABLE : formatMagnitude(metrics.winRatePercent),
