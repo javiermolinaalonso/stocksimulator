@@ -47,28 +47,38 @@ function formatCount(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(2);
 }
 
-function row(label: string, distribution: DistributionDto | null, format: Formatter): SummaryRow {
+function cells(distribution: DistributionDto | null, format: Formatter): string[] {
+  return distribution === null
+    ? SUMMARY_COLUMNS.map(() => NOT_AVAILABLE)
+    : statistics(distribution).map(format);
+}
+
+function pairRow(
+  label: string,
+  strategy: DistributionDto | null,
+  dca: DistributionDto | null,
+  format: Formatter,
+): SummaryRow {
+  const dcaCells = cells(dca, format);
   return {
-    label,
-    values:
-      distribution === null
-        ? SUMMARY_COLUMNS.map(() => NOT_AVAILABLE)
-        : statistics(distribution).map(format),
+    label: `${label} (estrategia / DCA)`,
+    values: cells(strategy, format).map((value, index) => `${value} / ${dcaCells[index]}`),
   };
 }
 
 export function summaryRows(summary: StrategySimulationSummary): SummaryRow[] {
   return [
-    row("Rentabilidad estrategia", summary.totalReturnPercent, formatPercent),
-    row("Máximo drawdown", summary.maxDrawdownPercent, formatMagnitude),
-    row("Nº de operaciones", summary.tradeCount, formatCount),
-    row("% ganadoras", summary.winRatePercent, formatMagnitude),
-    row("Aportado", summary.contributedCapital, formatPrice),
-    row("Capital final", summary.finalCapital, formatPrice),
-    row("Ganancia", summary.profit, formatPrice),
-    row("Rentabilidad DCA", summary.dcaReturnPercent, formatPercent),
-    row("Diferencia vs DCA", summary.dcaDifference, formatPrice),
-    row("Efectivo sin invertir", summary.uninvestedCash, formatPrice),
+    pairRow("Rentabilidad", summary.totalReturnPercent, summary.dcaReturnPercent, formatPercent),
+    pairRow("Ganancia", summary.profit, summary.dcaProfit, formatPrice),
+    pairRow("Capital final", summary.finalCapital, summary.dcaFinalCapital, formatPrice),
+    pairRow(
+      "Máximo drawdown",
+      summary.maxDrawdownPercent,
+      summary.dcaMaxDrawdownPercent,
+      formatMagnitude,
+    ),
+    pairRow("Nº de operaciones", summary.tradeCount, summary.dcaTradeCount, formatCount),
+    pairRow("% ganadoras", summary.winRatePercent, summary.dcaWinRatePercent, formatMagnitude),
   ];
 }
 
