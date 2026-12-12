@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { Candle } from "../api/client";
-import { indexToX, priceDomain, priceTicks, priceToY, yToPrice, type PriceDomain } from "./scale";
+import {
+  indexToX,
+  priceDomain,
+  priceTicks,
+  priceToY,
+  valueDomain,
+  yToPrice,
+  type PriceDomain,
+} from "./scale";
 
 function candle(high: number, low: number): Candle {
   return { date: "2024-01-02", open: low, high, low, close: high, volume: 1 };
@@ -18,6 +26,20 @@ describe("priceDomain", () => {
 
   it("falls back to a unit domain when empty", () => {
     expect(priceDomain([])).toEqual({ min: 0, max: 1 });
+  });
+});
+
+describe("valueDomain", () => {
+  it("pads six percent of the span", () => {
+    expect(valueDomain([900, 1200])).toEqual({ min: 882, max: 1218 });
+  });
+
+  it("pads a flat series", () => {
+    expect(valueDomain([1000, 1000])).toEqual({ min: 980, max: 1020 });
+  });
+
+  it("falls back to 0..1 without values", () => {
+    expect(valueDomain([])).toEqual({ min: 0, max: 1 });
   });
 });
 

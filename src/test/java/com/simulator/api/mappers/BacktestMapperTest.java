@@ -1,22 +1,30 @@
 package com.simulator.api.mappers;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import com.simulator.api.request.BacktestRequestDto;
 import com.simulator.api.response.BacktestMetricsDto;
 import com.simulator.api.response.BacktestResponseDto;
+import com.simulator.api.response.ContributionDto;
+import com.simulator.api.response.EquityCurveDto;
 import com.simulator.api.response.IndicatorLineDto;
 import com.simulator.api.response.TradeDto;
 import com.simulator.domain.backtest.BacktestMetrics;
 import com.simulator.domain.backtest.BacktestResult;
 import com.simulator.domain.backtest.BacktestSettings;
+import com.simulator.domain.backtest.Contribution;
+import com.simulator.domain.backtest.EquityCurve;
 import com.simulator.domain.backtest.Trade;
 import com.simulator.domain.strategy.IndicatorLine;
+import com.simulator.support.TestBacktestResults;
 import com.simulator.support.TestSimulations;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class BacktestMapperTest {
 
@@ -59,7 +67,7 @@ class BacktestMapperTest {
         TestSimulations.ID,
         PATH_INDEX,
         STRATEGY_ID,
-        new BacktestResult(trades, metrics, indicators));
+        TestBacktestResults.of(trades, metrics, indicators));
   }
 
   @Test
@@ -142,6 +150,8 @@ class BacktestMapperTest {
                 TestSimulations.START.plusDays(10),
                 110.9877,
                 99.876543,
+                10_000.0,
+                11_084.44,
                 1084.44,
                 10.84,
                 false),
@@ -151,6 +161,8 @@ class BacktestMapperTest {
                 TestSimulations.START.plusDays(30),
                 45.0,
                 10.0,
+                500.0,
+                450.0,
                 -50.0,
                 -10.0,
                 true));
@@ -165,6 +177,72 @@ class BacktestMapperTest {
     assertThat(indicators).hasSize(1);
     assertThat(indicators.getFirst().label()).isEqualTo("SMA 3");
     assertThat(indicators.getFirst().values()).containsExactly(null, null, 101.1235, 102.0);
+  }
+
+  private static BacktestResponseDto mapWith(
+      List<Contribution> contributions, EquityCurve equity, BacktestMetrics metrics) {
+    return BacktestMapper.toResponse(
+        TestSimulations.ID,
+        PATH_INDEX,
+        STRATEGY_ID,
+        new BacktestResult(List.of(), metrics, List.of(), contributions, equity));
+  }
+
+  static List<Trade> closedTrades() {
+    return List.of(WINNER, LOSER_CLOSED_AT_END);
+  }
+
+  @ParameterizedTest
+  @MethodSource("closedTrades")
+  void profit_is_the_difference_between_recovered_and_invested_capital(Trade trade) {
+    TradeDto dto = BacktestMapper.toTrade(trade);
+
+    // Cada importe se redondea a céntimos por separado: la diferencia puede desviarse un céntimo.
+    assertThat(dto.profit()).isCloseTo(dto.exitCapital() - dto.entryCapital(), within(0.01));
+  }
+
+  @Test
+  void maps_contributions_with_money_scale() {
+    List<Contribution> contributions =
+        List.of(
+            new Contribution(TestSimulations.START, 10_500.004),
+            new Contribution(TestSimulations.START.plusDays(31), 500.0));
+
+    BacktestResponseDto dto =
+        mapWith(contributions, new EquityCurve(List.of(), List.of(), List.of()), NO_TRADES);
+
+    assertThat(dto.contributions())
+        .containsExactly(
+            new ContributionDto(TestSimulations.START, 10_500.0),
+            new ContributionDto(TestSimulations.START.plusDays(31), 500.0));
+  }
+
+  @Test
+  void maps_equity_series_with_money_scale() {
+    EquityCurve curve =
+        new EquityCurve(
+            List.of(1000.005, 1100.0), List.of(1000.0, 1099.994), List.of(1000.0, 1000.0));
+
+    EquityCurveDto equity = mapWith(List.of(), curve, NO_TRADES).equity();
+
+    assertThat(equity.strategy()).containsExactly(1000.01, 1100.0);
+    assertThat(equity.dca()).containsExactly(1000.0, 1099.99);
+    assertThat(equity.contributed()).containsExactly(1000.0, 1000.0);
+  }
+
+  @Test
+  void last_equity_points_match_the_metrics() {
+    EquityCurve curve =
+        new EquityCurve(
+            List.of(9_000.0, METRICS.finalCapital()),
+            List.of(9_500.0, METRICS.dcaFinalCapital()),
+            List.of(METRICS.contributedCapital(), METRICS.contributedCapital()));
+
+    BacktestResponseDto dto = mapWith(List.of(), curve, METRICS);
+
+    assertThat(dto.equity().strategy().getLast()).isEqualTo(dto.metrics().finalCapital());
+    assertThat(dto.equity().dca().getLast()).isEqualTo(dto.metrics().dcaFinalCapital());
+    assertThat(dto.equity().contributed().getLast()).isEqualTo(dto.metrics().contributedCapital());
   }
 
   @Test

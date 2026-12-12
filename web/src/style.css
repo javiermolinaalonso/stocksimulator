@@ -14,6 +14,9 @@
   --border: #1d2937;
   --text: #dbe6f2;
   --muted: #7c8ea3;
+  --reference-bg: #1f2937;
+  --reference-text: #f1f5f9;
+  --reference-muted: #cbd5e1;
   --accent: #34d399;
   --accent-contrast: #04120c;
   --up: #26a69a;
@@ -34,6 +37,10 @@
   --chart-overlay-2: #f472b6;
   --chart-buy: #34d399;
   --chart-sell: #ff7a76;
+  --chart-contribution: #38bdf8;
+  --chart-equity-strategy: #34d399;
+  --chart-equity-dca: #fbbf24;
+  --chart-equity-contributed: #94a3b8;
 }
 
 [data-design="broker"] {
@@ -43,6 +50,9 @@
   --border: #dde5f0;
   --text: #0f1b2d;
   --muted: #64748b;
+  --reference-bg: #1f2937;
+  --reference-text: #f1f5f9;
+  --reference-muted: #cbd5e1;
   --accent: #2563eb;
   --accent-contrast: #ffffff;
   --up: #0f9d58;
@@ -63,6 +73,10 @@
   --chart-overlay-2: #db2777;
   --chart-buy: #0f9d58;
   --chart-sell: #d93025;
+  --chart-contribution: #0369a1;
+  --chart-equity-strategy: #0f766e;
+  --chart-equity-dca: #b45309;
+  --chart-equity-contributed: #475569;
 }
 
 [data-design="studio"] {
@@ -72,6 +86,9 @@
   --border: rgba(255, 255, 255, 0.12);
   --text: #f4edff;
   --muted: #a99bc4;
+  --reference-bg: #1f2937;
+  --reference-text: #f1f5f9;
+  --reference-muted: #cbd5e1;
   --accent: #a78bfa;
   --accent-contrast: #150a2e;
   --up: #34d399;
@@ -92,6 +109,10 @@
   --chart-overlay-2: #f9a8d4;
   --chart-buy: #34d399;
   --chart-sell: #fb7185;
+  --chart-contribution: #7dd3fc;
+  --chart-equity-strategy: #67e8f9;
+  --chart-equity-dca: #fbbf24;
+  --chart-equity-contributed: #c4b5fd;
 }
 
 * {
@@ -583,10 +604,16 @@ body {
 
 .chart-tooltip-grid dt {
   color: var(--muted);
+  white-space: nowrap;
 }
 
 .chart-tooltip-grid dd {
   margin: 0;
+  white-space: nowrap;
+}
+
+.chart-tooltip-wide {
+  grid-column: 1 / -1;
 }
 
 .chart-tooltip-footer {
@@ -661,6 +688,27 @@ body {
   background: var(--chart-reference);
 }
 
+.line.equity {
+  height: 0;
+  border-top: 2px solid var(--chart-equity-strategy);
+  background: none;
+}
+
+.line.equity.dca {
+  border-top: 2px dashed var(--chart-equity-dca);
+}
+
+.line.equity.contributed {
+  border-top: 2px dotted var(--chart-equity-contributed);
+}
+
+.chart-tooltip-equity {
+  grid-template-columns: 1fr;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
 .legend-overlay {
   display: inline-flex;
   flex-wrap: wrap;
@@ -679,6 +727,10 @@ body {
 
 .legend-marker.sell {
   color: var(--chart-sell);
+}
+
+.legend-marker.contribution {
+  color: var(--chart-contribution);
 }
 
 /* ---------- Side panel: form ---------- */
@@ -1011,6 +1063,49 @@ body {
 .results-metrics {
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   margin-bottom: 14px;
+}
+
+.results-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.results-group {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.results-group-reference {
+  order: -1;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--reference-bg);
+  color: var(--reference-text);
+}
+
+.results-group-reference .stat dt,
+.results-group-reference .results-group-title {
+  color: var(--reference-muted);
+}
+
+.results-group-strategy {
+  background: none;
+}
+
+.results-group-title {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.results-group .results-metrics {
+  margin-bottom: 0;
 }
 
 .results-scroll {

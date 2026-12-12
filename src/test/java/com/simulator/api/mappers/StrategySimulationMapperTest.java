@@ -32,6 +32,7 @@ import com.simulator.domain.model.Candle;
 import com.simulator.domain.model.PriceModelSettings;
 import com.simulator.domain.model.SimulationConfig;
 import com.simulator.domain.strategy.IndicatorLine;
+import com.simulator.support.TestBacktestResults;
 import com.simulator.support.TestCandles;
 import com.simulator.support.TestSimulations;
 import java.util.Arrays;
@@ -67,7 +68,7 @@ class StrategySimulationMapperTest {
             TestSimulations.ID,
             0,
             "ma-crossover",
-            new BacktestResult(List.of(), metrics, List.of()))
+            TestBacktestResults.of(List.of(), metrics, List.of()))
         .metrics();
   }
 
@@ -182,7 +183,7 @@ class StrategySimulationMapperTest {
             11_084.444,
             true);
     IndicatorLine line = new IndicatorLine("SMA 7", Arrays.asList(null, 101.123456));
-    BacktestResult backtest = new BacktestResult(List.of(trade), M1, List.of(line));
+    BacktestResult backtest = TestBacktestResults.of(List.of(trade), M1, List.of(line));
 
     StrategyScenarioDetailDto dto =
         StrategySimulationMapper.toDetail(
@@ -208,7 +209,7 @@ class StrategySimulationMapperTest {
 
     StrategyScenarioDetailDto dto =
         StrategySimulationMapper.toDetail(
-            new ScenarioBacktest(0, 42L, candles, new BacktestResult(List.of(), M3, List.of())),
+            new ScenarioBacktest(0, 42L, candles, TestBacktestResults.of(List.of(), M3, List.of())),
             SETTINGS,
             MODELS);
 
@@ -227,7 +228,10 @@ class StrategySimulationMapperTest {
     StrategyScenarioDetailDto dto =
         StrategySimulationMapper.toDetail(
             new ScenarioBacktest(
-                0, 42L, TestCandles.flat(3, 100.0), new BacktestResult(List.of(), M3, List.of())),
+                0,
+                42L,
+                TestCandles.flat(3, 100.0),
+                TestBacktestResults.of(List.of(), M3, List.of())),
             settings,
             MODELS);
 

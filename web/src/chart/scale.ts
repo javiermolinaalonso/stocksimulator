@@ -6,12 +6,16 @@ export interface PriceDomain {
 }
 
 export function priceDomain(candles: Candle[]): PriceDomain {
+  return valueDomain(candles.flatMap((candle) => [candle.low, candle.high]));
+}
+
+export function valueDomain(values: readonly number[]): PriceDomain {
   let min = Number.POSITIVE_INFINITY;
   let max = Number.NEGATIVE_INFINITY;
 
-  for (const candle of candles) {
-    min = Math.min(min, candle.low);
-    max = Math.max(max, candle.high);
+  for (const value of values) {
+    min = Math.min(min, value);
+    max = Math.max(max, value);
   }
 
   if (!Number.isFinite(min) || !Number.isFinite(max)) {

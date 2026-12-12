@@ -10,11 +10,12 @@ import {
   type SimulationRequest,
   type SimulationResponse,
   type SimulationSummary,
+  type StrategyDescriptor,
   type TickerImportRequest,
 } from "./api/client";
 import { type Fact, chartTitle, isReal, marketFacts, referenceVolatility } from "./asset/source";
 import { buildOverlay, type ChartOverlay } from "./backtest/chart-overlay";
-import { backtestErrorMessage } from "./backtest/presentation";
+import { backtestErrorMessage, strategyNameFor } from "./backtest/presentation";
 import {
   type BacktestRun,
   type BacktestSession,
@@ -112,6 +113,7 @@ export function mountApp(root: HTMLElement): void {
 
   let stocks: SimulationSummary[] = [];
   let selectedId: string | null = null;
+  let catalog: StrategyDescriptor[] = [];
   let currentDetail: SimulationResponse | null = null;
   let activePath = 0;
   let toastTimer: number | undefined;
@@ -299,7 +301,8 @@ export function mountApp(root: HTMLElement): void {
   async function loadCatalog(): Promise<void> {
     strategyDialog.setCatalog({ kind: "loading" });
     try {
-      strategyDialog.setCatalog({ kind: "ready", strategies: await listStrategies() });
+      catalog = await listStrategies();
+      strategyDialog.setCatalog({ kind: "ready", strategies: catalog });
     } catch (error) {
       strategyDialog.setCatalog({ kind: "error", message: messageOf(error) });
     }
@@ -332,7 +335,11 @@ export function mountApp(root: HTMLElement): void {
       const response = await runBacktest(run.simulationId, run.pathIndex, run.request);
       if (token === runCounter) {
         session = resultShown(run);
-        results.render({ kind: "ready", response });
+        results.render({
+          kind: "ready",
+          response,
+          strategyName: strategyNameFor(catalog, run.request.strategyId),
+        });
         const paths = currentDetail?.paths ?? [];
         chartPanel.setOverlay(buildOverlay(candlesAt(paths, run.pathIndex), response));
       }

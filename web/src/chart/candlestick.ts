@@ -14,6 +14,7 @@ import {
   overlayColor,
   type ChartOverlay,
 } from "../backtest/chart-overlay";
+import { equityAt, equityDomain, hasEquity } from "../backtest/equity";
 import { indexToX, priceDomain, priceTicks, priceToY, yToPrice } from "./scale";
 
 const AXIS_WIDTH = 72;
@@ -21,6 +22,9 @@ const DATE_AXIS_HEIGHT = 24;
 const TOP_PADDING = 16;
 const VOLUME_RATIO = 0.12;
 const VOLATILITY_RATIO = 0.16;
+const EQUITY_RATIO = 0.2;
+// Trazos distintos para que las tres curvas se distingan también sin color.
+const EQUITY_DASHES: readonly (readonly number[])[] = [[], [7, 4], [2, 3]];
 const PANEL_GAP = 6;
 const GRID_LINES = 5;
 const DATE_LABELS = 6;
@@ -41,6 +45,8 @@ interface Palette {
   overlay: string[];
   buy: string;
   sell: string;
+  contribution: string;
+  equity: string[];
 }
 
 interface Layout {
@@ -52,6 +58,9 @@ interface Layout {
   volumeHeight: number;
   volatilityTop: number;
   volatilityHeight: number;
+  equityTop: number;
+  equityHeight: number;
+  bottom: number;
   candleWidth: number;
 }
 
@@ -130,9 +139,15 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
     const usableHeight = Math.max(1, height - TOP_PADDING - DATE_AXIS_HEIGHT);
     const volumeHeight = usableHeight * VOLUME_RATIO;
     const volatilityHeight = usableHeight * VOLATILITY_RATIO;
-    const priceHeight = Math.max(1, usableHeight - volumeHeight - volatilityHeight - PANEL_GAP * 2);
+    const equityHeight = showsEquity() ? usableHeight * EQUITY_RATIO : 0;
+    const equityGap = equityHeight > 0 ? PANEL_GAP : 0;
+    const priceHeight = Math.max(
+      1,
+      usableHeight - volumeHeight - volatilityHeight - equityHeight - PANEL_GAP * 2 - equityGap,
+    );
     const volumeTop = TOP_PADDING + priceHeight + PANEL_GAP;
     const volatilityTop = volumeTop + volumeHeight + PANEL_GAP;
+    const equityTop = volatilityTop + volatilityHeight + equityGap;
 
     return {
       left,
@@ -143,8 +158,15 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
       volumeHeight,
       volatilityTop,
       volatilityHeight,
+      equityTop,
+      equityHeight,
+      bottom: equityTop + equityHeight,
       candleWidth: plotWidth / Math.max(candles.length, 1),
     };
+  }
+
+  function showsEquity(): boolean {
+    return hasEquity(overlay.equity);
   }
 
   function draw(): void {
@@ -177,6 +199,7 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
     drawMarkers(layout, domain, palette);
     drawVolume(layout, palette);
     drawVolatility(layout, palette);
+    drawEquity(layout, palette);
     drawLastPrice(layout, domain, palette);
     drawDateAxis(layout, palette);
 
@@ -281,7 +304,11 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
         continue;
       }
       const x = indexToX(marker.index, candles.length, layout.left, layout.width);
-      if (marker.kind === "buy") {
+      if (marker.kind === "contribution") {
+        context.fillStyle = palette.contribution;
+        context.textBaseline = "bottom";
+        context.fillText("◆", x, layout.top + layout.priceHeight - 2);
+      } else if (marker.kind === "buy") {
         context.fillStyle = palette.buy;
         context.textBaseline = "top";
         const low = priceToY(candle.low, domain, layout.top, layout.priceHeight);
@@ -312,15 +339,14 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
     }
   }
 
-  function drawVolatility(layout: Layout, palette: Palette): void {
-    const highest = volatilities.reduce<number>(
-      (max, value) => (value === null ? max : Math.max(max, value)),
-      Math.max(referenceVolatility, 0.01),
-    );
-    const domain = { min: 0, max: highest * 1.15 };
-    const top = layout.volatilityTop;
-    const height = layout.volatilityHeight;
-
+  function drawPanelFrame(
+    layout: Layout,
+    palette: Palette,
+    top: number,
+    height: number,
+    maxLabel: string,
+    minLabel: string,
+  ): void {
     context.strokeStyle = palette.grid;
     context.lineWidth = 1;
     context.beginPath();
@@ -332,8 +358,20 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
     context.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
     context.textAlign = "left";
     context.textBaseline = "middle";
-    context.fillText(formatVolatility(domain.max), layout.left + layout.width + 8, top + 2);
-    context.fillText(formatVolatility(0), layout.left + layout.width + 8, top + height);
+    context.fillText(maxLabel, layout.left + layout.width + 8, top + 2);
+    context.fillText(minLabel, layout.left + layout.width + 8, top + height);
+  }
+
+  function drawVolatility(layout: Layout, palette: Palette): void {
+    const highest = volatilities.reduce<number>(
+      (max, value) => (value === null ? max : Math.max(max, value)),
+      Math.max(referenceVolatility, 0.01),
+    );
+    const domain = { min: 0, max: highest * 1.15 };
+    const top = layout.volatilityTop;
+    const height = layout.volatilityHeight;
+
+    drawPanelFrame(layout, palette, top, height, formatVolatility(domain.max), formatVolatility(0));
 
     if (referenceVolatility > 0) {
       const y = priceToY(referenceVolatility, domain, top, height);
@@ -366,6 +404,44 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
       }
     }
     context.stroke();
+  }
+
+  function drawEquity(layout: Layout, palette: Palette): void {
+    const equity = overlay.equity;
+    if (!hasEquity(equity)) {
+      return;
+    }
+    const domain = equityDomain(equity);
+    const top = layout.equityTop;
+    const height = layout.equityHeight;
+
+    drawPanelFrame(layout, palette, top, height, formatPrice(domain.max), formatPrice(domain.min));
+
+    context.save();
+    context.beginPath();
+    context.rect(layout.left, top, layout.width, height);
+    context.clip();
+    context.lineWidth = 1.5;
+    for (const [seriesIndex, series] of [
+      equity.strategy,
+      equity.dca,
+      equity.contributed,
+    ].entries()) {
+      context.strokeStyle = palette.equity[seriesIndex] ?? palette.text;
+      context.setLineDash([...(EQUITY_DASHES[seriesIndex] ?? [])]);
+      context.beginPath();
+      for (const [index, value] of series.entries()) {
+        const x = indexToX(index, candles.length, layout.left, layout.width);
+        const y = priceToY(value, domain, top, height);
+        if (index === 0) {
+          context.moveTo(x, y);
+        } else {
+          context.lineTo(x, y);
+        }
+      }
+      context.stroke();
+    }
+    context.restore();
   }
 
   function drawLastPrice(
@@ -415,11 +491,7 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
         continue;
       }
       const x = indexToX(index, count, layout.left, layout.width);
-      context.fillText(
-        formatShortDate(candle.date),
-        x,
-        layout.volatilityTop + layout.volatilityHeight + DATE_AXIS_HEIGHT - 4,
-      );
+      context.fillText(formatShortDate(candle.date), x, layout.bottom + DATE_AXIS_HEIGHT - 4);
     }
   }
 
@@ -443,7 +515,7 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
 
     context.beginPath();
     context.moveTo(x, layout.top);
-    context.lineTo(x, layout.volatilityTop + layout.volatilityHeight);
+    context.lineTo(x, layout.bottom);
     context.stroke();
     context.setLineDash([]);
 
@@ -470,6 +542,13 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
     const tone = trendClass(change);
 
     const volatility = volatilities[index];
+    const equityRows = overlay.equity === undefined ? null : equityAt(overlay.equity, index);
+    const equityHtml =
+      equityRows === null
+        ? ""
+        : `<dl class="chart-tooltip-grid chart-tooltip-equity" aria-label="Patrimonio">${equityRows
+            .map((row) => `<div><dt>${row.label}</dt><dd>${row.value}</dd></div>`)
+            .join("")}</dl>`;
     tooltip.innerHTML = `
       <div class="chart-tooltip-date">${formatDate(candle.date)}</div>
       <dl class="chart-tooltip-grid">
@@ -477,10 +556,11 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
         <div><dt>Máx</dt><dd>${formatPrice(candle.high)}</dd></div>
         <div><dt>Mín</dt><dd>${formatPrice(candle.low)}</dd></div>
         <div><dt>C</dt><dd>${formatPrice(candle.close)}</dd></div>
-        <div><dt>Vol. anual</dt><dd>${
+        <div class="chart-tooltip-wide"><dt>Vol. anual</dt><dd>${
           volatility === null || volatility === undefined ? "—" : formatVolatility(volatility)
         }</dd></div>
       </dl>
+      ${equityHtml}
       <div class="chart-tooltip-footer">
         <span class="trend ${tone}">${formatPercent(change)}</span>
         <span>Volumen ${formatVolume(candle.volume)}</span>
@@ -516,6 +596,12 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
       ),
       buy: read("--chart-buy", "#34d399"),
       sell: read("--chart-sell", "#ff7a76"),
+      contribution: read("--chart-contribution", "#38bdf8"),
+      equity: [
+        read("--chart-equity-strategy", "#34d399"),
+        read("--chart-equity-dca", "#fbbf24"),
+        read("--chart-equity-contributed", "#94a3b8"),
+      ],
     };
   }
 

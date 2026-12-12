@@ -9,6 +9,8 @@ public record TradeDto(
     LocalDate exitDate,
     double exitPrice,
     double shares,
+    @Schema(description = "Capital invested at entry") double entryCapital,
+    @Schema(description = "Capital recovered at exit") double exitCapital,
     double profit,
     @Schema(description = "Trade return in percent") double returnPercent,
     @Schema(description = "True when the position was force-closed at the last candle")

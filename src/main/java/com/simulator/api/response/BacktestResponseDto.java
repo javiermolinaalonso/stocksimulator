@@ -9,4 +9,6 @@ public record BacktestResponseDto(
     String strategyId,
     BacktestMetricsDto metrics,
     List<TradeDto> trades,
-    List<IndicatorLineDto> indicators) {}
+    List<IndicatorLineDto> indicators,
+    List<ContributionDto> contributions,
+    EquityCurveDto equity) {}

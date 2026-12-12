@@ -73,6 +73,8 @@ function detail(index = 2, seed = 44): ScenarioDetail {
         exitDate: "2026-12-09",
         exitPrice: 104,
         shares: 99.0099,
+        entryCapital: 10000,
+        exitCapital: 10297.03,
         profit: 297.03,
         returnPercent: 2.97,
         closedAtEnd: true,

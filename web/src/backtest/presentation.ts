@@ -1,4 +1,4 @@
-import { ApiError, type BacktestResponse } from "../api/client";
+import { ApiError, type BacktestResponse, type StrategyDescriptor } from "../api/client";
 import { formatDate, formatPercent, formatPrice, trendClass } from "../format";
 
 export const NO_TRADES_MESSAGE = "La estrategia no generó operaciones en este escenario";
@@ -12,36 +12,65 @@ export interface MetricRow {
   value: string;
 }
 
+export interface MetricGroup {
+  id: "reference" | "strategy";
+  title: string;
+  rows: MetricRow[];
+}
+
 export interface TradeRow {
   entryDate: string;
   entryPrice: string;
   exitDate: string;
   exitPrice: string;
+  entryCapital: string;
+  exitCapital: string;
   returnPercent: string;
   profit: string;
   closedAtEnd: string;
   trend: "up" | "down" | "flat";
 }
 
-export function metricRows(response: ResultsData): MetricRow[] {
+export function metricGroups(response: ResultsData, strategyName: string): MetricGroup[] {
   const { metrics } = response;
   return [
-    { label: "Aportado", value: formatPrice(metrics.contributedCapital) },
-    { label: "Capital final", value: formatPrice(metrics.finalCapital) },
-    { label: "Ganancia", value: formatPrice(metrics.profit) },
-    { label: "Rentabilidad total", value: formatPercent(metrics.totalReturnPercent) },
-    { label: "Valor final DCA", value: formatPrice(metrics.dcaFinalCapital) },
-    { label: "Rentabilidad DCA", value: formatPercent(metrics.dcaReturnPercent) },
-    { label: "Diferencia vs DCA", value: formatPrice(metrics.dcaDifference) },
-    { label: "Efectivo sin invertir", value: formatPrice(metrics.uninvestedCash) },
-    { label: "Nº de operaciones", value: String(metrics.tradeCount) },
     {
-      label: "% ganadoras",
-      value:
-        metrics.winRatePercent === null ? NOT_AVAILABLE : formatMagnitude(metrics.winRatePercent),
+      id: "reference",
+      title: "Referencia (DCA)",
+      rows: [
+        { label: "Aportado", value: formatPrice(metrics.contributedCapital) },
+        { label: "Valor final DCA", value: formatPrice(metrics.dcaFinalCapital) },
+        { label: "Rentabilidad DCA", value: formatPercent(metrics.dcaReturnPercent) },
+      ],
     },
-    { label: "Máximo drawdown", value: formatMagnitude(metrics.maxDrawdownPercent) },
+    {
+      id: "strategy",
+      title: `Estrategia: ${strategyName}`,
+      rows: [
+        { label: "Capital final", value: formatPrice(metrics.finalCapital) },
+        { label: "Ganancia", value: formatPrice(metrics.profit) },
+        { label: "Rentabilidad total", value: formatPercent(metrics.totalReturnPercent) },
+        { label: "Diferencia vs DCA", value: formatPrice(metrics.dcaDifference) },
+        { label: "Efectivo sin invertir", value: formatPrice(metrics.uninvestedCash) },
+        { label: "Nº de operaciones", value: String(metrics.tradeCount) },
+        {
+          label: "% ganadoras",
+          value:
+            metrics.winRatePercent === null
+              ? NOT_AVAILABLE
+              : formatMagnitude(metrics.winRatePercent),
+        },
+        { label: "Máximo drawdown", value: formatMagnitude(metrics.maxDrawdownPercent) },
+      ],
+    },
   ];
+}
+
+export function strategyNameFor(
+  catalog: Pick<StrategyDescriptor, "id" | "name">[],
+  id: string,
+): string {
+  return catalog.find((strategy) => strategy.id === id)?.name ?? id;
 }
 
 export function tradeRows(response: ResultsData): TradeRow[] {
@@ -50,6 +79,8 @@ export function tradeRows(response: ResultsData): TradeRow[] {
     entryPrice: formatPrice(trade.entryPrice),
     exitDate: formatDate(trade.exitDate),
     exitPrice: formatPrice(trade.exitPrice),
+    entryCapital: formatPrice(trade.entryCapital),
+    exitCapital: formatPrice(trade.exitCapital),
     returnPercent: formatPercent(trade.returnPercent),
     profit: formatPrice(trade.profit),
     closedAtEnd: trade.closedAtEnd ? "Cerrada al final" : "",
