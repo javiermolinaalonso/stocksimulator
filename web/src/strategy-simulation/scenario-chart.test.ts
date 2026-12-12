@@ -65,6 +65,10 @@ function detail(index = 2, seed = 44): ScenarioDetail {
       dcaFinalCapital: 10400,
       dcaReturnPercent: 4,
       dcaDifference: -102.97,
+      dcaMaxDrawdownPercent: 0,
+      dcaTradeCount: 1,
+      dcaWinningTrades: 1,
+      dcaWinRatePercent: 100,
     },
     trades: [
       {

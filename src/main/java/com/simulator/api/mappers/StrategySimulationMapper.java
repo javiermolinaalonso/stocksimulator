@@ -74,7 +74,12 @@ public final class StrategySimulationMapper {
         distribution(summary.dcaReturn(), BacktestMapper::percent),
         distribution(summary.dcaDifference(), BacktestMapper::money),
         distribution(summary.uninvestedCash(), BacktestMapper::money),
-        BacktestMapper.percent(summary.beatDcaShare()));
+        BacktestMapper.percent(summary.beatDcaShare()),
+        distribution(summary.dcaProfit(), BacktestMapper::money),
+        distribution(summary.dcaFinalCapital(), BacktestMapper::money),
+        distribution(summary.dcaMaxDrawdown(), BacktestMapper::percent),
+        distribution(summary.dcaTradeCount(), StrategySimulationMapper::rounded),
+        distribution(summary.dcaWinRate(), BacktestMapper::percent));
   }
 
   private static DistributionDto distribution(Distribution value, DoubleUnaryOperator scale) {

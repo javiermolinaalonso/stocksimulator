@@ -34,10 +34,22 @@ class BacktestMapperTest {
   // Rentabilidad 25,2475… % frente a un DCA 3 500 mejor: ejercita redondeo y signo.
   private static final BacktestMetrics METRICS =
       new BacktestMetrics(
-          10_000.0, 12_524.752475, 0.2524752475, 2, 1, 1.0 / 3.0, 10_000.0, 0.0, 16_024.752475);
+          10_000.0,
+          12_524.752475,
+          0.2524752475,
+          2,
+          1,
+          1.0 / 3.0,
+          10_000.0,
+          0.0,
+          16_024.752475,
+          0.1234567,
+          3,
+          2);
 
   private static final BacktestMetrics NO_TRADES =
-      new BacktestMetrics(10_000.0, 10_000.0, 0.0, 0, 0, 0.0, 10_000.0, 10_000.0, 11_000.0);
+      new BacktestMetrics(
+          10_000.0, 10_000.0, 0.0, 0, 0, 0.0, 10_000.0, 10_000.0, 11_000.0, 0.0, 1, 1);
 
   private static final Trade WINNER =
       new Trade(
@@ -105,7 +117,10 @@ class BacktestMapperTest {
             1.0 / 3.0,
             12_000.0,
             1_234.5678,
-            12_600.004);
+            12_600.004,
+            0.05,
+            2,
+            1);
 
     BacktestMetricsDto metrics = map(List.of(), contributed, List.of()).metrics();
 
@@ -115,6 +130,27 @@ class BacktestMapperTest {
     assertThat(metrics.dcaFinalCapital()).isEqualTo(12_600.0);
     assertThat(metrics.dcaReturnPercent()).isEqualTo(5.0);
     assertThat(metrics.dcaDifference()).isEqualTo(-75.25);
+  }
+
+  @Test
+  void maps_dca_metrics() {
+    BacktestMetricsDto metrics = map(List.of(), METRICS, List.of()).metrics();
+
+    assertThat(metrics.dcaMaxDrawdownPercent()).isEqualTo(12.35);
+    assertThat(metrics.dcaTradeCount()).isEqualTo(3);
+    assertThat(metrics.dcaWinningTrades()).isEqualTo(2);
+    assertThat(metrics.dcaWinRatePercent()).isEqualTo(66.67);
+  }
+
+  @Test
+  void maps_dca_metrics_without_contributions() {
+    BacktestMetricsDto metrics = map(List.of(), NO_TRADES, List.of()).metrics();
+
+    assertThat(metrics.dcaMaxDrawdownPercent()).isEqualTo(0.0);
+    assertThat(metrics.dcaTradeCount()).isEqualTo(1);
+    assertThat(metrics.dcaWinningTrades()).isEqualTo(1);
+    assertThat(metrics.dcaWinRatePercent()).isEqualTo(100.0);
+    assertThat(metrics.winRatePercent()).isNull();
   }
 
   @Test

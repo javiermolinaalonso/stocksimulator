@@ -108,6 +108,22 @@ class StrategySimulationMapperTest {
   }
 
   @Test
+  void maps_dca_distributions() {
+    StrategySimulationSummaryDto summary = map(FOUR).summary();
+
+    assertThat(summary.dcaProfit())
+        .isEqualTo(new DistributionDto(600.0, 350.0, -225.0, 1775.0, -300.0, 2000.0));
+    assertThat(summary.dcaFinalCapital())
+        .isEqualTo(new DistributionDto(10600.0, 10350.0, 9775.0, 11775.0, 9700.0, 12000.0));
+    assertThat(summary.dcaMaxDrawdownPercent())
+        .isEqualTo(new DistributionDto(8.75, 8.0, 4.3, 14.25, 15.0, 4.0));
+    assertThat(summary.dcaTradeCount())
+        .isEqualTo(new DistributionDto(1.0, 1.0, 1.0, 1.0, 1.0, 1.0));
+    assertThat(summary.dcaWinRatePercent())
+        .isEqualTo(new DistributionDto(75.0, 100.0, 15.0, 100.0, 0.0, 100.0));
+  }
+
+  @Test
   void single_scenario_statistics_equal_its_value() {
     StrategySimulationSummaryDto summary = map(List.of(M1)).summary();
 
@@ -116,6 +132,10 @@ class StrategySimulationMapperTest {
     assertThat(summary.winRatePercent())
         .isEqualTo(new DistributionDto(50.0, 50.0, 50.0, 50.0, 50.0, 50.0));
     assertThat(summary.profitablePercent()).isEqualTo(100.0);
+    assertThat(summary.dcaWinRatePercent())
+        .isEqualTo(new DistributionDto(100.0, 100.0, 100.0, 100.0, 100.0, 100.0));
+    assertThat(summary.dcaMaxDrawdownPercent())
+        .isEqualTo(new DistributionDto(6.0, 6.0, 6.0, 6.0, 6.0, 6.0));
   }
 
   @Test

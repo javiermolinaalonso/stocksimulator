@@ -9,6 +9,8 @@ final class Portfolio {
 
   private final BacktestSettings settings;
   private final List<Trade> trades = new ArrayList<>();
+  // Cada compra por separado: la posición ampliada solo guarda la media y pierde los lotes.
+  private final List<Position> purchases = new ArrayList<>();
   private double cash;
   private double contributed;
   // Participaciones del índice ponderado por tiempo: los depósitos las crean sin mover su valor.
@@ -42,6 +44,7 @@ final class Portfolio {
       return;
     }
     double bought = settings.sharesBought(cash, price);
+    purchases.add(new Position(date, price, bought, cash));
     if (position == null) {
       position = new Position(date, price, bought, cash);
     } else {
@@ -86,20 +89,28 @@ final class Portfolio {
     return trades;
   }
 
+  // Cada compra cerrada al precio dado, sin tocar el estado: mide cuántas habrían ganado.
+  List<Trade> purchasesClosedAt(LocalDate date, double price) {
+    return purchases.stream().map(purchase -> trade(purchase, date, price, true)).toList();
+  }
+
   private void close(LocalDate date, double price, boolean closedAtEnd) {
-    double proceeds = settings.proceeds(position.shares(), price);
-    cash += proceeds;
-    trades.add(
-        new Trade(
-            position.entryDate(),
-            position.entryPrice(),
-            date,
-            price,
-            position.shares(),
-            position.entryCapital(),
-            proceeds,
-            closedAtEnd));
+    Trade trade = trade(position, date, price, closedAtEnd);
+    cash += trade.exitCapital();
+    trades.add(trade);
     position = null;
+  }
+
+  private Trade trade(Position lot, LocalDate date, double price, boolean closedAtEnd) {
+    return new Trade(
+        lot.entryDate(),
+        lot.entryPrice(),
+        date,
+        price,
+        lot.shares(),
+        lot.entryCapital(),
+        settings.proceeds(lot.shares(), price),
+        closedAtEnd);
   }
 
   private record Position(

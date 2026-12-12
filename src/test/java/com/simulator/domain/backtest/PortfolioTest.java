@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class PortfolioTest {
@@ -152,6 +153,74 @@ class PortfolioTest {
     portfolio.buy(D1, 10);
 
     assertThat(portfolio.unitValue(12)).isCloseTo(600.0, within(TOLERANCE));
+  }
+
+  private static void assertLot(
+      Trade lot, LocalDate entry, double price, double shares, double invested, double proceeds) {
+    assertThat(lot.entryDate()).isEqualTo(entry);
+    assertThat(lot.entryPrice()).isEqualTo(price);
+    assertThat(lot.exitDate()).isEqualTo(D3);
+    assertThat(lot.exitPrice()).isEqualTo(9.0);
+    assertThat(lot.shares()).isCloseTo(shares, within(TOLERANCE));
+    assertThat(lot.entryCapital()).isCloseTo(invested, within(TOLERANCE));
+    assertThat(lot.exitCapital()).isCloseTo(proceeds, within(TOLERANCE));
+    assertThat(lot.closedAtEnd()).isTrue();
+  }
+
+  @Test
+  void purchases_closed_at_list_one_lot_per_executed_buy() {
+    Portfolio portfolio = portfolio(1000, 0, 500);
+    portfolio.buy(D1, 10);
+    portfolio.deposit(500, 8);
+    portfolio.buy(D2, 8);
+    portfolio.buy(D3, 9);
+
+    List<Trade> lots = portfolio.purchasesClosedAt(D3, 9);
+
+    // Lote 1: 1000 / 10 = 100 acciones, valen 100 x 9 = 900. Lote 2: 500 / 8 = 62.5 acciones,
+    // valen 62.5 x 9 = 562.5. La tercera compra no tiene efectivo y no cuenta.
+    assertThat(lots).hasSize(2);
+    assertLot(lots.get(0), D1, 10.0, 100.0, 1000.0, 900.0);
+    assertLot(lots.get(1), D2, 8.0, 62.5, 500.0, 562.5);
+  }
+
+  @Test
+  void purchases_closed_at_charge_commission_on_both_sides() {
+    Portfolio portfolio = portfolio(1000, 1, 0);
+    portfolio.buy(D1, 10);
+
+    List<Trade> lots = portfolio.purchasesClosedAt(D3, 9);
+
+    // Acciones 1000 / (10 x 1.01); al cerrar a 9 se cobra otro 1 %: x 9 x 0.99.
+    double shares = 1000.0 / 10.1;
+    assertThat(lots).hasSize(1);
+    assertLot(lots.getFirst(), D1, 10.0, shares, 1000.0, shares * 9.0 * 0.99);
+  }
+
+  @Test
+  void purchases_closed_at_is_empty_without_buys() {
+    Portfolio portfolio = portfolio(0, 0, 100);
+
+    assertThat(portfolio.purchasesClosedAt(D3, 9)).isEmpty();
+
+    portfolio.buy(D1, 10);
+
+    assertThat(portfolio.purchasesClosedAt(D3, 9)).isEmpty();
+  }
+
+  @Test
+  void purchases_record_every_buy_even_after_a_sell() {
+    Portfolio portfolio = portfolio(1000, 0, 0);
+    portfolio.buy(D1, 10);
+    portfolio.sell(D2, 12);
+    portfolio.buy(D3, 11);
+
+    List<Trade> lots = portfolio.purchasesClosedAt(D3, 9);
+
+    // Capital 1000 → 100 acciones a 10; vendidas a 12 dan 1200 → 1200 / 11 acciones a 11.
+    assertThat(lots).hasSize(2);
+    assertLot(lots.get(0), D1, 10.0, 100.0, 1000.0, 900.0);
+    assertLot(lots.get(1), D3, 11.0, 1200.0 / 11.0, 1200.0, 1200.0 / 11.0 * 9.0);
   }
 
   @Test

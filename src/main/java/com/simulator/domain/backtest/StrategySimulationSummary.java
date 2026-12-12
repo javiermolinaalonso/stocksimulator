@@ -25,6 +25,11 @@ public final class StrategySimulationSummary {
   private final Distribution profit;
   private final Distribution dcaReturn;
   private final Distribution dcaDifference;
+  private final Distribution dcaProfit;
+  private final Distribution dcaFinalCapital;
+  private final Distribution dcaMaxDrawdown;
+  private final Distribution dcaTradeCount;
+  private final Distribution dcaWinRate;
   private final Distribution uninvestedCash;
   private final double beatDcaShare;
   private final Histogram returnHistogram;
@@ -51,6 +56,17 @@ public final class StrategySimulationSummary {
         Distribution.of(values(scenarios, BacktestMetrics::dcaReturn), HIGHER_IS_BETTER);
     this.dcaDifference =
         Distribution.of(values(scenarios, BacktestMetrics::dcaDifference), HIGHER_IS_BETTER);
+    this.dcaProfit =
+        Distribution.of(values(scenarios, BacktestMetrics::dcaProfit), HIGHER_IS_BETTER);
+    this.dcaFinalCapital =
+        Distribution.of(values(scenarios, BacktestMetrics::dcaFinalCapital), HIGHER_IS_BETTER);
+    this.dcaMaxDrawdown =
+        Distribution.of(values(scenarios, BacktestMetrics::dcaMaxDrawdown), LOWER_IS_BETTER);
+    // Neutra como tradeCount: peor = mínimo y mejor = máximo.
+    this.dcaTradeCount =
+        Distribution.of(values(scenarios, BacktestMetrics::dcaTradeCount), HIGHER_IS_BETTER);
+    this.dcaWinRate =
+        Distribution.of(values(scenarios, BacktestMetrics::dcaWinRate), HIGHER_IS_BETTER);
     this.uninvestedCash =
         Distribution.of(values(scenarios, BacktestMetrics::uninvestedCash), HIGHER_IS_BETTER);
     this.beatDcaShare = share(scenarios, metrics -> metrics.dcaDifference() > 0);
@@ -122,6 +138,26 @@ public final class StrategySimulationSummary {
 
   public Distribution dcaDifference() {
     return dcaDifference;
+  }
+
+  public Distribution dcaProfit() {
+    return dcaProfit;
+  }
+
+  public Distribution dcaFinalCapital() {
+    return dcaFinalCapital;
+  }
+
+  public Distribution dcaMaxDrawdown() {
+    return dcaMaxDrawdown;
+  }
+
+  public Distribution dcaTradeCount() {
+    return dcaTradeCount;
+  }
+
+  public Distribution dcaWinRate() {
+    return dcaWinRate;
   }
 
   public Distribution uninvestedCash() {

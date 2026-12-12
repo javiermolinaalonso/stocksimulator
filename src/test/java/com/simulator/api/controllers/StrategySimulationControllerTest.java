@@ -186,7 +186,12 @@ class StrategySimulationControllerTest {
             "dcaReturnPercent",
             "dcaDifference",
             "uninvestedCash",
-            "beatDcaPercent");
+            "beatDcaPercent",
+            "dcaProfit",
+            "dcaFinalCapital",
+            "dcaMaxDrawdownPercent",
+            "dcaTradeCount",
+            "dcaWinRatePercent");
     Map<String, Object> distribution = JsonPath.read(body, "$.summary.totalReturnPercent");
     assertThat(distribution).containsOnlyKeys("mean", "median", "p5", "p95", "worst", "best");
     List<Map<String, Object>> bins = JsonPath.read(body, "$.histogram");
@@ -207,6 +212,24 @@ class StrategySimulationControllerTest {
 
     Map<String, Object> contributed = JsonPath.read(body, "$.summary.contributedCapital");
     assertThat(contributed.values()).hasSize(6).containsOnly(10000.0);
+  }
+
+  @Test
+  void without_contribution_every_scenario_dca_makes_one_buy() throws Exception {
+    String body = simulateOk(BASE_REQUEST);
+
+    Map<String, Object> dcaTrades = JsonPath.read(body, "$.summary.dcaTradeCount");
+    assertThat(dcaTrades.values()).hasSize(6).containsOnly(1.0);
+    List<Integer> perScenario = JsonPath.read(body, "$.scenarios[*].metrics.dcaTradeCount");
+    assertThat(perScenario).isNotEmpty().containsOnly(1);
+  }
+
+  @Test
+  void same_request_gives_identical_dca_summary() throws Exception {
+    Object first = JsonPath.read(simulateOk(BASE_REQUEST), "$.summary");
+    Object second = JsonPath.read(simulateOk(BASE_REQUEST), "$.summary");
+
+    assertThat(second).isEqualTo(first);
   }
 
   @Test

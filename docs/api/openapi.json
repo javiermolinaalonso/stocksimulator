@@ -716,6 +716,26 @@
             "type": "number",
             "format": "double",
             "description": "Strategy final capital minus DCA final capital"
+          },
+          "dcaMaxDrawdownPercent": {
+            "type": "number",
+            "format": "double",
+            "description": "Maximum drawdown of the DCA baseline as a positive percentage"
+          },
+          "dcaTradeCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Number of purchases made by the DCA baseline"
+          },
+          "dcaWinningTrades": {
+            "type": "integer",
+            "format": "int32",
+            "description": "DCA purchases ending in profit"
+          },
+          "dcaWinRatePercent": {
+            "type": "number",
+            "format": "double",
+            "description": "Percent of DCA purchases ending in profit"
           }
         }
       },
@@ -824,6 +844,15 @@
             "type": "number",
             "format": "double",
             "description": "Percent of scenarios ending above DCA"
+          },
+          "dcaProfit": { "$ref": "#/components/schemas/DistributionDto" },
+          "dcaFinalCapital": { "$ref": "#/components/schemas/DistributionDto" },
+          "dcaMaxDrawdownPercent": {
+            "$ref": "#/components/schemas/DistributionDto"
+          },
+          "dcaTradeCount": { "$ref": "#/components/schemas/DistributionDto" },
+          "dcaWinRatePercent": {
+            "$ref": "#/components/schemas/DistributionDto"
           }
         }
       },

@@ -56,7 +56,11 @@ public final class BacktestMapper {
         money(metrics.uninvestedCash()),
         money(metrics.dcaFinalCapital()),
         percent(metrics.dcaReturn()),
-        money(metrics.dcaDifference()));
+        money(metrics.dcaDifference()),
+        percent(metrics.dcaMaxDrawdown()),
+        metrics.dcaTradeCount(),
+        metrics.dcaWinningTrades(),
+        percent(metrics.dcaWinRate()));
   }
 
   public static BacktestSettings toSettings(BacktestRequestDto request) {

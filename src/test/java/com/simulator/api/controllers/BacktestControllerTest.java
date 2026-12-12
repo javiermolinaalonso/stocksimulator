@@ -180,7 +180,34 @@ class BacktestControllerTest {
             "uninvestedCash",
             "dcaFinalCapital",
             "dcaReturnPercent",
-            "dcaDifference");
+            "dcaDifference",
+            "dcaMaxDrawdownPercent",
+            "dcaTradeCount",
+            "dcaWinningTrades",
+            "dcaWinRatePercent");
+  }
+
+  @Test
+  void without_contribution_dca_makes_one_buy() throws Exception {
+    String body = bodyOf(backtest(BASE_REQUEST).andExpect(status().isOk()));
+
+    int winning = JsonPath.read(body, "$.metrics.dcaWinningTrades");
+    assertThat(JsonPath.<Integer>read(body, "$.metrics.dcaTradeCount")).isEqualTo(1);
+    assertThat(winning).isIn(0, 1);
+    assertThat(JsonPath.<Double>read(body, "$.metrics.dcaWinRatePercent"))
+        .isEqualTo(winning * 100.0);
+    assertThat(JsonPath.<Double>read(body, "$.metrics.dcaMaxDrawdownPercent"))
+        .isGreaterThanOrEqualTo(0.0)
+        .isLessThan(100.0);
+  }
+
+  @Test
+  void dca_trade_count_matches_the_contributions() throws Exception {
+    String body = bodyOf(backtest(withContribution("10000", "500")).andExpect(status().isOk()));
+
+    List<Object> contributions = JsonPath.read(body, "$.contributions");
+    assertThat(JsonPath.<Integer>read(body, "$.metrics.dcaTradeCount"))
+        .isEqualTo(contributions.size());
   }
 
   private static String withContribution(String initialCapital, String monthlyContribution) {

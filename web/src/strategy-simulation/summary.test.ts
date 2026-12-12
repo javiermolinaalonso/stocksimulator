@@ -38,6 +38,11 @@ const SUMMARY: StrategySimulationSummary = {
   dcaDifference: distribution(25, 150, -595, 470, -700, 500),
   uninvestedCash: distribution(4875, 4750, 0, 9925, 0, 10000),
   beatDcaPercent: 50,
+  dcaProfit: distribution(600, 350, -225, 1775, -300, 2000),
+  dcaFinalCapital: distribution(10600, 10350, 9775, 11775, 9700, 12000),
+  dcaMaxDrawdownPercent: distribution(8.75, 8, 4.3, 14.25, 15, 4),
+  dcaTradeCount: constant(1),
+  dcaWinRatePercent: distribution(75, 100, 15, 100, 0, 100),
 };
 
 function bin(
@@ -53,11 +58,15 @@ function money(values: number[]): string[] {
   return values.map(formatPrice);
 }
 
-function sameMoney(value: number): string[] {
-  return money(Array<number>(6).fill(value));
+function pairs(strategy: string[], dca: string[]): string[] {
+  return strategy.map((value, index) => `${value} / ${dca[index]}`);
 }
 
-const DASHES = ["—", "—", "—", "—", "—", "—"];
+const SUFFIX = "(estrategia / DCA)";
+
+function labelOf(base: string): string {
+  return `${base} ${SUFFIX}`;
+}
 
 describe("SUMMARY_COLUMNS", () => {
   it("lists the six statistics in order", () => {
@@ -66,53 +75,102 @@ describe("SUMMARY_COLUMNS", () => {
 });
 
 describe("summaryRows", () => {
-  it("lists the ten metrics in order", () => {
-    expect(summaryRows(SUMMARY).map((row) => row.label)).toEqual([
-      "Rentabilidad estrategia",
-      "Máximo drawdown",
-      "Nº de operaciones",
-      "% ganadoras",
-      "Aportado",
-      "Capital final",
-      "Ganancia",
-      "Rentabilidad DCA",
-      "Diferencia vs DCA",
-      "Efectivo sin invertir",
-    ]);
+  it("lists the six paired metrics in order", () => {
+    expect(summaryRows(SUMMARY).map((row) => row.label)).toEqual(
+      [
+        "Rentabilidad",
+        "Ganancia",
+        "Capital final",
+        "Máximo drawdown",
+        "Nº de operaciones",
+        "% ganadoras",
+      ].map(labelOf),
+    );
   });
 
   it.each([
     [
-      "Rentabilidad estrategia",
-      ["+6.25 %", "+5.00 %", "-4.25 %", "+18.50 %", "-5.00 %", "+20.00 %"],
+      "Rentabilidad",
+      [
+        "+6.25 % / +6.00 %",
+        "+5.00 % / +3.50 %",
+        "-4.25 % / -2.25 %",
+        "+18.50 % / +17.75 %",
+        "-5.00 % / -3.00 %",
+        "+20.00 % / +20.00 %",
+      ],
     ],
-    ["Máximo drawdown", ["6.25 %", "6.50 %", "0.75 %", "11.40 %", "12.00 %", "0.00 %"]],
-    ["Nº de operaciones", ["1.50", "1.50", "0.15", "2.85", "0", "3"]],
-    ["% ganadoras", ["50.00 %", "50.00 %", "5.00 %", "95.00 %", "0.00 %", "100.00 %"]],
-    ["Aportado", sameMoney(10000)],
-    ["Capital final", money([10625, 10500, 9575, 11850, 9500, 12000])],
-    ["Ganancia", money([625, 500, -425, 1850, -500, 2000])],
-    ["Rentabilidad DCA", ["+6.00 %", "+3.50 %", "-2.25 %", "+17.75 %", "-3.00 %", "+20.00 %"]],
-    ["Diferencia vs DCA", money([25, 150, -595, 470, -700, 500])],
-    ["Efectivo sin invertir", money([4875, 4750, 0, 9925, 0, 10000])],
-  ])("formats %s in column order", (label, values) => {
-    const row = summaryRows(SUMMARY).find((candidate) => candidate.label === label);
+    [
+      "Ganancia",
+      pairs(money([625, 500, -425, 1850, -500, 2000]), money([600, 350, -225, 1775, -300, 2000])),
+    ],
+    [
+      "Capital final",
+      pairs(
+        money([10625, 10500, 9575, 11850, 9500, 12000]),
+        money([10600, 10350, 9775, 11775, 9700, 12000]),
+      ),
+    ],
+    [
+      "Máximo drawdown",
+      [
+        "6.25 % / 8.75 %",
+        "6.50 % / 8.00 %",
+        "0.75 % / 4.30 %",
+        "11.40 % / 14.25 %",
+        "12.00 % / 15.00 %",
+        "0.00 % / 4.00 %",
+      ],
+    ],
+    ["Nº de operaciones", ["1.50 / 1", "1.50 / 1", "0.15 / 1", "2.85 / 1", "0 / 1", "3 / 1"]],
+    [
+      "% ganadoras",
+      [
+        "50.00 % / 75.00 %",
+        "50.00 % / 100.00 %",
+        "5.00 % / 15.00 %",
+        "95.00 % / 100.00 %",
+        "0.00 % / 0.00 %",
+        "100.00 % / 100.00 %",
+      ],
+    ],
+  ])("formats %s as strategy / DCA in column order", (base, values) => {
+    const row = summaryRows(SUMMARY).find((candidate) => candidate.label === labelOf(base));
 
     expect(row?.values).toEqual(values);
   });
 
-  it("win rate row shows dashes without trades", () => {
+  it("win rate row shows a dash for the strategy and keeps the DCA without trades", () => {
     const rows = summaryRows({ ...SUMMARY, winRatePercent: null });
 
-    expect(rows.find((row) => row.label === "% ganadoras")?.values).toEqual(DASHES);
+    expect(rows.find((row) => row.label === labelOf("% ganadoras"))?.values).toEqual([
+      "— / 75.00 %",
+      "— / 100.00 %",
+      "— / 15.00 %",
+      "— / 100.00 %",
+      "— / 0.00 %",
+      "— / 100.00 %",
+    ]);
   });
 
   it("does not show dashes in other rows when win rate is null", () => {
     const rows = summaryRows({ ...SUMMARY, winRatePercent: null });
+    const others = rows.filter((row) => row.label !== labelOf("% ganadoras"));
 
-    expect(
-      rows.filter((row) => row.label !== "% ganadoras").map((row) => row.values),
-    ).not.toContainEqual(DASHES);
+    expect(others).toHaveLength(5);
+    expect(others.flatMap((row) => row.values).filter((value) => value.includes("—"))).toEqual([]);
+  });
+
+  // CA-2
+  it("does not show contributed, difference, uninvested cash nor separate DCA rows", () => {
+    const labels = summaryRows(SUMMARY).map((row) => row.label);
+
+    expect(labels).toHaveLength(6);
+    expect(labels).not.toContain("Aportado");
+    expect(labels).not.toContain("Diferencia vs DCA");
+    expect(labels).not.toContain("Efectivo sin invertir");
+    expect(labels).not.toContain("Rentabilidad DCA");
+    expect(labels.every((label) => label.endsWith(SUFFIX))).toBe(true);
   });
 
   // CA-7: con un escenario la API devuelve todas las estadísticas iguales; la UI no las altera.
@@ -130,19 +188,20 @@ describe("summaryRows", () => {
       dcaDifference: constant(1550),
       uninvestedCash: constant(0),
       beatDcaPercent: 100,
+      dcaProfit: constant(-300),
+      dcaFinalCapital: constant(9700),
+      dcaMaxDrawdownPercent: constant(15),
+      dcaTradeCount: constant(1),
+      dcaWinRatePercent: constant(0),
     };
 
     expect(summaryRows(single).map((row) => row.values)).toEqual([
-      Array(6).fill("+12.50 %"),
-      Array(6).fill("4.20 %"),
-      Array(6).fill("2"),
-      Array(6).fill("100.00 %"),
-      sameMoney(10000),
-      sameMoney(11250),
-      sameMoney(1250),
-      Array(6).fill("-3.00 %"),
-      sameMoney(1550),
-      sameMoney(0),
+      Array(6).fill("+12.50 % / -3.00 %"),
+      Array(6).fill(`${formatPrice(1250)} / ${formatPrice(-300)}`),
+      Array(6).fill(`${formatPrice(11250)} / ${formatPrice(9700)}`),
+      Array(6).fill("4.20 % / 15.00 %"),
+      Array(6).fill("2 / 1"),
+      Array(6).fill("100.00 % / 0.00 %"),
     ]);
   });
 });
