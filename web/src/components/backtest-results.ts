@@ -2,8 +2,9 @@ import { escapeHtml } from "../dom";
 import {
   NO_TRADES_MESSAGE,
   hasTrades,
-  metricRows,
+  metricGroups,
   tradeRows,
+  type MetricRow,
   type ResultsData,
   type TradeRow,
 } from "../backtest/presentation";
@@ -12,7 +13,7 @@ export type ResultsState =
   | { kind: "idle" }
   | { kind: "loading" }
   | { kind: "error"; message: string }
-  | { kind: "ready"; response: ResultsData };
+  | { kind: "ready"; response: ResultsData; strategyName: string };
 
 export interface BacktestResults {
   element: HTMLElement;
@@ -52,7 +53,7 @@ export function createBacktestResults(): BacktestResults {
         element.innerHTML = `<p class="empty-state results-error" role="alert">${escapeHtml(state.message)}</p>`;
         break;
       case "ready":
-        element.innerHTML = readyHtml(state.response);
+        element.innerHTML = readyHtml(state.response, state.strategyName);
         break;
     }
   }
@@ -60,11 +61,23 @@ export function createBacktestResults(): BacktestResults {
   return { element, render };
 }
 
-function readyHtml(response: ResultsData): string {
-  const metrics = metricRows(response)
+function metricsHtml(rows: MetricRow[]): string {
+  return rows
     .map(
       (row) =>
         `<div class="stat"><dt>${escapeHtml(row.label)}</dt><dd>${escapeHtml(row.value)}</dd></div>`,
+    )
+    .join("");
+}
+
+function readyHtml(response: ResultsData, strategyName: string): string {
+  const groups = metricGroups(response, strategyName)
+    .map(
+      (group) => `
+      <section class="results-group results-group-${group.id}">
+        <h3 class="results-group-title">${escapeHtml(group.title)}</h3>
+        <dl class="stats-grid results-metrics">${metricsHtml(group.rows)}</dl>
+      </section>`,
     )
     .join("");
   const trades = hasTrades(response)
@@ -72,7 +85,7 @@ function readyHtml(response: ResultsData): string {
     : `<p class="empty-state">${NO_TRADES_MESSAGE}</p>`;
   return `
     <h2 class="results-title">Resultados</h2>
-    <dl class="stats-grid results-metrics">${metrics}</dl>
+    <div class="results-groups">${groups}</div>
     ${trades}
   `;
 }

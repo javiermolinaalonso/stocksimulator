@@ -5,7 +5,8 @@ import {
   NO_TRADES_MESSAGE,
   backtestErrorMessage,
   hasTrades,
-  metricRows,
+  metricGroups,
+  strategyNameFor,
   tradeRows,
 } from "./presentation";
 
@@ -89,37 +90,107 @@ function valueOf(rows: { label: string; value: string }[], label: string): strin
   return rows.find((row) => row.label === label)?.value;
 }
 
-describe("metricRows", () => {
-  it("lists the contribution, DCA and CA-12 metrics in display order", () => {
-    expect(metricRows(backtest()).map((row) => row.label)).toEqual([
+const NAME = "Cruce de medias";
+
+function rowsOf(response: BacktestResponse) {
+  return metricGroups(response, NAME).flatMap((group) => group.rows);
+}
+
+describe("strategyNameFor", () => {
+  const catalog = [
+    { id: "ma-crossover", name: "Cruce de medias", parameters: [] },
+    { id: "rsi", name: "RSI", parameters: [] },
+  ];
+
+  it("returns the catalog name of the strategy", () => {
+    expect(strategyNameFor(catalog, "rsi")).toBe("RSI");
+  });
+
+  it("falls back to the id when the catalog does not know it", () => {
+    expect(strategyNameFor(catalog, "unknown")).toBe("unknown");
+    expect(strategyNameFor([], "ma-crossover")).toBe("ma-crossover");
+  });
+});
+
+describe("metricGroups", () => {
+  it("puts the reference before the strategy", () => {
+    const groups = metricGroups(backtest(), NAME);
+    expect(groups.map((group) => group.id)).toEqual(["reference", "strategy"]);
+    expect(groups.map((group) => group.title)).toEqual([
+      "Referencia (DCA)",
+      "Estrategia: Cruce de medias",
+    ]);
+  });
+
+  it("lists the dca reference metrics", () => {
+    const rows = metricGroups(backtest(), NAME)[0]?.rows ?? [];
+    expect(rows.map((row) => row.label)).toEqual([
       "Aportado",
+      "Valor final DCA",
+      "Rentabilidad DCA",
+    ]);
+    expect(rows.map((row) => row.value)).toEqual([
+      formatPrice(10000),
+      formatPrice(16025),
+      formatPercent(60.25),
+    ]);
+  });
+
+  it("lists the strategy metrics in display order", () => {
+    const rows = metricGroups(backtest(), NAME)[1]?.rows ?? [];
+    expect(rows.map((row) => row.label)).toEqual([
       "Capital final",
       "Ganancia",
       "Rentabilidad total",
-      "Valor final DCA",
-      "Rentabilidad DCA",
       "Diferencia vs DCA",
       "Efectivo sin invertir",
       "Nº de operaciones",
       "% ganadoras",
       "Máximo drawdown",
     ]);
-  });
-
-  it("formats every metric in Spanish", () => {
-    expect(metricRows(backtest()).map((row) => row.value)).toEqual([
-      formatPrice(10000),
+    expect(rows.map((row) => row.value)).toEqual([
       formatPrice(12525),
       formatPrice(2525),
       "+25.25 %",
-      formatPrice(16025),
-      formatPercent(60.25),
       formatPrice(-3500),
       formatPrice(0),
       "3",
       "66.67 %",
       "12.30 %",
     ]);
+  });
+
+  it("keeps every metric exactly once", () => {
+    const labels = rowsOf(backtest()).map((row) => row.label);
+    expect(new Set(labels).size).toBe(11);
+    expect([...labels].sort()).toEqual(
+      [
+        "Aportado",
+        "Capital final",
+        "Ganancia",
+        "Rentabilidad total",
+        "Valor final DCA",
+        "Rentabilidad DCA",
+        "Diferencia vs DCA",
+        "Efectivo sin invertir",
+        "Nº de operaciones",
+        "% ganadoras",
+        "Máximo drawdown",
+      ].sort(),
+    );
+  });
+
+  it("keeps both groups without monthly contribution", () => {
+    const groups = metricGroups(withoutTrades, NAME);
+    expect(groups.map((group) => group.rows.length)).toEqual([3, 8]);
+    const rows = groups.flatMap((group) => group.rows);
+    expect(valueOf(rows, "Aportado")).toBe(formatPrice(10000));
+    expect(valueOf(rows, "Rentabilidad DCA")).toBe(formatPercent(4.5));
+    expect(valueOf(rows, "% ganadoras")).toBe("—");
+  });
+
+  it("uses the strategy name verbatim in the title", () => {
+    expect(metricGroups(backtest(), "Medias <7/21>")[1]?.title).toBe("Estrategia: Medias <7/21>");
   });
 
   it.each([
@@ -130,28 +201,28 @@ describe("metricRows", () => {
     ["uninvestedCash", "Efectivo sin invertir", 8765.43],
   ] as const)("formats %s as money under %s", (field, label, amount) => {
     const response = backtest({ metrics: { ...backtest().metrics, [field]: amount } });
-    expect(valueOf(metricRows(response), label)).toBe(formatPrice(amount));
+    expect(valueOf(rowsOf(response), label)).toBe(formatPrice(amount));
   });
 
   it("formats the DCA return as a signed percentage", () => {
     const response = backtest({ metrics: { ...backtest().metrics, dcaReturnPercent: -7.5 } });
-    expect(valueOf(metricRows(response), "Rentabilidad DCA")).toBe(formatPercent(-7.5));
+    expect(valueOf(rowsOf(response), "Rentabilidad DCA")).toBe(formatPercent(-7.5));
   });
 
   it("shows_a_negative_difference_against_dca", () => {
     const response = backtest({ metrics: { ...backtest().metrics, dcaDifference: -125 } });
-    expect(valueOf(metricRows(response), "Diferencia vs DCA")).toBe(formatPrice(-125));
+    expect(valueOf(rowsOf(response), "Diferencia vs DCA")).toBe(formatPrice(-125));
   });
 
   it("shows the dca return when nothing is contributed", () => {
-    const rows = metricRows(withoutTrades);
+    const rows = rowsOf(withoutTrades);
     expect(valueOf(rows, "Aportado")).toBe(formatPrice(10000));
     expect(valueOf(rows, "Rentabilidad DCA")).toBe(formatPercent(4.5));
     expect(valueOf(rows, "Efectivo sin invertir")).toBe(formatPrice(0));
   });
 
   it("does not show buy and hold rows", () => {
-    const labels = metricRows(backtest()).map((row) => row.label);
+    const labels = rowsOf(backtest()).map((row) => row.label);
     const forbidden = labels.filter(
       (label) => label.includes("Buy & hold") || label.includes("p. p."),
     );
@@ -159,7 +230,7 @@ describe("metricRows", () => {
   });
 
   it("shows a dash as win rate when there are no trades", () => {
-    const rows = metricRows(withoutTrades);
+    const rows = rowsOf(withoutTrades);
     expect(valueOf(rows, "% ganadoras")).toBe("—");
     expect(valueOf(rows, "Nº de operaciones")).toBe("0");
     expect(valueOf(rows, "Rentabilidad total")).toBe("0.00 %");
@@ -226,7 +297,7 @@ describe("tradeRows", () => {
 describe("amounts", () => {
   it.each([9876.5, 12525])("formats final capital %d like a price", (finalCapital) => {
     const response = backtest({ metrics: { ...backtest().metrics, finalCapital } });
-    expect(valueOf(metricRows(response), "Capital final")).toBe(formatPrice(finalCapital));
+    expect(valueOf(rowsOf(response), "Capital final")).toBe(formatPrice(finalCapital));
   });
 
   it.each([2525, -1234.5, 12525])("formats trade profit %d like a price", (profit) => {

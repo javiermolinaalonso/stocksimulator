@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BacktestResponse } from "../api/client";
 import { formatPrice } from "../format";
 import { equityAt, equityDomain, hasEquity, sliceEquity, type EquityCurve } from "./equity";
-import { metricRows } from "./presentation";
+import { metricGroups } from "./presentation";
 
 const curve: EquityCurve = {
   strategy: [1000, 1200],
@@ -69,7 +69,7 @@ describe("equityAt", () => {
         contributed: [10000, 10000, 10000],
       },
     } as unknown as BacktestResponse;
-    const rows = metricRows(response);
+    const rows = metricGroups(response, "Cruce de medias").flatMap((group) => group.rows);
     const metric = (label: string) => rows.find((row) => row.label === label)?.value;
 
     const last = equityAt(response.equity, 2);

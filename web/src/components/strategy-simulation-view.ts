@@ -145,7 +145,11 @@ export function createStrategySimulationView(): StrategySimulationView {
     setBusy(true, request.paths);
     try {
       const response = await runStrategySimulation(request);
-      const detail = createDetailSlot(response, request);
+      const detail = createDetailSlot(
+        response,
+        request,
+        fields.selected()?.name ?? request.strategy.strategyId,
+      );
       scenarioChart = detail.chartPanel;
       resultsSlot.replaceChildren(createStrategySummary(response), detail.slot);
       detail.table.select(0);
@@ -360,6 +364,7 @@ export function createStrategySimulationView(): StrategySimulationView {
 function createDetailSlot(
   response: StrategySimulationResponse,
   request: StrategySimulationRequest,
+  strategyName: string,
 ): { slot: HTMLElement; table: ScenarioTable; chartPanel: ChartPanel } {
   const slot = document.createElement("div");
   slot.className = "strategy-detail";
@@ -408,7 +413,7 @@ function createDetailSlot(
       title.textContent = scenarioTitle(scenario);
       chartPanel.render(toChartDetail(request, scenario), 0);
       chartPanel.setOverlay(buildOverlay(scenario.candles, scenario));
-      results.render({ kind: "ready", response: scenario });
+      results.render({ kind: "ready", response: scenario, strategyName });
       status.hidden = true;
       body.hidden = false;
     } catch {
