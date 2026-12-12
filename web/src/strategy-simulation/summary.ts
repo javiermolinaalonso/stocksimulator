@@ -4,7 +4,7 @@ import type {
   StrategySimulationSummary,
 } from "../api/client";
 import { formatMagnitude } from "../backtest/presentation";
-import { formatPercent, formatPrice, trendClass } from "../format";
+import { formatMoney, formatPercent, trendClass } from "../format";
 
 export const SUMMARY_COLUMNS: readonly string[] = [
   "Media",
@@ -17,9 +17,16 @@ export const SUMMARY_COLUMNS: readonly string[] = [
 
 const NOT_AVAILABLE = "—";
 
+export const SUMMARY_TITLE = "Resumen por métrica (Estrategia / DCA)";
+
+export interface ValuePair {
+  strategy: string;
+  dca: string;
+}
+
 export interface SummaryRow {
   label: string;
-  values: string[];
+  values: ValuePair[];
 }
 
 export interface Kpi {
@@ -44,7 +51,7 @@ function statistics(distribution: DistributionDto): number[] {
 }
 
 function formatCount(value: number): string {
-  return Number.isInteger(value) ? String(value) : value.toFixed(2);
+  return String(Math.round(value));
 }
 
 function cells(distribution: DistributionDto | null, format: Formatter): string[] {
@@ -61,16 +68,19 @@ function pairRow(
 ): SummaryRow {
   const dcaCells = cells(dca, format);
   return {
-    label: `${label} (estrategia / DCA)`,
-    values: cells(strategy, format).map((value, index) => `${value} / ${dcaCells[index]}`),
+    label,
+    values: cells(strategy, format).map((value, index) => ({
+      strategy: value,
+      dca: dcaCells[index] ?? NOT_AVAILABLE,
+    })),
   };
 }
 
 export function summaryRows(summary: StrategySimulationSummary): SummaryRow[] {
   return [
     pairRow("Rentabilidad", summary.totalReturnPercent, summary.dcaReturnPercent, formatPercent),
-    pairRow("Ganancia", summary.profit, summary.dcaProfit, formatPrice),
-    pairRow("Capital final", summary.finalCapital, summary.dcaFinalCapital, formatPrice),
+    pairRow("Ganancia", summary.profit, summary.dcaProfit, formatMoney),
+    pairRow("Capital final", summary.finalCapital, summary.dcaFinalCapital, formatMoney),
     pairRow(
       "Máximo drawdown",
       summary.maxDrawdownPercent,

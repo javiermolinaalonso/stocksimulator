@@ -1,7 +1,9 @@
 import type { StrategySimulationResponse } from "../api/client";
 import { escapeHtml } from "../dom";
+import { pairMarkup } from "./value-pair";
 import {
   SUMMARY_COLUMNS,
+  SUMMARY_TITLE,
   histogramBars,
   kpis,
   summaryRows,
@@ -29,7 +31,7 @@ export function createStrategySummary(response: StrategySimulationResponse): HTM
         ${histogramMarkup(histogramBars(response.histogram))}
       </section>
       <section class="summary-block" aria-labelledby="summary-table-title">
-        <h3 class="results-title" id="summary-table-title">Resumen por métrica</h3>
+        <h3 class="results-title" id="summary-table-title">${escapeHtml(SUMMARY_TITLE)}</h3>
         ${tableMarkup(response)}
       </section>
     </div>
@@ -76,7 +78,7 @@ function tableMarkup(response: StrategySimulationResponse): string {
       (row) => `
       <tr>
         <th scope="row">${escapeHtml(row.label)}</th>
-        ${row.values.map((value) => `<td>${escapeHtml(value)}</td>`).join("")}
+        ${row.values.map((value) => `<td>${pairMarkup(value)}</td>`).join("")}
       </tr>`,
     )
     .join("");

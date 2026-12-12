@@ -1790,6 +1790,22 @@ body {
   border-bottom: 1px solid var(--border);
 }
 
+.value-pair {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  column-gap: 0.5ch;
+  min-width: max-content;
+  white-space: nowrap;
+}
+
+.value-pair > :first-child {
+  justify-self: end;
+}
+
+.value-pair > :last-child {
+  justify-self: start;
+}
+
 .summary-table thead th {
   font-size: 10px;
   text-transform: uppercase;

@@ -4,8 +4,15 @@ import type {
   StrategySimulationResponse,
   StrategySimulationSummary,
 } from "../api/client";
-import { formatPrice } from "../format";
-import { SUMMARY_COLUMNS, histogramBars, kpis, summaryRows } from "./summary";
+import { formatMoney } from "../format";
+import {
+  SUMMARY_COLUMNS,
+  SUMMARY_TITLE,
+  histogramBars,
+  kpis,
+  summaryRows,
+  type ValuePair,
+} from "./summary";
 
 type HistogramBin = StrategySimulationResponse["histogram"][number];
 
@@ -55,17 +62,15 @@ function bin(
 }
 
 function money(values: number[]): string[] {
-  return values.map(formatPrice);
+  return values.map(formatMoney);
 }
 
-function pairs(strategy: string[], dca: string[]): string[] {
-  return strategy.map((value, index) => `${value} / ${dca[index]}`);
+function repeat6<T>(value: T): T[] {
+  return Array.from({ length: 6 }, () => value);
 }
 
-const SUFFIX = "(estrategia / DCA)";
-
-function labelOf(base: string): string {
-  return `${base} ${SUFFIX}`;
+function pairs(strategy: string[], dca: string[]): ValuePair[] {
+  return strategy.map((value, index) => ({ strategy: value, dca: dca[index] ?? "" }));
 }
 
 describe("SUMMARY_COLUMNS", () => {
@@ -74,31 +79,36 @@ describe("SUMMARY_COLUMNS", () => {
   });
 });
 
+describe("SUMMARY_TITLE", () => {
+  // CA-1
+  it("exposes the summary title with the strategy / DCA legend", () => {
+    expect(SUMMARY_TITLE).toBe("Resumen por métrica (Estrategia / DCA)");
+  });
+});
+
 describe("summaryRows", () => {
-  it("lists the six paired metrics in order", () => {
-    expect(summaryRows(SUMMARY).map((row) => row.label)).toEqual(
-      [
-        "Rentabilidad",
-        "Ganancia",
-        "Capital final",
-        "Máximo drawdown",
-        "Nº de operaciones",
-        "% ganadoras",
-      ].map(labelOf),
-    );
+  // CA-1
+  it("lists the six paired metrics in order without suffix", () => {
+    const labels = summaryRows(SUMMARY).map((row) => row.label);
+
+    expect(labels).toEqual([
+      "Rentabilidad",
+      "Ganancia",
+      "Capital final",
+      "Máximo drawdown",
+      "Nº de operaciones",
+      "% ganadoras",
+    ]);
+    expect(labels.some((label) => label.includes("(") || label.includes("DCA"))).toBe(false);
   });
 
   it.each([
     [
       "Rentabilidad",
-      [
-        "+6.25 % / +6.00 %",
-        "+5.00 % / +3.50 %",
-        "-4.25 % / -2.25 %",
-        "+18.50 % / +17.75 %",
-        "-5.00 % / -3.00 %",
-        "+20.00 % / +20.00 %",
-      ],
+      pairs(
+        ["+6.25 %", "+5.00 %", "-4.25 %", "+18.50 %", "-5.00 %", "+20.00 %"],
+        ["+6.00 %", "+3.50 %", "-2.25 %", "+17.75 %", "-3.00 %", "+20.00 %"],
+      ),
     ],
     [
       "Ganancia",
@@ -113,52 +123,75 @@ describe("summaryRows", () => {
     ],
     [
       "Máximo drawdown",
-      [
-        "6.25 % / 8.75 %",
-        "6.50 % / 8.00 %",
-        "0.75 % / 4.30 %",
-        "11.40 % / 14.25 %",
-        "12.00 % / 15.00 %",
-        "0.00 % / 4.00 %",
-      ],
+      pairs(
+        ["6.25 %", "6.50 %", "0.75 %", "11.40 %", "12.00 %", "0.00 %"],
+        ["8.75 %", "8.00 %", "4.30 %", "14.25 %", "15.00 %", "4.00 %"],
+      ),
     ],
-    ["Nº de operaciones", ["1.50 / 1", "1.50 / 1", "0.15 / 1", "2.85 / 1", "0 / 1", "3 / 1"]],
+    ["Nº de operaciones", pairs(["2", "2", "0", "3", "0", "3"], repeat6("1"))],
     [
       "% ganadoras",
-      [
-        "50.00 % / 75.00 %",
-        "50.00 % / 100.00 %",
-        "5.00 % / 15.00 %",
-        "95.00 % / 100.00 %",
-        "0.00 % / 0.00 %",
-        "100.00 % / 100.00 %",
-      ],
+      pairs(
+        ["50.00 %", "50.00 %", "5.00 %", "95.00 %", "0.00 %", "100.00 %"],
+        ["75.00 %", "100.00 %", "15.00 %", "100.00 %", "0.00 %", "100.00 %"],
+      ),
     ],
-  ])("formats %s as strategy / DCA in column order", (base, values) => {
-    const row = summaryRows(SUMMARY).find((candidate) => candidate.label === labelOf(base));
+  ])("formats %s as strategy / DCA pairs in column order", (label, values) => {
+    const row = summaryRows(SUMMARY).find((candidate) => candidate.label === label);
 
     expect(row?.values).toEqual(values);
+  });
+
+  it("puts the sign before the dollar sign on negative money amounts", () => {
+    const profit = summaryRows(SUMMARY).find((row) => row.label === "Ganancia")?.values ?? [];
+
+    expect(profit[0]).toEqual({ strategy: formatMoney(625), dca: formatMoney(600) });
+    expect(profit[2]?.strategy.startsWith("-$")).toBe(true);
+    expect(profit[2]?.dca.startsWith("-$")).toBe(true);
+  });
+
+  it.each([
+    [2.5, "3"],
+    [0.49, "0"],
+    [0.5, "1"],
+    [1.4999, "1"],
+    [10, "10"],
+    [12.6, "13"],
+  ])("rounds trade count %s to the integer %s on both halves of the pair", (count, expected) => {
+    const row = summaryRows({
+      ...SUMMARY,
+      tradeCount: constant(count),
+      dcaTradeCount: constant(count),
+    }).find((candidate) => candidate.label === "Nº de operaciones");
+
+    expect(row?.values).toEqual(repeat6<ValuePair>({ strategy: expected, dca: expected }));
   });
 
   it("win rate row shows a dash for the strategy and keeps the DCA without trades", () => {
     const rows = summaryRows({ ...SUMMARY, winRatePercent: null });
 
-    expect(rows.find((row) => row.label === labelOf("% ganadoras"))?.values).toEqual([
-      "— / 75.00 %",
-      "— / 100.00 %",
-      "— / 15.00 %",
-      "— / 100.00 %",
-      "— / 0.00 %",
-      "— / 100.00 %",
-    ]);
+    expect(rows.find((row) => row.label === "% ganadoras")?.values).toEqual(
+      pairs(repeat6("—"), ["75.00 %", "100.00 %", "15.00 %", "100.00 %", "0.00 %", "100.00 %"]),
+    );
   });
 
   it("does not show dashes in other rows when win rate is null", () => {
     const rows = summaryRows({ ...SUMMARY, winRatePercent: null });
-    const others = rows.filter((row) => row.label !== labelOf("% ganadoras"));
+    const others = rows.filter((row) => row.label !== "% ganadoras");
+    const dashes = others
+      .flatMap((row) => row.values)
+      .filter((value) => value.strategy === "—" || value.dca === "—");
 
     expect(others).toHaveLength(5);
-    expect(others.flatMap((row) => row.values).filter((value) => value.includes("—"))).toEqual([]);
+    expect(dashes).toEqual([]);
+  });
+
+  it("keeps the separator out of the data", () => {
+    const values = summaryRows(SUMMARY).flatMap((row) => row.values);
+
+    expect(values.some((pair) => pair.strategy.includes("/") || pair.dca.includes("/"))).toBe(
+      false,
+    );
   });
 
   // CA-2
@@ -170,7 +203,6 @@ describe("summaryRows", () => {
     expect(labels).not.toContain("Diferencia vs DCA");
     expect(labels).not.toContain("Efectivo sin invertir");
     expect(labels).not.toContain("Rentabilidad DCA");
-    expect(labels.every((label) => label.endsWith(SUFFIX))).toBe(true);
   });
 
   // CA-7: con un escenario la API devuelve todas las estadísticas iguales; la UI no las altera.
@@ -195,13 +227,16 @@ describe("summaryRows", () => {
       dcaWinRatePercent: constant(0),
     };
 
+    const same = (strategy: string, dca: string): ValuePair[] =>
+      repeat6<ValuePair>({ strategy, dca });
+
     expect(summaryRows(single).map((row) => row.values)).toEqual([
-      Array(6).fill("+12.50 % / -3.00 %"),
-      Array(6).fill(`${formatPrice(1250)} / ${formatPrice(-300)}`),
-      Array(6).fill(`${formatPrice(11250)} / ${formatPrice(9700)}`),
-      Array(6).fill("4.20 % / 15.00 %"),
-      Array(6).fill("2 / 1"),
-      Array(6).fill("100.00 % / 0.00 %"),
+      same("+12.50 %", "-3.00 %"),
+      same(formatMoney(1250), formatMoney(-300)),
+      same(formatMoney(11250), formatMoney(9700)),
+      same("4.20 %", "15.00 %"),
+      same("2", "1"),
+      same("100.00 %", "0.00 %"),
     ]);
   });
 });
