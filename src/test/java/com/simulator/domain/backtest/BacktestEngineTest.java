@@ -9,10 +9,14 @@ import com.simulator.domain.strategy.IndicatorLine;
 import com.simulator.domain.strategy.Signal;
 import com.simulator.support.ScriptedStrategy;
 import com.simulator.support.TestCandles;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class BacktestEngineTest {
@@ -267,6 +271,14 @@ class BacktestEngineTest {
         .isInstanceOf(UnsupportedOperationException.class);
     assertThatThrownBy(() -> result.indicators().clear())
         .isInstanceOf(UnsupportedOperationException.class);
+    assertThatThrownBy(() -> result.contributions().clear())
+        .isInstanceOf(UnsupportedOperationException.class);
+    assertThatThrownBy(() -> result.equity().strategy().clear())
+        .isInstanceOf(UnsupportedOperationException.class);
+    assertThatThrownBy(() -> result.equity().dca().clear())
+        .isInstanceOf(UnsupportedOperationException.class);
+    assertThatThrownBy(() -> result.equity().contributed().clear())
+        .isInstanceOf(UnsupportedOperationException.class);
   }
 
   @ParameterizedTest
@@ -501,6 +513,171 @@ class BacktestEngineTest {
       assertThat(metrics.dcaReturn()).isEqualTo(holdReturn(candles));
       assertThat(metrics.contributedCapital()).isEqualTo(metrics.initialCapital());
     }
+  }
+
+  private static double sum(List<Contribution> contributions) {
+    double total = 0.0;
+    for (Contribution contribution : contributions) {
+      total += contribution.amount();
+    }
+    return total;
+  }
+
+  private static void assertContributions(BacktestResult result, List<Contribution> expected) {
+    assertThat(result.contributions()).isEqualTo(expected);
+    assertThat(sum(result.contributions())).isEqualTo(result.metrics().contributedCapital());
+  }
+
+  @Test
+  void contributions_list_the_initial_capital_plus_each_monthly_contribution() {
+    BacktestResult result = runMonthly(monthlyScript(29), CAPITAL, 1000.0);
+
+    assertContributions(
+        result,
+        List.of(
+            new Contribution(MONTHLY.get(0).date(), 2000.0),
+            new Contribution(MONTHLY.get(30).date(), 1000.0)));
+  }
+
+  @Test
+  void without_monthly_contribution_only_the_initial_capital_is_listed() {
+    assertContributions(run("......", 0.0), List.of(new Contribution(BASE.get(0).date(), CAPITAL)));
+  }
+
+  @Test
+  void zero_initial_capital_lists_only_the_monthly_contributions() {
+    assertContributions(
+        runMonthly(monthlyScript(), 0.0, 500.0),
+        List.of(
+            new Contribution(MONTHLY.get(0).date(), 500.0),
+            new Contribution(MONTHLY.get(30).date(), 500.0)));
+  }
+
+  static Stream<Arguments> candlePaths() {
+    return Stream.of(
+        Arguments.of("base", BASE),
+        Arguments.of("monthly", MONTHLY),
+        Arguments.of("simulated", TestCandles.simulated(1, 504).getFirst()));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("candlePaths")
+  void equity_series_have_one_value_per_candle(String name, List<Candle> candles) {
+    EquityCurve equity =
+        engine
+            .run(
+                candles,
+                ScriptedStrategy.of(scriptWith(candles.size())),
+                ScriptedStrategy.PARAMETERS,
+                new BacktestSettings(CAPITAL, 0.0, 100.0))
+            .equity();
+
+    assertThat(equity.strategy()).hasSize(candles.size());
+    assertThat(equity.dca()).hasSize(candles.size());
+    assertThat(equity.contributed()).hasSize(candles.size());
+  }
+
+  @Test
+  void equity_series_follow_cash_position_and_contributions() {
+    EquityCurve equity = runMonthly(monthlyScript(29), CAPITAL, 1000.0).equity();
+
+    for (int t = 0; t < MONTHLY.size(); t++) {
+      boolean afterFebruary = t >= 30;
+      double strategy = t < 30 ? 2000.0 : t == 30 ? 3000.0 : 3375.0;
+      double dca = t < 30 ? 2000.0 : t == 30 ? 2600.0 : 2925.0;
+      assertThat(equity.contributed().get(t)).isEqualTo(afterFebruary ? 3000.0 : 2000.0);
+      assertThat(equity.strategy().get(t)).isCloseTo(strategy, withinPercentage(REL_PERCENT));
+      assertThat(equity.dca().get(t)).isCloseTo(dca, withinPercentage(REL_PERCENT));
+    }
+  }
+
+  @Test
+  void open_position_is_valued_at_each_close() {
+    List<Double> strategy = run("B.....", 0.0).equity().strategy();
+
+    assertThat(strategy).hasSize(6);
+    double[] expected = {1000, 1100, 1300, 1400, 1500, 1600};
+    for (int t = 0; t < expected.length; t++) {
+      assertThat(strategy.get(t)).isCloseTo(expected[t], withinPercentage(REL_PERCENT));
+    }
+  }
+
+  @Test
+  void without_contributions_the_dca_series_is_buy_and_hold() {
+    EquityCurve equity = run("......", 0.0).equity();
+
+    double[] expected = {1000, 1100, 1300, 1400, 1500, 1600};
+    assertThat(equity.contributed()).hasSize(6).containsOnly(CAPITAL);
+    assertThat(equity.strategy()).hasSize(6).containsOnly(CAPITAL);
+    for (int t = 0; t < expected.length; t++) {
+      assertThat(equity.dca().get(t)).isCloseTo(expected[t], withinPercentage(REL_PERCENT));
+    }
+  }
+
+  static Stream<Arguments> lastPointCases() {
+    return Stream.of(
+        Arguments.of("base", BASE, "B.....", 1.0, 0.0),
+        Arguments.of("monthly", MONTHLY, scriptWith(MONTHLY.size(), 29), 0.0, 1000.0),
+        Arguments.of(
+            "simulated",
+            TestCandles.simulated(1, 504).getFirst(),
+            scriptWith(504, 20, 200, 400),
+            0.1,
+            500.0));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("lastPointCases")
+  void last_points_match_the_metrics(
+      String name, List<Candle> candles, String script, double commission, double contribution) {
+    BacktestResult result =
+        engine.run(
+            candles,
+            ScriptedStrategy.of(script),
+            ScriptedStrategy.PARAMETERS,
+            new BacktestSettings(CAPITAL, commission, contribution));
+
+    assertThat(result.equity().strategy().getLast()).isEqualTo(result.metrics().finalCapital());
+    assertThat(result.equity().dca().getLast()).isEqualTo(result.metrics().dcaFinalCapital());
+    assertThat(result.equity().contributed().getLast())
+        .isEqualTo(result.metrics().contributedCapital());
+  }
+
+  @Test
+  void last_strategy_point_is_net_of_the_forced_exit_commission() {
+    BacktestResult result = run("B.....", 1.0);
+
+    double shares = result.trades().getFirst().shares();
+    double last = result.equity().strategy().getLast();
+    assertThat(last).isCloseTo(shares * 16.0 * 0.99, withinPercentage(REL_PERCENT));
+    assertThat(last).isLessThan(shares * 16.0);
+  }
+
+  @Test
+  void contributed_series_is_the_running_sum_of_contributions() {
+    BacktestResult result = runMonthly(monthlyScript(0), CAPITAL, 1000.0);
+
+    List<Double> contributed = result.equity().contributed();
+    for (int t = 0; t < MONTHLY.size(); t++) {
+      LocalDate date = MONTHLY.get(t).date();
+      double expected =
+          sum(result.contributions().stream().filter(c -> !c.date().isAfter(date)).toList());
+      assertThat(contributed.get(t)).isEqualTo(expected);
+      if (t > 0) {
+        assertThat(contributed.get(t)).isGreaterThanOrEqualTo(contributed.get(t - 1));
+      }
+    }
+  }
+
+  @Test
+  void contributions_and_equity_are_deterministic() {
+    String script = monthlyScript(0, 29);
+
+    BacktestResult first = runMonthly(script, CAPITAL, 1000.0);
+    BacktestResult second = runMonthly(script, CAPITAL, 1000.0);
+
+    assertThat(second.contributions()).isEqualTo(first.contributions());
+    assertThat(second.equity()).isEqualTo(first.equity());
   }
 
   @Test

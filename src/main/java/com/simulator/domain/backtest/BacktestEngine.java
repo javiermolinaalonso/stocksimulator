@@ -28,6 +28,10 @@ public final class BacktestEngine {
     // Mismo Portfolio que la estrategia con un BUY en cada apertura: sin fórmula de compra propia.
     Portfolio dca = new Portfolio(settings);
     List<Double> unitValues = new ArrayList<>(candles.size());
+    List<Contribution> contributions = new ArrayList<>();
+    List<Double> strategyEquity = new ArrayList<>(candles.size());
+    List<Double> dcaEquity = new ArrayList<>(candles.size());
+    List<Double> contributedCapital = new ArrayList<>(candles.size());
     double uninvestedCash = 0.0;
     int last = candles.size() - 1;
     for (int t = 0; t <= last; t++) {
@@ -36,6 +40,12 @@ public final class BacktestEngine {
       double contribution = settings.contributionOn(candles, t);
       portfolio.deposit(contribution, candle.open());
       dca.deposit(contribution, candle.open());
+      // El capital inicial se lista junto al abono de la primera sesión para que la suma de la
+      // lista sea exactamente el capital aportado de las métricas.
+      double paidIn = t == 0 ? settings.initialCapital() + contribution : contribution;
+      if (paidIn > 0) {
+        contributions.add(new Contribution(candle.date(), paidIn));
+      }
       dca.buy(candle.date(), candle.open());
       // La señal de t − 1 se decide con su cierre: la primera ejecución posible es esta apertura.
       if (t > 0) {
@@ -49,6 +59,9 @@ public final class BacktestEngine {
         dca.closeAtEnd(candle.date(), candle.close());
       }
       unitValues.add(portfolio.unitValue(candle.close()));
+      strategyEquity.add(portfolio.equity(candle.close()));
+      dcaEquity.add(dca.equity(candle.close()));
+      contributedCapital.add(portfolio.contributed());
     }
     List<Trade> trades = portfolio.trades();
     double lastClose = candles.getLast().close();
@@ -59,7 +72,9 @@ public final class BacktestEngine {
         trades,
         BacktestMetricsCalculator.calculate(
             candles, trades, history, dca.equity(lastClose), settings),
-        evaluation.indicators());
+        evaluation.indicators(),
+        contributions,
+        new EquityCurve(strategyEquity, dcaEquity, contributedCapital));
   }
 
   private static void execute(Portfolio portfolio, Signal signal, LocalDate date, double price) {

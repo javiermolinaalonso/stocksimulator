@@ -8,10 +8,10 @@ import com.simulator.api.response.BacktestResponseDto;
 import com.simulator.api.response.IndicatorLineDto;
 import com.simulator.api.response.TradeDto;
 import com.simulator.domain.backtest.BacktestMetrics;
-import com.simulator.domain.backtest.BacktestResult;
 import com.simulator.domain.backtest.BacktestSettings;
 import com.simulator.domain.backtest.Trade;
 import com.simulator.domain.strategy.IndicatorLine;
+import com.simulator.support.TestBacktestResults;
 import com.simulator.support.TestSimulations;
 import java.util.Arrays;
 import java.util.List;
@@ -59,7 +59,7 @@ class BacktestMapperTest {
         TestSimulations.ID,
         PATH_INDEX,
         STRATEGY_ID,
-        new BacktestResult(trades, metrics, indicators));
+        TestBacktestResults.of(trades, metrics, indicators));
   }
 
   @Test
