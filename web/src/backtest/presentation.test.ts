@@ -42,8 +42,6 @@ function backtest(overrides: Partial<BacktestResponse> = {}): BacktestResponse {
       initialCapital: 10000,
       finalCapital: 12525,
       totalReturnPercent: 25.25,
-      buyAndHoldReturnPercent: 60.25,
-      excessReturnPoints: -35,
       tradeCount: 3,
       winningTrades: 2,
       winRatePercent: 66.67,
@@ -67,8 +65,6 @@ const withoutTrades = backtest({
     initialCapital: 10000,
     finalCapital: 10000,
     totalReturnPercent: 0,
-    buyAndHoldReturnPercent: 4.5,
-    excessReturnPoints: -4.5,
     tradeCount: 0,
     winningTrades: 0,
     winRatePercent: null,
@@ -98,8 +94,6 @@ describe("metricRows", () => {
       "Rentabilidad DCA",
       "Diferencia vs DCA",
       "Efectivo sin invertir",
-      "Buy & hold",
-      "Diferencia (p. p.)",
       "Nº de operaciones",
       "% ganadoras",
       "Máximo drawdown",
@@ -116,8 +110,6 @@ describe("metricRows", () => {
       formatPercent(60.25),
       formatPrice(-3500),
       formatPrice(0),
-      "+60.25 %",
-      "-35.00 p. p.",
       "3",
       "66.67 %",
       "12.30 %",
@@ -145,20 +137,19 @@ describe("metricRows", () => {
     expect(valueOf(metricRows(response), "Diferencia vs DCA")).toBe(formatPrice(-125));
   });
 
-  it("reads like buy and hold when nothing is contributed", () => {
+  it("shows the dca return when nothing is contributed", () => {
     const rows = metricRows(withoutTrades);
     expect(valueOf(rows, "Aportado")).toBe(formatPrice(10000));
-    expect(valueOf(rows, "Rentabilidad DCA")).toBe(valueOf(rows, "Buy & hold"));
+    expect(valueOf(rows, "Rentabilidad DCA")).toBe(formatPercent(4.5));
     expect(valueOf(rows, "Efectivo sin invertir")).toBe(formatPrice(0));
   });
 
-  it.each([
-    [10, "+10.00 p. p."],
-    [-35, "-35.00 p. p."],
-    [0, "0.00 p. p."],
-  ])("shows the excess return %d as signed percentage points", (points, expected) => {
-    const response = backtest({ metrics: { ...backtest().metrics, excessReturnPoints: points } });
-    expect(valueOf(metricRows(response), "Diferencia (p. p.)")).toBe(expected);
+  it("does not show buy and hold rows", () => {
+    const labels = metricRows(backtest()).map((row) => row.label);
+    const forbidden = labels.filter(
+      (label) => label.includes("Buy & hold") || label.includes("p. p."),
+    );
+    expect(forbidden).toEqual([]);
   });
 
   it("shows a dash as win rate when there are no trades", () => {

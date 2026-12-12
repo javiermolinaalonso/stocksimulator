@@ -1,19 +1,11 @@
 import type { StrategySimulationResponse } from "../api/client";
 import { formatPercent, formatPrice, trendClass } from "../format";
-import { formatMagnitude, formatPoints } from "../backtest/presentation";
+import { formatMagnitude } from "../backtest/presentation";
 
 type Scenario = StrategySimulationResponse["scenarios"][number];
 
 export type ScenarioColumn =
-  | "scenario"
-  | "seed"
-  | "finalPrice"
-  | "totalReturn"
-  | "buyAndHold"
-  | "excess"
-  | "trades"
-  | "winRate"
-  | "maxDrawdown";
+  "scenario" | "seed" | "finalPrice" | "totalReturn" | "trades" | "winRate" | "maxDrawdown";
 
 export interface SortState {
   column: ScenarioColumn;
@@ -29,8 +21,6 @@ export const SCENARIO_COLUMNS: readonly { id: ScenarioColumn; label: string }[] 
   { id: "seed", label: "Semilla" },
   { id: "finalPrice", label: "Precio final" },
   { id: "totalReturn", label: "Rentabilidad" },
-  { id: "buyAndHold", label: "Buy & hold" },
-  { id: "excess", label: "Diferencia" },
   { id: "trades", label: "Operaciones" },
   { id: "winRate", label: "% ganadoras" },
   { id: "maxDrawdown", label: "Drawdown" },
@@ -58,10 +48,6 @@ function sortValue(scenario: Scenario, column: ScenarioColumn): number | null {
       return scenario.finalPrice;
     case "totalReturn":
       return metrics.totalReturnPercent;
-    case "buyAndHold":
-      return metrics.buyAndHoldReturnPercent;
-    case "excess":
-      return metrics.excessReturnPoints;
     case "trades":
       return metrics.tradeCount;
     case "winRate":
@@ -93,8 +79,6 @@ export function scenarioRow(scenario: Scenario): ScenarioRow {
     seed: String(scenario.seed),
     finalPrice: formatPrice(scenario.finalPrice),
     totalReturn: formatPercent(metrics.totalReturnPercent),
-    buyAndHold: formatPercent(metrics.buyAndHoldReturnPercent),
-    excess: formatPoints(metrics.excessReturnPoints),
     trades: String(metrics.tradeCount),
     winRate:
       metrics.winRatePercent === null ? NOT_AVAILABLE : formatMagnitude(metrics.winRatePercent),

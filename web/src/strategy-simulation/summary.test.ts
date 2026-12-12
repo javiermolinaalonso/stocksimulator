@@ -27,13 +27,10 @@ function constant(value: number): DistributionDto {
 // Resumen que produce el mapper de #27 con los cuatro escenarios de TestScenarioMetrics.
 const SUMMARY: StrategySimulationSummary = {
   totalReturnPercent: distribution(6.25, 5, -4.25, 18.5, -5, 20),
-  buyAndHoldReturnPercent: distribution(6, 3.5, -2.25, 17.75, -3, 20),
-  excessReturnPoints: distribution(0.25, 1.5, -5.95, 4.7, -7, 5),
   maxDrawdownPercent: distribution(6.25, 6.5, 0.75, 11.4, 12, 0),
   tradeCount: distribution(1.5, 1.5, 0.15, 2.85, 0, 3),
   winRatePercent: distribution(50, 50, 5, 95, 0, 100),
   profitablePercent: 50,
-  beatBuyAndHoldPercent: 50,
   contributedCapital: constant(10000),
   finalCapital: distribution(10625, 10500, 9575, 11850, 9500, 12000),
   profit: distribution(625, 500, -425, 1850, -500, 2000),
@@ -69,11 +66,9 @@ describe("SUMMARY_COLUMNS", () => {
 });
 
 describe("summaryRows", () => {
-  it("lists the twelve metrics in order", () => {
+  it("lists the ten metrics in order", () => {
     expect(summaryRows(SUMMARY).map((row) => row.label)).toEqual([
       "Rentabilidad estrategia",
-      "Buy & hold",
-      "Diferencia (p. p.)",
       "Máximo drawdown",
       "Nº de operaciones",
       "% ganadoras",
@@ -90,11 +85,6 @@ describe("summaryRows", () => {
     [
       "Rentabilidad estrategia",
       ["+6.25 %", "+5.00 %", "-4.25 %", "+18.50 %", "-5.00 %", "+20.00 %"],
-    ],
-    ["Buy & hold", ["+6.00 %", "+3.50 %", "-2.25 %", "+17.75 %", "-3.00 %", "+20.00 %"]],
-    [
-      "Diferencia (p. p.)",
-      ["+0.25 p. p.", "+1.50 p. p.", "-5.95 p. p.", "+4.70 p. p.", "-7.00 p. p.", "+5.00 p. p."],
     ],
     ["Máximo drawdown", ["6.25 %", "6.50 %", "0.75 %", "11.40 %", "12.00 %", "0.00 %"]],
     ["Nº de operaciones", ["1.50", "1.50", "0.15", "2.85", "0", "3"]],
@@ -129,13 +119,10 @@ describe("summaryRows", () => {
   it("repeats the single scenario value in every column", () => {
     const single: StrategySimulationSummary = {
       totalReturnPercent: constant(12.5),
-      buyAndHoldReturnPercent: constant(-3),
-      excessReturnPoints: constant(15.5),
       maxDrawdownPercent: constant(4.2),
       tradeCount: constant(2),
       winRatePercent: constant(100),
       profitablePercent: 100,
-      beatBuyAndHoldPercent: 100,
       contributedCapital: constant(10000),
       finalCapital: constant(11250),
       profit: constant(1250),
@@ -147,8 +134,6 @@ describe("summaryRows", () => {
 
     expect(summaryRows(single).map((row) => row.values)).toEqual([
       Array(6).fill("+12.50 %"),
-      Array(6).fill("-3.00 %"),
-      Array(6).fill("+15.50 p. p."),
       Array(6).fill("4.20 %"),
       Array(6).fill("2"),
       Array(6).fill("100.00 %"),
@@ -167,7 +152,6 @@ describe("kpis", () => {
     expect(kpis(SUMMARY).map(({ label, value }) => ({ label, value }))).toEqual([
       { label: "Rentabilidad media", value: "+6.25 %" },
       { label: "Con beneficio", value: "50.00 %" },
-      { label: "Baten al buy & hold", value: "50.00 %" },
       { label: "Drawdown medio", value: "6.25 %" },
       { label: "Baten al DCA", value: "50.00 %" },
     ]);

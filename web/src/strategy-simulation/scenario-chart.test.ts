@@ -55,8 +55,6 @@ function detail(index = 2, seed = 44): ScenarioDetail {
       initialCapital: 10000,
       finalCapital: 10297.03,
       totalReturnPercent: 2.97,
-      buyAndHoldReturnPercent: 4,
-      excessReturnPoints: -1.03,
       tradeCount: 1,
       winningTrades: 1,
       winRatePercent: 100,

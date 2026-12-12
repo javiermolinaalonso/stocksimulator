@@ -3,7 +3,7 @@ import type {
   StrategySimulationResponse,
   StrategySimulationSummary,
 } from "../api/client";
-import { formatMagnitude, formatPoints } from "../backtest/presentation";
+import { formatMagnitude } from "../backtest/presentation";
 import { formatPercent, formatPrice, trendClass } from "../format";
 
 export const SUMMARY_COLUMNS: readonly string[] = [
@@ -60,8 +60,6 @@ function row(label: string, distribution: DistributionDto | null, format: Format
 export function summaryRows(summary: StrategySimulationSummary): SummaryRow[] {
   return [
     row("Rentabilidad estrategia", summary.totalReturnPercent, formatPercent),
-    row("Buy & hold", summary.buyAndHoldReturnPercent, formatPercent),
-    row("Diferencia (p. p.)", summary.excessReturnPoints, formatPoints),
     row("Máximo drawdown", summary.maxDrawdownPercent, formatMagnitude),
     row("Nº de operaciones", summary.tradeCount, formatCount),
     row("% ganadoras", summary.winRatePercent, formatMagnitude),
@@ -83,11 +81,6 @@ export function kpis(summary: StrategySimulationSummary): Kpi[] {
       trend: trendClass(meanReturn),
     },
     { label: "Con beneficio", value: formatMagnitude(summary.profitablePercent), trend: "flat" },
-    {
-      label: "Baten al buy & hold",
-      value: formatMagnitude(summary.beatBuyAndHoldPercent),
-      trend: "flat",
-    },
     {
       label: "Drawdown medio",
       value: formatMagnitude(summary.maxDrawdownPercent.mean),

@@ -161,8 +161,6 @@ describe("buildOverlay", () => {
         initialCapital: 10000,
         finalCapital: 11000,
         totalReturnPercent: 10,
-        buyAndHoldReturnPercent: 9,
-        excessReturnPoints: 1,
         tradeCount: 1,
         winningTrades: 1,
         winRatePercent: 100,

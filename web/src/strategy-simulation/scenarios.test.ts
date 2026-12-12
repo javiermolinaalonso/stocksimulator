@@ -15,14 +15,14 @@ type Scenario = StrategySimulationResponse["scenarios"][number];
 interface ScenarioValues {
   finalPrice: number;
   totalReturn: number;
-  buyAndHold: number;
+  dca: number;
   trades: number;
   winRate: number | null;
   maxDrawdown: number;
 }
 
 function scenario(index: number, values: ScenarioValues): Scenario {
-  const { finalPrice, totalReturn, buyAndHold, trades, winRate, maxDrawdown } = values;
+  const { finalPrice, totalReturn, dca, trades, winRate, maxDrawdown } = values;
   return {
     index,
     seed: 42 + index,
@@ -31,8 +31,6 @@ function scenario(index: number, values: ScenarioValues): Scenario {
       initialCapital: 10000,
       finalCapital: 10000 * (1 + totalReturn / 100),
       totalReturnPercent: totalReturn,
-      buyAndHoldReturnPercent: buyAndHold,
-      excessReturnPoints: totalReturn - buyAndHold,
       tradeCount: trades,
       winningTrades: winRate === null ? 0 : Math.round((trades * winRate) / 100),
       winRatePercent: winRate,
@@ -40,9 +38,9 @@ function scenario(index: number, values: ScenarioValues): Scenario {
       contributedCapital: 10000,
       profit: 10000 * (totalReturn / 100),
       uninvestedCash: 0,
-      dcaFinalCapital: 10000 * (1 + buyAndHold / 100),
-      dcaReturnPercent: buyAndHold,
-      dcaDifference: 10000 * ((totalReturn - buyAndHold) / 100),
+      dcaFinalCapital: 10000 * (1 + dca / 100),
+      dcaReturnPercent: dca,
+      dcaDifference: 10000 * ((totalReturn - dca) / 100),
     },
   };
 }
@@ -52,7 +50,7 @@ const FIXTURE: readonly Scenario[] = [
   scenario(0, {
     finalPrice: 110,
     totalReturn: 10,
-    buyAndHold: 8,
+    dca: 8,
     trades: 2,
     winRate: 50,
     maxDrawdown: 7,
@@ -60,7 +58,7 @@ const FIXTURE: readonly Scenario[] = [
   scenario(1, {
     finalPrice: 95,
     totalReturn: -5,
-    buyAndHold: 12,
+    dca: 12,
     trades: 1,
     winRate: 0,
     maxDrawdown: 3,
@@ -68,7 +66,7 @@ const FIXTURE: readonly Scenario[] = [
   scenario(2, {
     finalPrice: 123.4568,
     totalReturn: 0,
-    buyAndHold: -3,
+    dca: -3,
     trades: 0,
     winRate: null,
     maxDrawdown: 0,
@@ -76,7 +74,7 @@ const FIXTURE: readonly Scenario[] = [
   scenario(3, {
     finalPrice: 90,
     totalReturn: 20,
-    buyAndHold: 1,
+    dca: 1,
     trades: 3,
     winRate: 100,
     maxDrawdown: 5,
@@ -100,7 +98,7 @@ function valuesOf(source: Scenario | undefined): ScenarioValues {
   return {
     finalPrice,
     totalReturn: metrics.totalReturnPercent,
-    buyAndHold: metrics.buyAndHoldReturnPercent,
+    dca: metrics.dcaReturnPercent,
     trades: metrics.tradeCount,
     winRate: metrics.winRatePercent,
     maxDrawdown: metrics.maxDrawdownPercent,
@@ -112,14 +110,12 @@ function withReturn(source: Scenario, totalReturnPercent: number): Scenario {
 }
 
 describe("SCENARIO_COLUMNS", () => {
-  it("lists the nine columns in order", () => {
+  it("lists the seven columns in order", () => {
     expect(SCENARIO_COLUMNS.map((column) => column.id)).toEqual([
       "scenario",
       "seed",
       "finalPrice",
       "totalReturn",
-      "buyAndHold",
-      "excess",
       "trades",
       "winRate",
       "maxDrawdown",
@@ -200,8 +196,6 @@ describe("sortScenarios", () => {
     ["seed", [0, 1, 2, 3]],
     ["finalPrice", [3, 1, 0, 2]],
     ["totalReturn", [1, 2, 0, 3]],
-    ["buyAndHold", [2, 3, 0, 1]],
-    ["excess", [1, 0, 2, 3]],
     ["trades", [2, 1, 0, 3]],
     ["maxDrawdown", [2, 1, 3, 0]],
   ])("sorts by %s ascending and then descending", (column, ascending) => {
@@ -272,8 +266,6 @@ describe("scenarioRow", () => {
       seed: "44",
       finalPrice: "123,46",
       totalReturn: "0.00 %",
-      buyAndHold: "-3.00 %",
-      excess: "+3.00 p. p.",
       trades: "0",
       winRate: "—",
       maxDrawdown: "0.00 %",
@@ -287,8 +279,6 @@ describe("scenarioRow", () => {
       seed: "45",
       finalPrice: "90,00",
       totalReturn: "+20.00 %",
-      buyAndHold: "+1.00 %",
-      excess: "+19.00 p. p.",
       trades: "3",
       winRate: "100.00 %",
       maxDrawdown: "5.00 %",
