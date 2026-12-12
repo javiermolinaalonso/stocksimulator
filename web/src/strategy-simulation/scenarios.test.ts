@@ -41,6 +41,10 @@ function scenario(index: number, values: ScenarioValues): Scenario {
       dcaFinalCapital: 10000 * (1 + dca / 100),
       dcaReturnPercent: dca,
       dcaDifference: 10000 * ((totalReturn - dca) / 100),
+      dcaMaxDrawdownPercent: 0,
+      dcaTradeCount: 1,
+      dcaWinningTrades: dca > 0 ? 1 : 0,
+      dcaWinRatePercent: dca > 0 ? 100 : 0,
     },
   };
 }

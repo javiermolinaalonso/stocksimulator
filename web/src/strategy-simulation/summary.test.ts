@@ -38,6 +38,11 @@ const SUMMARY: StrategySimulationSummary = {
   dcaDifference: distribution(25, 150, -595, 470, -700, 500),
   uninvestedCash: distribution(4875, 4750, 0, 9925, 0, 10000),
   beatDcaPercent: 50,
+  dcaProfit: distribution(600, 350, -225, 1775, -300, 2000),
+  dcaFinalCapital: distribution(10600, 10350, 9775, 11775, 9700, 12000),
+  dcaMaxDrawdownPercent: distribution(8.75, 8, 4.3, 14.25, 15, 4),
+  dcaTradeCount: constant(1),
+  dcaWinRatePercent: distribution(75, 100, 15, 100, 0, 100),
 };
 
 function bin(
@@ -130,6 +135,11 @@ describe("summaryRows", () => {
       dcaDifference: constant(1550),
       uninvestedCash: constant(0),
       beatDcaPercent: 100,
+      dcaProfit: constant(-300),
+      dcaFinalCapital: constant(9700),
+      dcaMaxDrawdownPercent: constant(15),
+      dcaTradeCount: constant(1),
+      dcaWinRatePercent: constant(0),
     };
 
     expect(summaryRows(single).map((row) => row.values)).toEqual([

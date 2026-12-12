@@ -133,6 +133,27 @@ class BacktestMapperTest {
   }
 
   @Test
+  void maps_dca_metrics() {
+    BacktestMetricsDto metrics = map(List.of(), METRICS, List.of()).metrics();
+
+    assertThat(metrics.dcaMaxDrawdownPercent()).isEqualTo(12.35);
+    assertThat(metrics.dcaTradeCount()).isEqualTo(3);
+    assertThat(metrics.dcaWinningTrades()).isEqualTo(2);
+    assertThat(metrics.dcaWinRatePercent()).isEqualTo(66.67);
+  }
+
+  @Test
+  void maps_dca_metrics_without_contributions() {
+    BacktestMetricsDto metrics = map(List.of(), NO_TRADES, List.of()).metrics();
+
+    assertThat(metrics.dcaMaxDrawdownPercent()).isEqualTo(0.0);
+    assertThat(metrics.dcaTradeCount()).isEqualTo(1);
+    assertThat(metrics.dcaWinningTrades()).isEqualTo(1);
+    assertThat(metrics.dcaWinRatePercent()).isEqualTo(100.0);
+    assertThat(metrics.winRatePercent()).isNull();
+  }
+
+  @Test
   void to_settings_defaults_a_missing_contribution_to_zero() {
     assertThat(BacktestMapper.toSettings(request(null)))
         .isEqualTo(new BacktestSettings(10_000.0, 0.1, 0.0));

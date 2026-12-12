@@ -19,4 +19,9 @@ public record StrategySimulationSummaryDto(
     @Schema(description = "Strategy final value minus DCA final value")
         DistributionDto dcaDifference,
     DistributionDto uninvestedCash,
-    @Schema(description = "Percent of scenarios ending above DCA") double beatDcaPercent) {}
+    @Schema(description = "Percent of scenarios ending above DCA") double beatDcaPercent,
+    DistributionDto dcaProfit,
+    DistributionDto dcaFinalCapital,
+    DistributionDto dcaMaxDrawdownPercent,
+    DistributionDto dcaTradeCount,
+    DistributionDto dcaWinRatePercent) {}

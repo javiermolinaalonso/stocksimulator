@@ -18,4 +18,9 @@ public record BacktestMetricsDto(
         double dcaFinalCapital,
     @Schema(description = "DCA baseline return over the contributed capital, in percent")
         double dcaReturnPercent,
-    @Schema(description = "Strategy final capital minus DCA final capital") double dcaDifference) {}
+    @Schema(description = "Strategy final capital minus DCA final capital") double dcaDifference,
+    @Schema(description = "Maximum drawdown of the DCA baseline as a positive percentage")
+        double dcaMaxDrawdownPercent,
+    @Schema(description = "Number of purchases made by the DCA baseline") int dcaTradeCount,
+    @Schema(description = "DCA purchases ending in profit") int dcaWinningTrades,
+    @Schema(description = "Percent of DCA purchases ending in profit") double dcaWinRatePercent) {}

@@ -61,6 +61,10 @@ describe("equityAt", () => {
         dcaFinalCapital: 11800.5,
         dcaReturnPercent: 18.005,
         dcaDifference: 724.5,
+        dcaMaxDrawdownPercent: 0,
+        dcaTradeCount: 1,
+        dcaWinningTrades: 1,
+        dcaWinRatePercent: 100,
       },
       trades: [],
       equity: {
