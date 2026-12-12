@@ -3,15 +3,20 @@ package com.simulator.api.mappers;
 import com.simulator.api.request.BacktestRequestDto;
 import com.simulator.api.response.BacktestMetricsDto;
 import com.simulator.api.response.BacktestResponseDto;
+import com.simulator.api.response.ContributionDto;
+import com.simulator.api.response.EquityCurveDto;
 import com.simulator.api.response.IndicatorLineDto;
 import com.simulator.api.response.TradeDto;
 import com.simulator.domain.backtest.BacktestMetrics;
 import com.simulator.domain.backtest.BacktestResult;
 import com.simulator.domain.backtest.BacktestSettings;
+import com.simulator.domain.backtest.Contribution;
+import com.simulator.domain.backtest.EquityCurve;
 import com.simulator.domain.backtest.Trade;
 import com.simulator.domain.strategy.IndicatorLine;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.List;
 import java.util.UUID;
 
 public final class BacktestMapper {
@@ -32,7 +37,9 @@ public final class BacktestMapper {
         strategyId,
         toMetrics(result.metrics()),
         result.trades().stream().map(BacktestMapper::toTrade).toList(),
-        result.indicators().stream().map(BacktestMapper::toLine).toList());
+        result.indicators().stream().map(BacktestMapper::toLine).toList(),
+        result.contributions().stream().map(BacktestMapper::toContribution).toList(),
+        toEquity(result.equity()));
   }
 
   static BacktestMetricsDto toMetrics(BacktestMetrics metrics) {
@@ -70,9 +77,24 @@ public final class BacktestMapper {
         trade.exitDate(),
         round(trade.exitPrice(), PRICE_SCALE),
         round(trade.shares(), SHARES_SCALE),
+        money(trade.entryCapital()),
+        money(trade.exitCapital()),
         round(trade.profit(), MONEY_SCALE),
         percent(trade.returnRate()),
         trade.closedAtEnd());
+  }
+
+  static ContributionDto toContribution(Contribution contribution) {
+    return new ContributionDto(contribution.date(), money(contribution.amount()));
+  }
+
+  static EquityCurveDto toEquity(EquityCurve curve) {
+    return new EquityCurveDto(
+        moneySeries(curve.strategy()), moneySeries(curve.dca()), moneySeries(curve.contributed()));
+  }
+
+  private static List<Double> moneySeries(List<Double> values) {
+    return values.stream().map(BacktestMapper::money).toList();
   }
 
   static IndicatorLineDto toLine(IndicatorLine line) {

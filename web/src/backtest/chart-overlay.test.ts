@@ -28,6 +28,8 @@ function trade(entryDate: string, exitDate: string, closedAtEnd = false): Trade 
     exitDate,
     exitPrice: 110,
     shares: 10,
+    entryCapital: 1000,
+    exitCapital: 1100,
     profit: 100,
     returnPercent: 10,
     closedAtEnd,
@@ -174,6 +176,8 @@ describe("buildOverlay", () => {
       },
       trades: [trade("2024-01-02", "2024-01-05")],
       indicators: [{ label: "SMA 7", values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }],
+      contributions: [],
+      equity: { strategy: [], dca: [], contributed: [] },
     };
 
     expect(buildOverlay(candles, response)).toEqual({

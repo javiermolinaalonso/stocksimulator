@@ -875,6 +875,16 @@
           "exitDate": { "type": "string", "format": "date" },
           "exitPrice": { "type": "number", "format": "double" },
           "shares": { "type": "number", "format": "double" },
+          "entryCapital": {
+            "type": "number",
+            "format": "double",
+            "description": "Capital invested at entry"
+          },
+          "exitCapital": {
+            "type": "number",
+            "format": "double",
+            "description": "Capital recovered at exit"
+          },
           "profit": { "type": "number", "format": "double" },
           "returnPercent": {
             "type": "number",
@@ -950,6 +960,43 @@
           "indicators": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/IndicatorLineDto" }
+          },
+          "contributions": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ContributionDto" }
+          },
+          "equity": { "$ref": "#/components/schemas/EquityCurveDto" }
+        }
+      },
+      "ContributionDto": {
+        "type": "object",
+        "properties": {
+          "date": { "type": "string", "format": "date" },
+          "amount": {
+            "type": "number",
+            "format": "double",
+            "description": "Amount contributed on that date"
+          }
+        }
+      },
+      "EquityCurveDto": {
+        "type": "object",
+        "description": "One value per session for each series",
+        "properties": {
+          "strategy": {
+            "type": "array",
+            "description": "Strategy equity at market",
+            "items": { "type": "number", "format": "double" }
+          },
+          "dca": {
+            "type": "array",
+            "description": "Dollar-cost averaging equity at market",
+            "items": { "type": "number", "format": "double" }
+          },
+          "contributed": {
+            "type": "array",
+            "description": "Cumulative contributed capital",
+            "items": { "type": "number", "format": "double" }
           }
         }
       },

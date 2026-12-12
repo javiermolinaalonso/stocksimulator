@@ -17,6 +17,8 @@ const winningTrade: Trade = {
   exitDate: "2024-02-20",
   exitPrice: 125.25,
   shares: 100,
+  entryCapital: 10000,
+  exitCapital: 12525,
   profit: 2525,
   returnPercent: 25.25,
   closedAtEnd: false,
@@ -28,6 +30,8 @@ const losingTradeClosedAtEnd: Trade = {
   exitDate: "2024-03-29",
   exitPrice: 128.5,
   shares: 97.134615,
+  entryCapital: 12625.0,
+  exitCapital: 12479.3,
   profit: -145.7,
   returnPercent: -1.15,
   closedAtEnd: true,
@@ -55,6 +59,8 @@ function backtest(overrides: Partial<BacktestResponse> = {}): BacktestResponse {
     },
     trades: [winningTrade, losingTradeClosedAtEnd],
     indicators: [],
+    contributions: [],
+    equity: { strategy: [], dca: [], contributed: [] },
     ...overrides,
   };
 }

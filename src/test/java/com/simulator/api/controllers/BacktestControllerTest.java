@@ -1,6 +1,7 @@
 package com.simulator.api.controllers;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -253,10 +254,78 @@ class BacktestControllerTest {
                     "exitDate",
                     "exitPrice",
                     "shares",
+                    "entryCapital",
+                    "exitCapital",
                     "profit",
                     "returnPercent",
                     "closedAtEnd"));
     assertThat((String) trades.getFirst().get("entryDate")).matches("\\d{4}-\\d{2}-\\d{2}");
+    assertThat(trades)
+        .allSatisfy(trade ->
+            assertThat(number(trade, "profit"))
+                .isCloseTo(
+                    number(trade, "exitCapital") - number(trade, "entryCapital"), within(0.011)));
+  }
+
+  private static double number(Map<String, Object> map, String key) {
+    return ((Number) map.get(key)).doubleValue();
+  }
+
+  @Test
+  void lists_each_contribution_with_its_date() throws Exception {
+    // startDate es viernes: el motor genera la primera vela el lunes 2026-01-05 y la aportación
+    // inicial cae en esa vela.
+    String body = bodyOf(backtest(withContribution("10000", "500")).andExpect(status().isOk()));
+
+    List<Map<String, Object>> contributions = JsonPath.read(body, "$.contributions");
+    assertThat(contributions)
+        .containsExactly(
+            Map.of("date", "2026-01-05", "amount", 10_500.0),
+            Map.of("date", "2026-02-02", "amount", 500.0),
+            Map.of("date", "2026-03-02", "amount", 500.0));
+    double total = contributions.stream().mapToDouble(c -> number(c, "amount")).sum();
+    assertThat(total).isEqualTo(JsonPath.<Double>read(body, "$.metrics.contributedCapital"));
+  }
+
+  @Test
+  void without_monthly_contribution_lists_only_the_initial_capital() throws Exception {
+    // La primera vela es el lunes 2026-01-05, el siguiente día hábil a startDate (viernes).
+    backtest(BASE_REQUEST)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.contributions.length()").value(1))
+        .andExpect(jsonPath("$.contributions[0].date").value("2026-01-05"))
+        .andExpect(jsonPath("$.contributions[0].amount").value(10000.0));
+  }
+
+  @Test
+  void equity_has_one_point_per_session() throws Exception {
+    backtest(BASE_REQUEST)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.equity.strategy.length()").value(DAYS))
+        .andExpect(jsonPath("$.equity.dca.length()").value(DAYS))
+        .andExpect(jsonPath("$.equity.contributed.length()").value(DAYS));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"10000|0", "10000|500", "0|500"})
+  void last_equity_points_match_the_metrics(String money) throws Exception {
+    String[] parts = money.split("\\|");
+    String body = bodyOf(backtest(withContribution(parts[0], parts[1])).andExpect(status().isOk()));
+
+    assertThat(JsonPath.<Double>read(body, "$.equity.strategy[59]"))
+        .isEqualTo(JsonPath.<Double>read(body, "$.metrics.finalCapital"));
+    assertThat(JsonPath.<Double>read(body, "$.equity.dca[59]"))
+        .isEqualTo(JsonPath.<Double>read(body, "$.metrics.dcaFinalCapital"));
+    assertThat(JsonPath.<Double>read(body, "$.equity.contributed[59]"))
+        .isEqualTo(JsonPath.<Double>read(body, "$.metrics.contributedCapital"));
+  }
+
+  @Test
+  void without_contributions_the_contributed_series_is_flat() throws Exception {
+    String body = bodyOf(backtest(BASE_REQUEST).andExpect(status().isOk()));
+
+    List<Double> contributed = JsonPath.read(body, "$.equity.contributed");
+    assertThat(contributed).hasSize(DAYS).containsOnly(10_000.0);
   }
 
   @Test
