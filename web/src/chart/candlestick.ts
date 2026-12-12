@@ -339,15 +339,14 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
     }
   }
 
-  function drawVolatility(layout: Layout, palette: Palette): void {
-    const highest = volatilities.reduce<number>(
-      (max, value) => (value === null ? max : Math.max(max, value)),
-      Math.max(referenceVolatility, 0.01),
-    );
-    const domain = { min: 0, max: highest * 1.15 };
-    const top = layout.volatilityTop;
-    const height = layout.volatilityHeight;
-
+  function drawPanelFrame(
+    layout: Layout,
+    palette: Palette,
+    top: number,
+    height: number,
+    maxLabel: string,
+    minLabel: string,
+  ): void {
     context.strokeStyle = palette.grid;
     context.lineWidth = 1;
     context.beginPath();
@@ -359,8 +358,20 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
     context.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
     context.textAlign = "left";
     context.textBaseline = "middle";
-    context.fillText(formatVolatility(domain.max), layout.left + layout.width + 8, top + 2);
-    context.fillText(formatVolatility(0), layout.left + layout.width + 8, top + height);
+    context.fillText(maxLabel, layout.left + layout.width + 8, top + 2);
+    context.fillText(minLabel, layout.left + layout.width + 8, top + height);
+  }
+
+  function drawVolatility(layout: Layout, palette: Palette): void {
+    const highest = volatilities.reduce<number>(
+      (max, value) => (value === null ? max : Math.max(max, value)),
+      Math.max(referenceVolatility, 0.01),
+    );
+    const domain = { min: 0, max: highest * 1.15 };
+    const top = layout.volatilityTop;
+    const height = layout.volatilityHeight;
+
+    drawPanelFrame(layout, palette, top, height, formatVolatility(domain.max), formatVolatility(0));
 
     if (referenceVolatility > 0) {
       const y = priceToY(referenceVolatility, domain, top, height);
@@ -404,19 +415,7 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
     const top = layout.equityTop;
     const height = layout.equityHeight;
 
-    context.strokeStyle = palette.grid;
-    context.lineWidth = 1;
-    context.beginPath();
-    context.moveTo(layout.left, Math.round(top) + 0.5);
-    context.lineTo(layout.left + layout.width, Math.round(top) + 0.5);
-    context.stroke();
-
-    context.fillStyle = palette.text;
-    context.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
-    context.textAlign = "left";
-    context.textBaseline = "middle";
-    context.fillText(formatPrice(domain.max), layout.left + layout.width + 8, top + 2);
-    context.fillText(formatPrice(domain.min), layout.left + layout.width + 8, top + height);
+    drawPanelFrame(layout, palette, top, height, formatPrice(domain.max), formatPrice(domain.min));
 
     context.save();
     context.beginPath();
