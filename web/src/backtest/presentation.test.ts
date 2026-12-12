@@ -174,6 +174,8 @@ describe("tradeRows", () => {
         entryPrice: "100,00",
         exitDate: "20 feb 2024",
         exitPrice: "125,25",
+        entryCapital: "10.000,00",
+        exitCapital: "12.525,00",
         returnPercent: "+25.25 %",
         profit: "2525,00",
         closedAtEnd: "",
@@ -184,12 +186,30 @@ describe("tradeRows", () => {
         entryPrice: "130,00",
         exitDate: "29 mar 2024",
         exitPrice: "128,50",
+        entryCapital: "12.625,00",
+        exitCapital: "12.479,30",
         returnPercent: "-1.15 %",
         profit: "-145,70",
         closedAtEnd: "Cerrada al final",
         trend: "down",
       },
     ]);
+  });
+
+  it("shows invested and recovered capital", () => {
+    const response = backtest();
+    const rows = tradeRows(response);
+    expect(rows.map((row) => row.entryCapital)).toEqual(
+      response.trades.map((trade) => formatPrice(trade.entryCapital)),
+    );
+    expect(rows.map((row) => row.exitCapital)).toEqual(
+      response.trades.map((trade) => formatPrice(trade.exitCapital)),
+    );
+  });
+
+  it("profit is shown as returned by the API", () => {
+    const trade = { ...winningTrade, profit: 1 };
+    expect(tradeRows(backtest({ trades: [trade] }))[0]?.profit).toBe(formatPrice(1));
   });
 
   it("marks only trades force-closed at the last candle", () => {

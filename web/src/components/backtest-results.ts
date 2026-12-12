@@ -25,6 +25,8 @@ const TRADE_HEADS = [
   "Salida",
   "Precio salida",
   "Rentabilidad",
+  "Capital invertido",
+  "Capital recuperado",
   "Beneficio",
   "Observaciones",
 ];
@@ -85,6 +87,8 @@ function tradesTable(rows: TradeRow[]): string {
           <td>${row.exitDate}</td>
           <td>${row.exitPrice}</td>
           <td class="trend ${row.trend}">${row.returnPercent}</td>
+          <td>${row.entryCapital}</td>
+          <td>${row.exitCapital}</td>
           <td class="trend ${row.trend}">${row.profit}</td>
           <td class="results-note">${row.closedAtEnd}</td>
         </tr>`,

@@ -17,6 +17,8 @@ export interface TradeRow {
   entryPrice: string;
   exitDate: string;
   exitPrice: string;
+  entryCapital: string;
+  exitCapital: string;
   returnPercent: string;
   profit: string;
   closedAtEnd: string;
@@ -50,6 +52,8 @@ export function tradeRows(response: ResultsData): TradeRow[] {
     entryPrice: formatPrice(trade.entryPrice),
     exitDate: formatDate(trade.exitDate),
     exitPrice: formatPrice(trade.exitPrice),
+    entryCapital: formatPrice(trade.entryCapital),
+    exitCapital: formatPrice(trade.exitCapital),
     returnPercent: formatPercent(trade.returnPercent),
     profit: formatPrice(trade.profit),
     closedAtEnd: trade.closedAtEnd ? "Cerrada al final" : "",
