@@ -13,7 +13,10 @@ public record BacktestMetrics(
     double contributedCapital,
     double uninvestedCash,
     // Sin aportaciones el DCA compra todo en el primer open y mantiene.
-    double dcaFinalCapital) {
+    double dcaFinalCapital,
+    double dcaMaxDrawdown,
+    int dcaTradeCount,
+    int dcaWinningTrades) {
 
   public OptionalDouble winRate() {
     if (tradeCount == 0) {
@@ -28,6 +31,15 @@ public record BacktestMetrics(
 
   public double dcaReturn() {
     return dcaFinalCapital / contributedCapital - 1.0;
+  }
+
+  public double dcaProfit() {
+    return dcaFinalCapital - contributedCapital;
+  }
+
+  // Sin Optional: el DCA siempre hace al menos una compra, así que nunca divide entre cero.
+  public double dcaWinRate() {
+    return (double) dcaWinningTrades / dcaTradeCount;
   }
 
   public double dcaDifference() {

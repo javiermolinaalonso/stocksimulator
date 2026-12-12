@@ -28,6 +28,7 @@ public final class BacktestEngine {
     // Mismo Portfolio que la estrategia con un BUY en cada apertura: sin fórmula de compra propia.
     Portfolio dca = new Portfolio(settings);
     List<Double> unitValues = new ArrayList<>(candles.size());
+    List<Double> dcaUnitValues = new ArrayList<>(candles.size());
     List<Contribution> contributions = new ArrayList<>();
     List<Double> strategyEquity = new ArrayList<>(candles.size());
     List<Double> dcaEquity = new ArrayList<>(candles.size());
@@ -59,6 +60,7 @@ public final class BacktestEngine {
         dca.closeAtEnd(candle.date(), candle.close());
       }
       unitValues.add(portfolio.unitValue(candle.close()));
+      dcaUnitValues.add(dca.unitValue(candle.close()));
       strategyEquity.add(portfolio.equity(candle.close()));
       dcaEquity.add(dca.equity(candle.close()));
       contributedCapital.add(portfolio.contributed());
@@ -68,10 +70,14 @@ public final class BacktestEngine {
     AccountHistory history =
         new AccountHistory(
             unitValues, portfolio.equity(lastClose), portfolio.contributed(), uninvestedCash);
+    // El DCA invierte todo en cada compra, así que no le queda efectivo sin invertir.
+    AccountHistory dcaHistory =
+        new AccountHistory(dcaUnitValues, dca.equity(lastClose), dca.contributed(), 0.0);
+    List<Trade> dcaPurchases = dca.purchasesClosedAt(candles.getLast().date(), lastClose);
     return new BacktestResult(
         trades,
         BacktestMetricsCalculator.calculate(
-            candles, trades, history, dca.equity(lastClose), settings),
+            candles, trades, history, dcaPurchases, dcaHistory, settings),
         evaluation.indicators(),
         contributions,
         new EquityCurve(strategyEquity, dcaEquity, contributedCapital));

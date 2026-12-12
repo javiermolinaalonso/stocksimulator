@@ -11,12 +11,14 @@ public final class BacktestMetricsCalculator {
       List<Candle> candles,
       List<Trade> trades,
       AccountHistory strategy,
-      double dcaFinalCapital,
+      List<Trade> dcaPurchases,
+      AccountHistory dca,
       BacktestSettings settings) {
     if (candles.isEmpty()) {
       throw new IllegalArgumentException("candles must not be empty");
     }
-    if (strategy.unitValues().size() != candles.size()) {
+    if (strategy.unitValues().size() != candles.size()
+        || dca.unitValues().size() != candles.size()) {
       throw new IllegalArgumentException("unitValues must have one value per candle");
     }
     double contributedCapital = strategy.contributedCapital();
@@ -24,18 +26,24 @@ public final class BacktestMetricsCalculator {
       throw new IllegalArgumentException("contributedCapital must be positive");
     }
     double finalCapital = strategy.finalCapital();
-    int winningTrades = (int) trades.stream().filter(Trade::isWinner).count();
     return new BacktestMetrics(
         settings.initialCapital(),
         finalCapital,
         // Escrito como final / aportado − 1 para que sin aportaciones sea bit a bit la de siempre.
         finalCapital / contributedCapital - 1.0,
         trades.size(),
-        winningTrades,
+        winners(trades),
         maxDrawdown(strategy.unitValues()),
         contributedCapital,
         strategy.uninvestedCash(),
-        dcaFinalCapital);
+        dca.finalCapital(),
+        maxDrawdown(dca.unitValues()),
+        dcaPurchases.size(),
+        winners(dcaPurchases));
+  }
+
+  private static int winners(List<Trade> trades) {
+    return (int) trades.stream().filter(Trade::isWinner).count();
   }
 
   // (pico − valor) / pico en lugar de 1 − valor / pico para no perder precisión por cancelación.

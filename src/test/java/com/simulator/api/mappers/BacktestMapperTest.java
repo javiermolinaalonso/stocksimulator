@@ -34,10 +34,22 @@ class BacktestMapperTest {
   // Rentabilidad 25,2475… % frente a un DCA 3 500 mejor: ejercita redondeo y signo.
   private static final BacktestMetrics METRICS =
       new BacktestMetrics(
-          10_000.0, 12_524.752475, 0.2524752475, 2, 1, 1.0 / 3.0, 10_000.0, 0.0, 16_024.752475);
+          10_000.0,
+          12_524.752475,
+          0.2524752475,
+          2,
+          1,
+          1.0 / 3.0,
+          10_000.0,
+          0.0,
+          16_024.752475,
+          0.1234567,
+          3,
+          2);
 
   private static final BacktestMetrics NO_TRADES =
-      new BacktestMetrics(10_000.0, 10_000.0, 0.0, 0, 0, 0.0, 10_000.0, 10_000.0, 11_000.0);
+      new BacktestMetrics(
+          10_000.0, 10_000.0, 0.0, 0, 0, 0.0, 10_000.0, 10_000.0, 11_000.0, 0.0, 1, 1);
 
   private static final Trade WINNER =
       new Trade(
@@ -105,7 +117,10 @@ class BacktestMapperTest {
             1.0 / 3.0,
             12_000.0,
             1_234.5678,
-            12_600.004);
+            12_600.004,
+            0.05,
+            2,
+            1);
 
     BacktestMetricsDto metrics = map(List.of(), contributed, List.of()).metrics();
 

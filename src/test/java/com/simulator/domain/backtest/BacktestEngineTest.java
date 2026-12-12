@@ -16,6 +16,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -36,10 +37,14 @@ class BacktestEngineTest {
   private final BacktestEngine engine = new BacktestEngine();
 
   private static List<Candle> monthlyCandles() {
+    return monthlyCandlesClosingAt(9.0);
+  }
+
+  private static List<Candle> monthlyCandlesClosingAt(double lastClose) {
     double[][] openClose = new double[32][];
     Arrays.fill(openClose, new double[] {10, 10});
     openClose[30] = new double[] {8, 8};
-    openClose[31] = new double[] {8, 9};
+    openClose[31] = new double[] {8, lastClose};
     return TestCandles.of(openClose);
   }
 
@@ -678,6 +683,129 @@ class BacktestEngineTest {
 
     assertThat(second.contributions()).isEqualTo(first.contributions());
     assertThat(second.equity()).isEqualTo(first.equity());
+  }
+
+  private BacktestResult runOn(
+      List<Candle> candles, String script, double capital, double commission, double monthly) {
+    return engine.run(
+        candles,
+        ScriptedStrategy.of(script),
+        ScriptedStrategy.PARAMETERS,
+        new BacktestSettings(capital, commission, monthly));
+  }
+
+  // Con capital 1000, aportación 1000 y comisión 0 el DCA compra 200 acciones a 10 (2000, sesión 0)
+  // y 125 a 8 (1000, sesión 30): dos compras, una por sesión con aportación.
+  @Test
+  void dca_makes_one_buy_per_contribution_session() {
+    BacktestResult result = runMonthly(monthlyScript(0), CAPITAL, 1000.0);
+
+    assertThat(result.metrics().dcaTradeCount()).isEqualTo(2);
+    assertThat(result.metrics().dcaTradeCount()).isEqualTo(result.contributions().size());
+  }
+
+  @Test
+  void dca_winners_are_buys_below_the_final_close() {
+    BacktestMetrics metrics = monthlyMetrics(monthlyScript(0), CAPITAL, 1000.0);
+
+    // Cierre final 9: el lote a 10 vale 200 x 9 = 1800 < 2000 y pierde; el de 8 vale
+    // 125 x 9 = 1125 > 1000 y gana.
+    assertThat(metrics.dcaWinningTrades()).isEqualTo(1);
+    assertThat(metrics.dcaWinRate()).isCloseTo(0.5, withinPercentage(REL_PERCENT));
+  }
+
+  @Test
+  void dca_buy_at_the_final_close_is_not_a_winner() {
+    BacktestResult result =
+        runOn(monthlyCandlesClosingAt(10.0), monthlyScript(0), CAPITAL, 0.0, 1000.0);
+
+    // Cierre final 10: el lote a 10 vale 200 x 10 = 2000 = lo invertido (empate, no gana) y el
+    // de 8 vale 125 x 10 = 1250 > 1000.
+    assertThat(result.metrics().dcaWinningTrades()).isEqualTo(1);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"0.0, 1", "1.0, 0"})
+  void dca_winner_is_net_of_commission(double commission, int winners) {
+    BacktestResult result =
+        runOn(monthlyCandlesClosingAt(8.1), monthlyScript(0), CAPITAL, commission, 1000.0);
+
+    // Cierre final 8.1. Comisión 0: el lote a 8 gana (8 < 8.1) y el de 10 pierde. Comisión 1 %:
+    // el lote a 8 cobra 8.1 x 0.99 = 8.019 y pagó 8 x 1.01 = 8.08, así que pierde; el de 10
+    // también.
+    assertThat(result.metrics().dcaWinningTrades()).isEqualTo(winners);
+  }
+
+  @Test
+  void dca_drawdown_uses_its_time_weighted_index() {
+    BacktestResult result = runMonthly(monthlyScript(0), CAPITAL, 1000.0);
+
+    // Valor por participación 1000 (sesiones 0-29), 800 (30) y 900 (31): (1000 - 800) / 1000.
+    // La equity del DCA (2000, 2600, 2925) nunca baja.
+    assertThat(result.equity().dca()).isSorted();
+    assertThat(result.metrics().dcaMaxDrawdown()).isCloseTo(0.2, withinPercentage(REL_PERCENT));
+  }
+
+  @Test
+  void dca_without_contribution_is_buy_and_hold() {
+    BacktestMetrics monthly = monthlyMetrics(monthlyScript(), CAPITAL, 0.0);
+
+    // 100 acciones a 10: cierres 10 → 8 dan drawdown 0.2 y el cierre final 9 < 10 pierde.
+    assertThat(monthly.dcaTradeCount()).isEqualTo(1);
+    assertThat(monthly.dcaMaxDrawdown()).isCloseTo(0.2, withinPercentage(REL_PERCENT));
+    assertThat(monthly.dcaWinningTrades()).isZero();
+
+    // BASE: compra a 10, cierres crecientes (10, 11, 13, ..., 16): sin drawdown y gana (10 < 16).
+    BacktestMetrics rising = run("......", 0.0).metrics();
+    assertThat(rising.dcaTradeCount()).isEqualTo(1);
+    assertThat(rising.dcaMaxDrawdown()).isZero();
+    assertThat(rising.dcaWinningTrades()).isEqualTo(1);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"......", ".B....", ".B.S..", ".BSBS.", "B.....", "S.S.S."})
+  void dca_without_contributions_makes_one_buy(String script) {
+    assertThat(run(script, 0.1).metrics().dcaTradeCount()).isEqualTo(1);
+  }
+
+  @Test
+  void dca_without_contributions_makes_one_buy_on_simulated_paths() {
+    for (List<Candle> candles : TestCandles.simulated(3, 504)) {
+      assertThat(
+              run(candles, ScriptedStrategy.of(scriptWith(504, 20)), 0.1).metrics().dcaTradeCount())
+          .isEqualTo(1);
+    }
+  }
+
+  @Test
+  void zero_initial_capital_dca_counts_only_the_monthly_buys() {
+    BacktestMetrics metrics = monthlyMetrics(monthlyScript(0), 0.0, 500.0);
+
+    // 50 acciones a 10 (500) y 62.5 a 8 (500). Cierre 9: 450 < 500 pierde, 562.5 > 500 gana.
+    // Participación: 500 → 400 (sesión 30) → 450 (31): (500 - 400) / 500 = 0.2.
+    assertThat(metrics.dcaTradeCount()).isEqualTo(2);
+    assertThat(metrics.dcaWinningTrades()).isEqualTo(1);
+    assertThat(metrics.dcaMaxDrawdown()).isCloseTo(0.2, withinPercentage(REL_PERCENT));
+  }
+
+  @Test
+  void dca_profit_is_final_value_minus_contributed() {
+    // 325 acciones x 9 = 2925 menos 3000 aportados.
+    assertThat(monthlyMetrics(monthlyScript(0), CAPITAL, 1000.0).dcaProfit())
+        .isCloseTo(-75.0, withinPercentage(REL_PERCENT));
+  }
+
+  @Test
+  void dca_metrics_are_consistent_on_simulated_paths() {
+    for (List<Candle> candles : TestCandles.simulated(3, 504)) {
+      BacktestResult result = runOn(candles, scriptWith(504, 20), CAPITAL, 0.1, 500.0);
+      BacktestMetrics metrics = result.metrics();
+
+      assertThat(metrics.dcaTradeCount()).isEqualTo(result.contributions().size());
+      assertThat(metrics.dcaWinningTrades()).isBetween(0, metrics.dcaTradeCount());
+      assertThat(metrics.dcaMaxDrawdown()).isGreaterThanOrEqualTo(0.0).isLessThan(1.0);
+      assertThat(metrics.dcaWinRate()).isBetween(0.0, 1.0);
+    }
   }
 
   @Test
