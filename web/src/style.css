@@ -595,10 +595,16 @@ body {
 
 .chart-tooltip-grid dt {
   color: var(--muted);
+  white-space: nowrap;
 }
 
 .chart-tooltip-grid dd {
   margin: 0;
+  white-space: nowrap;
+}
+
+.chart-tooltip-wide {
+  grid-column: 1 / -1;
 }
 
 .chart-tooltip-footer {
@@ -688,6 +694,7 @@ body {
 }
 
 .chart-tooltip-equity {
+  grid-template-columns: 1fr;
   margin-top: 6px;
   padding-top: 6px;
   border-top: 1px solid var(--border);

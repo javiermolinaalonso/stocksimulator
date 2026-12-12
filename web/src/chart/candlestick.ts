@@ -556,7 +556,7 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
         <div><dt>Máx</dt><dd>${formatPrice(candle.high)}</dd></div>
         <div><dt>Mín</dt><dd>${formatPrice(candle.low)}</dd></div>
         <div><dt>C</dt><dd>${formatPrice(candle.close)}</dd></div>
-        <div><dt>Vol. anual</dt><dd>${
+        <div class="chart-tooltip-wide"><dt>Vol. anual</dt><dd>${
           volatility === null || volatility === undefined ? "—" : formatVolatility(volatility)
         }</dd></div>
       </dl>
