@@ -232,7 +232,26 @@ describe("buildOverlay", () => {
         { index: 1, kind: "buy" },
         { index: 4, kind: "sell" },
       ],
+      equity: { strategy: [], dca: [], contributed: [] },
     });
+  });
+
+  it("carries the equity curve of the response", () => {
+    const equity = {
+      strategy: [10000, 10100, 10300],
+      dca: [10000, 10050, 10200],
+      contributed: [10000, 10000, 10000],
+    };
+
+    const overlay = buildOverlay(candles, { trades: [], indicators: [], equity });
+
+    expect(overlay.equity).toEqual(equity);
+  });
+
+  it("has no equity without it", () => {
+    const overlay = buildOverlay(candles, { trades: [], indicators: [] });
+
+    expect(overlay).not.toHaveProperty("equity");
   });
 });
 
@@ -291,5 +310,23 @@ describe("sliceOverlay", () => {
 
   it("keeps an empty overlay empty", () => {
     expect(sliceOverlay({ lines: [], markers: [] }, 4)).toEqual({ lines: [], markers: [] });
+  });
+
+  it("slices the equity curve with the candles", () => {
+    const equity = {
+      strategy: [1, 2, 3, 4, 5, 6],
+      dca: [11, 12, 13, 14, 15, 16],
+      contributed: [21, 22, 23, 24, 25, 26],
+    };
+
+    expect(sliceOverlay({ lines: [], markers: [], equity }, 3).equity).toEqual({
+      strategy: [4, 5, 6],
+      dca: [14, 15, 16],
+      contributed: [24, 25, 26],
+    });
+  });
+
+  it("keeps the overlay without equity", () => {
+    expect(sliceOverlay({ lines: [], markers: [] }, 3)).not.toHaveProperty("equity");
   });
 });

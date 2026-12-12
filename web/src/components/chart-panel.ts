@@ -1,6 +1,7 @@
 import type { Candle, SimulationResponse } from "../api/client";
 import { type ChartOverlay, OVERLAY_PALETTE_SIZE, sliceOverlay } from "../backtest/chart-overlay";
 import { chartTitle, isReal, referenceVolatility, sourceBadge } from "../asset/source";
+import { hasEquity } from "../backtest/equity";
 import { createCandlestickChart } from "../chart/candlestick";
 import { query } from "../dom";
 import { formatDate, formatPercent } from "../format";
@@ -133,7 +134,8 @@ export function createChartPanel(onPathChange: (index: number) => void): ChartPa
 
   function renderOverlayLegend(): void {
     overlayLegend.replaceChildren();
-    overlayLegend.hidden = overlay.lines.length === 0 && overlay.markers.length === 0;
+    overlayLegend.hidden =
+      overlay.lines.length === 0 && overlay.markers.length === 0 && !hasEquity(overlay.equity);
     for (const [index, line] of overlay.lines.entries()) {
       const item = document.createElement("span");
       item.className = "legend-item";
@@ -142,6 +144,21 @@ export function createChartPanel(onPathChange: (index: number) => void): ChartPa
       swatch.style.background = `var(--chart-overlay-${(index % OVERLAY_PALETTE_SIZE) + 1})`;
       item.append(swatch, line.label);
       overlayLegend.append(item);
+    }
+    if (hasEquity(overlay.equity)) {
+      for (const [series, label] of [
+        ["strategy", "Estrategia"],
+        ["dca", "DCA"],
+        ["contributed", "Aportado"],
+      ] as const) {
+        const item = document.createElement("span");
+        item.className = "legend-item";
+        const swatch = document.createElement("i");
+        swatch.className = `line equity ${series}`;
+        swatch.setAttribute("aria-hidden", "true");
+        item.append(swatch, `Patrimonio: ${label}`);
+        overlayLegend.append(item);
+      }
     }
     for (const [kind, glyph, label] of [
       ["buy", "▲", "Compra"],

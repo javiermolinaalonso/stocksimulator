@@ -1,4 +1,5 @@
 import type { BacktestResponse, Candle } from "../api/client";
+import { sliceEquity, type EquityCurve } from "./equity";
 
 type Trade = BacktestResponse["trades"][number];
 type Contribution = BacktestResponse["contributions"][number];
@@ -18,6 +19,7 @@ export interface OverlayLine {
 export interface ChartOverlay {
   lines: OverlayLine[];
   markers: TradeMarker[];
+  equity?: EquityCurve;
 }
 
 export interface LinePoint {
@@ -62,6 +64,7 @@ export function buildOverlay(
         trades: readonly Trade[];
         indicators: readonly OverlayLine[];
         contributions?: readonly Contribution[];
+        equity?: EquityCurve;
       }
     | null
     | undefined,
@@ -69,22 +72,30 @@ export function buildOverlay(
   if (backtest === null || backtest === undefined) {
     return { lines: [], markers: [] };
   }
-  return {
+  const overlay: ChartOverlay = {
     lines: backtest.indicators.map((line) => ({ label: line.label, values: line.values })),
     markers: [
       ...contributionMarkers(candles, backtest.contributions ?? []),
       ...tradeMarkers(candles, backtest.trades),
     ],
   };
+  if (backtest.equity !== undefined) {
+    overlay.equity = backtest.equity;
+  }
+  return overlay;
 }
 
 export function sliceOverlay(overlay: ChartOverlay, start: number): ChartOverlay {
-  return {
+  const sliced: ChartOverlay = {
     lines: overlay.lines.map((line) => ({ label: line.label, values: line.values.slice(start) })),
     markers: overlay.markers
       .filter((marker) => marker.index >= start)
       .map((marker) => ({ index: marker.index - start, kind: marker.kind })),
   };
+  if (overlay.equity !== undefined) {
+    sliced.equity = sliceEquity(overlay.equity, start);
+  }
+  return sliced;
 }
 
 export function lineSegments(values: readonly (number | null)[]): LinePoint[][] {
