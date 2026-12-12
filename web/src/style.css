@@ -34,6 +34,7 @@
   --chart-overlay-2: #f472b6;
   --chart-buy: #34d399;
   --chart-sell: #ff7a76;
+  --chart-contribution: #38bdf8;
 }
 
 [data-design="broker"] {
@@ -63,6 +64,7 @@
   --chart-overlay-2: #db2777;
   --chart-buy: #0f9d58;
   --chart-sell: #d93025;
+  --chart-contribution: #0369a1;
 }
 
 [data-design="studio"] {
@@ -92,6 +94,7 @@
   --chart-overlay-2: #f9a8d4;
   --chart-buy: #34d399;
   --chart-sell: #fb7185;
+  --chart-contribution: #7dd3fc;
 }
 
 * {
@@ -679,6 +682,10 @@ body {
 
 .legend-marker.sell {
   color: var(--chart-sell);
+}
+
+.legend-marker.contribution {
+  color: var(--chart-contribution);
 }
 
 /* ---------- Side panel: form ---------- */

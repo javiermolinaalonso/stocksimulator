@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BacktestResponse, Candle } from "../api/client";
 import {
   buildOverlay,
+  contributionMarkers,
   lineSegments,
   overlayColor,
   sliceOverlay,
@@ -81,6 +82,24 @@ describe("tradeMarkers", () => {
   });
 });
 
+describe("contributionMarkers", () => {
+  it("marks each contribution at its candle", () => {
+    expect(
+      contributionMarkers(candles, [
+        { date: "2024-01-01", amount: 10500 },
+        { date: "2024-01-05", amount: 500 },
+      ]),
+    ).toEqual([
+      { index: 0, kind: "contribution" },
+      { index: 4, kind: "contribution" },
+    ]);
+  });
+
+  it("ignores contributions outside the candles", () => {
+    expect(contributionMarkers(candles, [{ date: "2023-12-29", amount: 500 }])).toEqual([]);
+  });
+});
+
 describe("lineSegments", () => {
   it("splits a line at null values without joining the gaps", () => {
     expect(lineSegments([1, 2, null, 4, 5, null, null, 8])).toEqual([
@@ -154,6 +173,32 @@ describe("buildOverlay", () => {
     ]);
   });
 
+  it("adds contribution markers before the trade markers", () => {
+    const overlay = buildOverlay(candles, {
+      trades: [trade("2024-01-02", "2024-01-05")],
+      indicators: [],
+      contributions: [{ date: "2024-01-01", amount: 10000 }],
+    });
+
+    expect(overlay.markers).toEqual([
+      { index: 0, kind: "contribution" },
+      { index: 1, kind: "buy" },
+      { index: 4, kind: "sell" },
+    ]);
+  });
+
+  it("without contributions only marks trades", () => {
+    const overlay = buildOverlay(candles, {
+      trades: [trade("2024-01-02", "2024-01-05")],
+      indicators: [],
+    });
+
+    expect(overlay.markers).toEqual([
+      { index: 1, kind: "buy" },
+      { index: 4, kind: "sell" },
+    ]);
+  });
+
   it("accepts a backtest response from the API", () => {
     const response: BacktestResponse = {
       simulationId: "00000000-0000-0000-0000-000000000001",
@@ -176,13 +221,14 @@ describe("buildOverlay", () => {
       },
       trades: [trade("2024-01-02", "2024-01-05")],
       indicators: [{ label: "SMA 7", values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }],
-      contributions: [],
+      contributions: [{ date: "2024-01-01", amount: 10000 }],
       equity: { strategy: [], dca: [], contributed: [] },
     };
 
     expect(buildOverlay(candles, response)).toEqual({
       lines: [{ label: "SMA 7", values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }],
       markers: [
+        { index: 0, kind: "contribution" },
         { index: 1, kind: "buy" },
         { index: 4, kind: "sell" },
       ],
@@ -210,6 +256,18 @@ describe("sliceOverlay", () => {
       { index: 2, kind: "buy" },
       { index: 5, kind: "sell" },
     ]);
+  });
+
+  it("reindexes contribution markers and drops the earlier ones", () => {
+    const contributions: ChartOverlay = {
+      lines: [],
+      markers: [
+        { index: 0, kind: "contribution" },
+        { index: 4, kind: "contribution" },
+      ],
+    };
+
+    expect(sliceOverlay(contributions, 3).markers).toEqual([{ index: 1, kind: "contribution" }]);
   });
 
   it("cuts the lines to the visible range keeping labels and nulls", () => {

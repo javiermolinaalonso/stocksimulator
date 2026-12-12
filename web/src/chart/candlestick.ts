@@ -41,6 +41,7 @@ interface Palette {
   overlay: string[];
   buy: string;
   sell: string;
+  contribution: string;
 }
 
 interface Layout {
@@ -281,7 +282,11 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
         continue;
       }
       const x = indexToX(marker.index, candles.length, layout.left, layout.width);
-      if (marker.kind === "buy") {
+      if (marker.kind === "contribution") {
+        context.fillStyle = palette.contribution;
+        context.textBaseline = "bottom";
+        context.fillText("◆", x, layout.top + layout.priceHeight - 2);
+      } else if (marker.kind === "buy") {
         context.fillStyle = palette.buy;
         context.textBaseline = "top";
         const low = priceToY(candle.low, domain, layout.top, layout.priceHeight);
@@ -516,6 +521,7 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
       ),
       buy: read("--chart-buy", "#34d399"),
       sell: read("--chart-sell", "#ff7a76"),
+      contribution: read("--chart-contribution", "#38bdf8"),
     };
   }
 

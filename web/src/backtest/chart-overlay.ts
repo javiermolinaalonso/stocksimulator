@@ -1,8 +1,9 @@
 import type { BacktestResponse, Candle } from "../api/client";
 
 type Trade = BacktestResponse["trades"][number];
+type Contribution = BacktestResponse["contributions"][number];
 
-export type MarkerKind = "buy" | "sell";
+export type MarkerKind = "buy" | "sell" | "contribution";
 
 export interface TradeMarker {
   index: number;
@@ -39,16 +40,41 @@ export function tradeMarkers(candles: readonly Candle[], trades: readonly Trade[
   return markers;
 }
 
+export function contributionMarkers(
+  candles: readonly Candle[],
+  contributions: readonly Contribution[],
+): TradeMarker[] {
+  const indexByDate = new Map(candles.map((candle, index) => [candle.date, index]));
+  const markers: TradeMarker[] = [];
+  for (const contribution of contributions) {
+    const index = indexByDate.get(contribution.date);
+    if (index !== undefined) {
+      markers.push({ index, kind: "contribution" });
+    }
+  }
+  return markers;
+}
+
 export function buildOverlay(
   candles: readonly Candle[],
-  backtest: { trades: readonly Trade[]; indicators: readonly OverlayLine[] } | null | undefined,
+  backtest:
+    | {
+        trades: readonly Trade[];
+        indicators: readonly OverlayLine[];
+        contributions?: readonly Contribution[];
+      }
+    | null
+    | undefined,
 ): ChartOverlay {
   if (backtest === null || backtest === undefined) {
     return { lines: [], markers: [] };
   }
   return {
     lines: backtest.indicators.map((line) => ({ label: line.label, values: line.values })),
-    markers: tradeMarkers(candles, backtest.trades),
+    markers: [
+      ...contributionMarkers(candles, backtest.contributions ?? []),
+      ...tradeMarkers(candles, backtest.trades),
+    ],
   };
 }
 

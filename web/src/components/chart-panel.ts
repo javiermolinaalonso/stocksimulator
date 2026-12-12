@@ -146,6 +146,7 @@ export function createChartPanel(onPathChange: (index: number) => void): ChartPa
     for (const [kind, glyph, label] of [
       ["buy", "▲", "Compra"],
       ["sell", "▼", "Venta"],
+      ["contribution", "◆", "Aportación"],
     ] as const) {
       if (overlay.markers.some((marker) => marker.kind === kind)) {
         const item = document.createElement("span");
