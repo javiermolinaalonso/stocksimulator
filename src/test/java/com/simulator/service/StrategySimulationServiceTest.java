@@ -144,7 +144,7 @@ class StrategySimulationServiceTest {
     StrategySimulationResult first = service.run(CONFIG, STRATEGY_ID, DEFAULTS, withContributions);
     StrategySimulationResult second = service.run(CONFIG, STRATEGY_ID, DEFAULTS, withContributions);
 
-    assertThat(second).isEqualTo(first);
+    assertThat(second).usingRecursiveComparison().isEqualTo(first);
     assertThat(service.scenario(CONFIG, 0, STRATEGY_ID, DEFAULTS, withContributions))
         .isEqualTo(service.scenario(CONFIG, 0, STRATEGY_ID, DEFAULTS, withContributions));
   }

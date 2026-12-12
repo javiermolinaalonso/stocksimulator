@@ -5,7 +5,6 @@ import static com.simulator.domain.statistics.Orientation.LOWER_IS_BETTER;
 
 import com.simulator.domain.statistics.Distribution;
 import com.simulator.domain.statistics.Histogram;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -155,38 +154,5 @@ public final class StrategySimulationSummary {
 
   public Histogram returnHistogram() {
     return returnHistogram;
-  }
-
-  @Override
-  public boolean equals(Object other) {
-    return other instanceof StrategySimulationSummary that && state().equals(that.state());
-  }
-
-  @Override
-  public int hashCode() {
-    return state().hashCode();
-  }
-
-  // Igualdad por valor para que dos ejecuciones con la misma semilla den resultados iguales
-  // (CA-8). Arrays.asList admite el null de winRate y compara los double como un record.
-  private List<Object> state() {
-    return Arrays.asList(
-        scenarioCount,
-        totalReturn,
-        buyAndHoldReturn,
-        excessReturnPoints,
-        maxDrawdown,
-        tradeCount,
-        winRate,
-        profitableShare,
-        beatBuyAndHoldShare,
-        contributedCapital,
-        finalCapital,
-        profit,
-        dcaReturn,
-        dcaDifference,
-        uninvestedCash,
-        beatDcaShare,
-        returnHistogram);
   }
 }
