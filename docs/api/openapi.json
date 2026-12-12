@@ -675,12 +675,6 @@
           "initialCapital": { "type": "number", "format": "double" },
           "finalCapital": { "type": "number", "format": "double" },
           "totalReturnPercent": { "type": "number", "format": "double" },
-          "buyAndHoldReturnPercent": { "type": "number", "format": "double" },
-          "excessReturnPoints": {
-            "type": "number",
-            "format": "double",
-            "description": "Strategy return minus buy and hold return, in percentage points"
-          },
           "tradeCount": { "type": "integer", "format": "int32" },
           "winningTrades": { "type": "integer", "format": "int32" },
           "winRatePercent": {
@@ -799,13 +793,6 @@
           "totalReturnPercent": {
             "$ref": "#/components/schemas/DistributionDto"
           },
-          "buyAndHoldReturnPercent": {
-            "$ref": "#/components/schemas/DistributionDto"
-          },
-          "excessReturnPoints": {
-            "$ref": "#/components/schemas/DistributionDto",
-            "description": "Strategy minus buy and hold return, in percentage points"
-          },
           "maxDrawdownPercent": {
             "$ref": "#/components/schemas/DistributionDto"
           },
@@ -819,11 +806,6 @@
             "type": "number",
             "format": "double",
             "description": "Percent of scenarios with a positive return"
-          },
-          "beatBuyAndHoldPercent": {
-            "type": "number",
-            "format": "double",
-            "description": "Percent of scenarios beating buy and hold"
           },
           "contributedCapital": {
             "$ref": "#/components/schemas/DistributionDto"

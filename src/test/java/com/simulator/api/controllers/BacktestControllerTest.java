@@ -170,8 +170,6 @@ class BacktestControllerTest {
             "initialCapital",
             "finalCapital",
             "totalReturnPercent",
-            "buyAndHoldReturnPercent",
-            "excessReturnPoints",
             "tradeCount",
             "winningTrades",
             "winRatePercent",
@@ -228,15 +226,12 @@ class BacktestControllerTest {
   }
 
   @Test
-  void without_contribution_dca_equals_buy_and_hold() throws Exception {
+  void without_contribution_the_dca_invests_only_the_initial_capital() throws Exception {
     String body = bodyOf(backtest(BASE_REQUEST).andExpect(status().isOk()));
 
     double initialCapital = JsonPath.read(body, "$.metrics.initialCapital");
     double contributed = JsonPath.read(body, "$.metrics.contributedCapital");
-    double dcaReturn = JsonPath.read(body, "$.metrics.dcaReturnPercent");
-    double buyAndHold = JsonPath.read(body, "$.metrics.buyAndHoldReturnPercent");
     assertThat(contributed).isEqualTo(initialCapital);
-    assertThat(dcaReturn).isEqualTo(buyAndHold);
   }
 
   @Test

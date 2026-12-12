@@ -176,13 +176,10 @@ class StrategySimulationControllerTest {
     assertThat(summary.keySet())
         .containsExactly(
             "totalReturnPercent",
-            "buyAndHoldReturnPercent",
-            "excessReturnPoints",
             "maxDrawdownPercent",
             "tradeCount",
             "winRatePercent",
             "profitablePercent",
-            "beatBuyAndHoldPercent",
             "contributedCapital",
             "finalCapital",
             "profit",
@@ -205,12 +202,11 @@ class StrategySimulationControllerTest {
   }
 
   @Test
-  void without_contribution_summary_dca_equals_buy_and_hold() throws Exception {
+  void without_contribution_summary_contributes_only_the_initial_capital() throws Exception {
     String body = simulateOk(BASE_REQUEST);
 
-    Map<String, Object> dca = JsonPath.read(body, "$.summary.dcaReturnPercent");
-    Map<String, Object> buyAndHold = JsonPath.read(body, "$.summary.buyAndHoldReturnPercent");
-    assertThat(dca).isEqualTo(buyAndHold);
+    Map<String, Object> contributed = JsonPath.read(body, "$.summary.contributedCapital");
+    assertThat(contributed.values()).hasSize(6).containsOnly(10000.0);
   }
 
   @Test

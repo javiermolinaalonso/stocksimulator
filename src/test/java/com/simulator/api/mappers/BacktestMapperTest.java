@@ -88,8 +88,6 @@ class BacktestMapperTest {
     assertThat(metrics.initialCapital()).isEqualTo(10_000.0);
     assertThat(metrics.finalCapital()).isEqualTo(12_524.75);
     assertThat(metrics.totalReturnPercent()).isEqualTo(25.25);
-    assertThat(metrics.buyAndHoldReturnPercent()).isEqualTo(60.25);
-    assertThat(metrics.excessReturnPoints()).isEqualTo(-35.0);
     assertThat(metrics.tradeCount()).isEqualTo(2);
     assertThat(metrics.winningTrades()).isEqualTo(1);
     assertThat(metrics.winRatePercent()).isEqualTo(50.0);

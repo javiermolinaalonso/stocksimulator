@@ -79,17 +79,12 @@ class StrategySimulationMapperTest {
     assertThat(dto.scenarioCount()).isEqualTo(4);
     assertThat(summary.totalReturnPercent())
         .isEqualTo(new DistributionDto(6.25, 5.0, -4.25, 18.5, -5.0, 20.0));
-    assertThat(summary.buyAndHoldReturnPercent())
-        .isEqualTo(new DistributionDto(6.0, 3.5, -2.25, 17.75, -3.0, 20.0));
-    assertThat(summary.excessReturnPoints())
-        .isEqualTo(new DistributionDto(0.25, 1.5, -5.95, 4.7, -7.0, 5.0));
     assertThat(summary.maxDrawdownPercent())
         .isEqualTo(new DistributionDto(6.25, 6.5, 0.75, 11.4, 12.0, 0.0));
     assertThat(summary.tradeCount()).isEqualTo(new DistributionDto(1.5, 1.5, 0.15, 2.85, 0.0, 3.0));
     assertThat(summary.winRatePercent())
         .isEqualTo(new DistributionDto(50.0, 50.0, 5.0, 95.0, 0.0, 100.0));
     assertThat(summary.profitablePercent()).isEqualTo(50.0);
-    assertThat(summary.beatBuyAndHoldPercent()).isEqualTo(50.0);
   }
 
   @Test
@@ -120,7 +115,6 @@ class StrategySimulationMapperTest {
     assertThat(summary.winRatePercent())
         .isEqualTo(new DistributionDto(50.0, 50.0, 50.0, 50.0, 50.0, 50.0));
     assertThat(summary.profitablePercent()).isEqualTo(100.0);
-    assertThat(summary.beatBuyAndHoldPercent()).isEqualTo(100.0);
   }
 
   @Test

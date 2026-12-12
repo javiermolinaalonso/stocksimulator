@@ -40,8 +40,6 @@ public final class BacktestMapper {
         round(metrics.initialCapital(), MONEY_SCALE),
         round(metrics.finalCapital(), MONEY_SCALE),
         percent(metrics.totalReturn()),
-        percent(metrics.buyAndHoldReturn()),
-        round(metrics.excessReturnPoints(), PERCENT_SCALE),
         metrics.tradeCount(),
         metrics.winningTrades(),
         metrics.winRate().isPresent() ? percent(metrics.winRate().getAsDouble()) : null,
