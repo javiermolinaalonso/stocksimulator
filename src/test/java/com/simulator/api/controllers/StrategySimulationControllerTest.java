@@ -173,16 +173,20 @@ class StrategySimulationControllerTest {
     Map<String, Object> response = JsonPath.read(body, "$");
     assertThat(response).containsOnlyKeys("scenarioCount", "summary", "histogram", "scenarios");
     Map<String, Object> summary = JsonPath.read(body, "$.summary");
-    assertThat(summary)
-        .containsOnlyKeys(
+    assertThat(summary.keySet())
+        .containsExactly(
             "totalReturnPercent",
-            "buyAndHoldReturnPercent",
-            "excessReturnPoints",
             "maxDrawdownPercent",
             "tradeCount",
             "winRatePercent",
             "profitablePercent",
-            "beatBuyAndHoldPercent");
+            "contributedCapital",
+            "finalCapital",
+            "profit",
+            "dcaReturnPercent",
+            "dcaDifference",
+            "uninvestedCash",
+            "beatDcaPercent");
     Map<String, Object> distribution = JsonPath.read(body, "$.summary.totalReturnPercent");
     assertThat(distribution).containsOnlyKeys("mean", "median", "p5", "p95", "worst", "best");
     List<Map<String, Object>> bins = JsonPath.read(body, "$.histogram");
@@ -195,6 +199,22 @@ class StrategySimulationControllerTest {
     assertThat(scenarios)
         .allSatisfy(scenario ->
             assertThat(scenario).containsOnlyKeys("index", "seed", "finalPrice", "metrics"));
+  }
+
+  @Test
+  void without_contribution_summary_contributes_only_the_initial_capital() throws Exception {
+    String body = simulateOk(BASE_REQUEST);
+
+    Map<String, Object> contributed = JsonPath.read(body, "$.summary.contributedCapital");
+    assertThat(contributed.values()).hasSize(6).containsOnly(10000.0);
+  }
+
+  @Test
+  void beat_dca_percent_is_a_percentage() throws Exception {
+    String body = simulateOk(BASE_REQUEST);
+
+    double beatDca = JsonPath.read(body, "$.summary.beatDcaPercent");
+    assertThat(beatDca).isBetween(0.0, 100.0);
   }
 
   @Test
@@ -389,7 +409,9 @@ class StrategySimulationControllerTest {
             "\"initialCapital\":0",
             VALIDATION_FAILED,
             "$.errors",
-            equalTo("strategy.initialCapital El capital inicial debe ser mayor que 0")),
+            equalTo(
+                "strategy.capitalOrContribution El capital inicial y la aportación mensual no"
+                    + " pueden ser ambos 0")),
         invalid(
             "commission 5.1",
             "\"commissionPercent\":0",
@@ -583,6 +605,49 @@ class StrategySimulationControllerTest {
       Object actual = JsonPath.read(detail, "$." + field);
       assertThat(actual).as(field).isEqualTo(expected);
     }
+  }
+
+  private static String withContribution(String initialCapital, String monthlyContribution) {
+    return replacing(
+        "\"initialCapital\":10000,\"commissionPercent\":0",
+        "\"initialCapital\":"
+            + initialCapital
+            + ",\"commissionPercent\":0,\"monthlyContribution\":"
+            + monthlyContribution);
+  }
+
+  @Test
+  void scenario_with_zero_capital_and_contribution_reports_contributed_capital() throws Exception {
+    String detail = scenarioOk(0, withContribution("0", "500"));
+
+    List<String> dates = JsonPath.read(detail, "$.candles[*].date");
+    long months =
+        dates.stream().map(date -> date.substring(0, "yyyy-MM".length())).distinct().count();
+    double contributed = JsonPath.read(detail, "$.metrics.contributedCapital");
+    assertThat(months).isGreaterThan(1);
+    assertThat(contributed).isEqualTo(500.0 * months);
+  }
+
+  @Test
+  void same_request_with_contribution_returns_the_same_body() throws Exception {
+    String request = withContribution("10000", "500");
+
+    String first = simulateOk(request);
+    String second = simulateOk(request);
+
+    assertThat(second).isEqualTo(first);
+  }
+
+  @Test
+  void rejects_negative_contribution_in_the_strategy_block() throws Exception {
+    simulate(withContribution("10000", "-1"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.title").value(VALIDATION_FAILED))
+        .andExpect(
+            jsonPath("$.errors")
+                .value(
+                    hasItem(
+                        "strategy.monthlyContribution La aportación mensual debe ser 0 o mayor")));
   }
 
   @Test

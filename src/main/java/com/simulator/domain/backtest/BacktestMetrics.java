@@ -7,12 +7,13 @@ public record BacktestMetrics(
     double initialCapital,
     double finalCapital,
     double totalReturn,
-    double buyAndHoldReturn,
     int tradeCount,
     int winningTrades,
-    double maxDrawdown) {
-
-  private static final double PERCENT = 100.0;
+    double maxDrawdown,
+    double contributedCapital,
+    double uninvestedCash,
+    // Sin aportaciones el DCA compra todo en el primer open y mantiene.
+    double dcaFinalCapital) {
 
   public OptionalDouble winRate() {
     if (tradeCount == 0) {
@@ -21,7 +22,15 @@ public record BacktestMetrics(
     return OptionalDouble.of((double) winningTrades / tradeCount);
   }
 
-  public double excessReturnPoints() {
-    return (totalReturn - buyAndHoldReturn) * PERCENT;
+  public double profit() {
+    return finalCapital - contributedCapital;
+  }
+
+  public double dcaReturn() {
+    return dcaFinalCapital / contributedCapital - 1.0;
+  }
+
+  public double dcaDifference() {
+    return finalCapital - dcaFinalCapital;
   }
 }

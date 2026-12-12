@@ -9,8 +9,6 @@ import com.simulator.support.TestCandles;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 
 class BacktestMetricsCalculatorTest {
 
@@ -33,9 +31,83 @@ class BacktestMetricsCalculatorTest {
     return new Trade(day, 100.0, day.plusDays(1), 100.0, 10.0, 1000.0, 1000.0 + profit, false);
   }
 
+  // Sin aportaciones el valor de la participación es la equity y el aportado el capital inicial.
+  private static AccountHistory withoutContributions(List<Double> unitValues, double capital) {
+    return new AccountHistory(unitValues, unitValues.getLast(), capital, 0.0);
+  }
+
   private static BacktestMetrics noTradesOn(List<Double> equity, double capital) {
     return BacktestMetricsCalculator.calculate(
-        flatCandles(equity.size()), List.of(), equity, new BacktestSettings(capital, 0.0));
+        flatCandles(equity.size()),
+        List.of(),
+        withoutContributions(equity, capital),
+        capital,
+        new BacktestSettings(capital, 0.0));
+  }
+
+  @Test
+  void return_is_relative_to_contributed_capital() {
+    BacktestMetrics metrics =
+        BacktestMetricsCalculator.calculate(
+            flatCandles(3),
+            List.of(),
+            new AccountHistory(List.of(100.0, 100.0, 100.0), 1500.0, 1200.0, 0.0),
+            1200.0,
+            new BacktestSettings(1000.0, 0.0, 100.0));
+
+    assertThat(metrics.contributedCapital()).isEqualTo(1200.0);
+    assertThat(metrics.finalCapital()).isEqualTo(1500.0);
+    assertThat(metrics.totalReturn()).isCloseTo(0.25, withinPercentage(REL_PERCENT));
+  }
+
+  @Test
+  void drawdown_is_computed_on_unit_values() {
+    // La equity final (5000) nunca cae: solo el índice por participación registra la caída.
+    BacktestMetrics metrics =
+        BacktestMetricsCalculator.calculate(
+            flatCandles(4),
+            List.of(),
+            new AccountHistory(List.of(100.0, 120.0, 90.0, 130.0), 5000.0, 4000.0, 0.0),
+            4000.0,
+            new BacktestSettings(1000.0, 0.0, 100.0));
+
+    assertThat(metrics.maxDrawdown()).isCloseTo(0.25, withinPercentage(REL_PERCENT));
+  }
+
+  @Test
+  void passes_uninvested_cash_through() {
+    BacktestMetrics metrics =
+        BacktestMetricsCalculator.calculate(
+            flatCandles(2),
+            List.of(),
+            new AccountHistory(List.of(100.0, 100.0), 1000.0, 1000.0, 400.0),
+            1000.0,
+            new BacktestSettings(1000.0, 0.0));
+
+    assertThat(metrics.uninvestedCash()).isEqualTo(400.0);
+    assertThat(metrics.dcaFinalCapital()).isEqualTo(1000.0);
+  }
+
+  @Test
+  void derives_profit_and_dca_comparison() {
+    BacktestMetrics metrics =
+        new BacktestMetrics(1000.0, 1250.0, 0.25, 0, 0, 0.0, 1000.0, 0.0, 1100.0);
+
+    assertThat(metrics.profit()).isCloseTo(250.0, withinPercentage(REL_PERCENT));
+    assertThat(metrics.dcaReturn()).isCloseTo(0.1, withinPercentage(REL_PERCENT));
+    assertThat(metrics.dcaDifference()).isCloseTo(150.0, withinPercentage(REL_PERCENT));
+  }
+
+  @Test
+  void rejects_non_positive_contributed_capital() {
+    assertThatThrownBy(() ->
+            BacktestMetricsCalculator.calculate(
+                THREE_CANDLES,
+                List.of(),
+                new AccountHistory(List.of(1.0, 1.0, 1.0), 0.0, 0.0, 0.0),
+                0.0,
+                new BacktestSettings(1000.0, 0.0)))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
@@ -60,38 +132,14 @@ class BacktestMetricsCalculatorTest {
     assertThat(metrics.totalReturn()).isCloseTo(0.25, withinPercentage(REL_PERCENT));
   }
 
-  @ParameterizedTest
-  @CsvSource({
-    // c = 0: 110 / 100 - 1.
-    "0.0, 0.1",
-    // c = 1 %: acciones = C / (100 x 1.01); venta = acciones x 110 x 0.99.
-    "1.0, 0.0782178217821782"
-  })
-  void buy_and_hold_buys_first_open_sells_last_close(double commissionPercent, double expected) {
-    BacktestMetrics metrics =
-        BacktestMetricsCalculator.calculate(
-            THREE_CANDLES,
-            List.of(),
-            List.of(1000.0, 1000.0, 1000.0),
-            new BacktestSettings(1000.0, commissionPercent));
-
-    assertThat(metrics.buyAndHoldReturn()).isCloseTo(expected, withinPercentage(REL_PERCENT));
-  }
-
-  @Test
-  void excess_return_is_in_percentage_points() {
-    BacktestMetrics metrics = new BacktestMetrics(1000.0, 1250.0, 0.25, 0.6, 0, 0, 0.0);
-
-    assertThat(metrics.excessReturnPoints()).isCloseTo(-35.0, withinPercentage(REL_PERCENT));
-  }
-
   @Test
   void win_rate_counts_strictly_positive_trades() {
     BacktestMetrics metrics =
         BacktestMetricsCalculator.calculate(
             THREE_CANDLES,
             List.of(tradeWithProfit(5.0), tradeWithProfit(-3.0), tradeWithProfit(0.0)),
-            List.of(1000.0, 1005.0, 1002.0),
+            withoutContributions(List.of(1000.0, 1005.0, 1002.0), 1000.0),
+            1000.0,
             new BacktestSettings(1000.0, 0.0));
 
     assertThat(metrics.tradeCount()).isEqualTo(3);
@@ -160,18 +208,22 @@ class BacktestMetricsCalculatorTest {
     List<Double> equity = List.of(1000.0, 90000.0 / 101.0, 95000.0 / 101.0, cashAfter1, cashAfter2);
 
     BacktestMetrics metrics =
-        BacktestMetricsCalculator.calculate(candles, trades, equity, settings);
+        BacktestMetricsCalculator.calculate(
+            candles,
+            trades,
+            withoutContributions(equity, 1000.0),
+            settings.proceeds(settings.sharesBought(1000.0, 100.0), 99.0),
+            settings);
 
     // 95040 x 98.01 / (101 x 82.82 x 1000) - 1
     double totalReturn = 0.11357690900700779;
     // 99 x 0.99 / (100 x 1.01) - 1
-    double buyAndHold = -2.99 / 101.0;
+    double dcaReturn = -2.99 / 101.0;
     assertThat(metrics.initialCapital()).isEqualTo(1000.0);
     assertThat(metrics.finalCapital()).isCloseTo(1113.5769090070078, withinPercentage(REL_PERCENT));
     assertThat(metrics.totalReturn()).isCloseTo(totalReturn, withinPercentage(REL_PERCENT));
-    assertThat(metrics.buyAndHoldReturn()).isCloseTo(buyAndHold, withinPercentage(REL_PERCENT));
-    assertThat(metrics.excessReturnPoints())
-        .isCloseTo(14.318086940304731, withinPercentage(REL_PERCENT));
+    assertThat(metrics.dcaReturn()).isCloseTo(dcaReturn, withinPercentage(REL_PERCENT));
+    assertThat(metrics.dcaDifference()).isCloseTo(143.1808694030473, withinPercentage(REL_PERCENT));
     assertThat(metrics.tradeCount()).isEqualTo(2);
     assertThat(metrics.winningTrades()).isEqualTo(1);
     assertThat(metrics.winRate().getAsDouble()).isCloseTo(0.5, withinPercentage(REL_PERCENT));
@@ -180,12 +232,13 @@ class BacktestMetricsCalculatorTest {
   }
 
   @Test
-  void rejects_equity_curve_with_different_length_than_candles() {
+  void rejects_unit_values_with_a_different_length() {
     assertThatThrownBy(() ->
             BacktestMetricsCalculator.calculate(
                 THREE_CANDLES,
                 List.of(),
-                List.of(1000.0, 1000.0),
+                withoutContributions(List.of(1000.0, 1000.0), 1000.0),
+                1000.0,
                 new BacktestSettings(1000.0, 0.0)))
         .isInstanceOf(IllegalArgumentException.class);
   }
@@ -194,7 +247,11 @@ class BacktestMetricsCalculatorTest {
   void rejects_empty_candles() {
     assertThatThrownBy(() ->
             BacktestMetricsCalculator.calculate(
-                List.of(), List.of(), List.of(), new BacktestSettings(1000.0, 0.0)))
+                List.of(),
+                List.of(),
+                new AccountHistory(List.of(), 1000.0, 1000.0, 0.0),
+                1000.0,
+                new BacktestSettings(1000.0, 0.0)))
         .isInstanceOf(IllegalArgumentException.class);
   }
 }

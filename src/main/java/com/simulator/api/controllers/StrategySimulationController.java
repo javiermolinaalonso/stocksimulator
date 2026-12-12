@@ -1,11 +1,11 @@
 package com.simulator.api.controllers;
 
+import com.simulator.api.mappers.BacktestMapper;
 import com.simulator.api.mappers.StrategySimulationMapper;
 import com.simulator.api.request.BacktestRequestDto;
 import com.simulator.api.request.StrategySimulationRequestDto;
 import com.simulator.api.response.StrategyScenarioDetailDto;
 import com.simulator.api.response.StrategySimulationResponseDto;
-import com.simulator.domain.backtest.BacktestSettings;
 import com.simulator.domain.engine.PriceModels;
 import com.simulator.domain.model.SimulationConfig;
 import com.simulator.service.StrategySimulationService;
@@ -64,7 +64,7 @@ public class StrategySimulationController {
             StrategySimulationMapper.toConfig(request, models),
             strategy.strategyId(),
             parametersOf(strategy),
-            settingsOf(strategy)));
+            BacktestMapper.toSettings(strategy)));
   }
 
   @PostMapping("/scenarios/{index}")
@@ -99,16 +99,16 @@ public class StrategySimulationController {
     SimulationConfig config = StrategySimulationMapper.toConfig(request, models);
     return StrategySimulationMapper.toDetail(
         service.scenario(
-            config, index, strategy.strategyId(), parametersOf(strategy), settingsOf(strategy)),
+            config,
+            index,
+            strategy.strategyId(),
+            parametersOf(strategy),
+            BacktestMapper.toSettings(strategy)),
         config.model(),
         models);
   }
 
   private static Map<String, String> parametersOf(BacktestRequestDto strategy) {
     return strategy.parameters() == null ? Map.of() : strategy.parameters();
-  }
-
-  private static BacktestSettings settingsOf(BacktestRequestDto strategy) {
-    return new BacktestSettings(strategy.initialCapital(), strategy.commissionPercent());
   }
 }

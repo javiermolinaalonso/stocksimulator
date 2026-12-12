@@ -5,7 +5,7 @@ import {
   type StrategySimulationRequest,
 } from "../api/client";
 import { ASSET_DEFAULTS, type AssetDefaults, type AssetParameters } from "../asset/params";
-import type { BacktestFormValues } from "../backtest/form";
+import { type BacktestFormValues, toBacktestRequest } from "../backtest/form";
 import { formatPrice } from "../format";
 import { formatParameterValue } from "../parameters";
 
@@ -29,12 +29,7 @@ export function toSimulationConfig(
   return {
     ...(asset as Required<AssetParameters>),
     model,
-    strategy: {
-      strategyId,
-      parameters: { ...values.parameters },
-      initialCapital: values.initialCapital,
-      commissionPercent: values.commissionPercent,
-    },
+    strategy: toBacktestRequest(strategyId, values),
   };
 }
 
@@ -57,6 +52,7 @@ export function configSummary(
     { label: "Estrategia", value: strategyName },
     { label: "Parámetros", value: Object.values(strategy.parameters ?? {}).join(" · ") },
     { label: "Capital", value: formatPrice(strategy.initialCapital) },
+    { label: "Aportación mensual", value: formatPrice(strategy.monthlyContribution ?? 0) },
     { label: "Comisión", value: `${strategy.commissionPercent} %` },
   ];
 }

@@ -53,7 +53,11 @@ class BacktestControllerTest {
   private static final String BACKTESTS = "/api/v1/simulations/{id}/paths/{pathIndex}/backtests";
   private static final String INVALID_PARAMETERS = "Parámetros de estrategia no válidos";
   private static final String CAPITAL_ERROR =
-      "initialCapital El capital inicial debe ser mayor que 0";
+      "initialCapital El capital inicial debe ser 0 o mayor";
+  private static final String BOTH_ZERO_ERROR =
+      "capitalOrContribution El capital inicial y la aportación mensual no pueden ser ambos 0";
+  private static final String CONTRIBUTION_ERROR =
+      "monthlyContribution La aportación mensual debe ser 0 o mayor";
   private static final String COMMISSION_ERROR =
       "commissionPercent La comisión debe estar entre 0 y 5 %";
 
@@ -161,17 +165,73 @@ class BacktestControllerTest {
     String body = bodyOf(backtest(BASE_REQUEST).andExpect(status().isOk()));
 
     Map<String, Object> metrics = JsonPath.read(body, "$.metrics");
-    assertThat(metrics)
-        .containsOnlyKeys(
+    assertThat(List.copyOf(metrics.keySet()))
+        .containsExactly(
             "initialCapital",
             "finalCapital",
             "totalReturnPercent",
-            "buyAndHoldReturnPercent",
-            "excessReturnPoints",
             "tradeCount",
             "winningTrades",
             "winRatePercent",
-            "maxDrawdownPercent");
+            "maxDrawdownPercent",
+            "contributedCapital",
+            "profit",
+            "uninvestedCash",
+            "dcaFinalCapital",
+            "dcaReturnPercent",
+            "dcaDifference");
+  }
+
+  private static String withContribution(String initialCapital, String monthlyContribution) {
+    return withMoney(initialCapital, "0")
+        .replace(
+            "\"commissionPercent\":0",
+            "\"commissionPercent\":0,\"monthlyContribution\":" + monthlyContribution);
+  }
+
+  @Test
+  void accepts_zero_capital_with_a_monthly_contribution() throws Exception {
+    String body = bodyOf(backtest(withContribution("0", "500")).andExpect(status().isOk()));
+
+    double contributed = JsonPath.read(body, "$.metrics.contributedCapital");
+    double totalReturn = JsonPath.read(body, "$.metrics.totalReturnPercent");
+    assertThat(contributed).isPositive().isEqualTo(Math.rint(contributed / 500) * 500);
+    assertThat(totalReturn).isFinite();
+  }
+
+  @Test
+  void rejects_zero_capital_with_an_explicit_zero_contribution() throws Exception {
+    backtest(withContribution("0", "0"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.title").value("Validation failed"))
+        .andExpect(jsonPath("$.errors").value(Matchers.hasItem(BOTH_ZERO_ERROR)));
+  }
+
+  @Test
+  void rejects_negative_contribution() throws Exception {
+    backtest(withContribution("10000", "-1"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value("Validation failed"))
+        .andExpect(jsonPath("$.errors").value(Matchers.hasItem(CONTRIBUTION_ERROR)));
+  }
+
+  @Test
+  void a_missing_contribution_behaves_as_zero() throws Exception {
+    String missing = bodyOf(backtest(BASE_REQUEST).andExpect(status().isOk()));
+    String explicitZero =
+        bodyOf(backtest(withContribution("10000", "0")).andExpect(status().isOk()));
+
+    assertThat(explicitZero).isEqualTo(missing);
+  }
+
+  @Test
+  void without_contribution_the_dca_invests_only_the_initial_capital() throws Exception {
+    String body = bodyOf(backtest(BASE_REQUEST).andExpect(status().isOk()));
+
+    double initialCapital = JsonPath.read(body, "$.metrics.initialCapital");
+    double contributed = JsonPath.read(body, "$.metrics.contributedCapital");
+    assertThat(contributed).isEqualTo(initialCapital);
   }
 
   @Test
@@ -248,7 +308,7 @@ class BacktestControllerTest {
   @CsvSource(
       delimiter = '|',
       value = {
-        "0     | 0    | " + CAPITAL_ERROR,
+        "0     | 0    | " + BOTH_ZERO_ERROR,
         "-5    | 0    | " + CAPITAL_ERROR,
         "10000 | -0.1 | " + COMMISSION_ERROR,
         "10000 | 5.1  | " + COMMISSION_ERROR

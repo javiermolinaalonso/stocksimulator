@@ -33,6 +33,7 @@ const REQUEST = {
   ...toSimulationConfig(ASSET, MODEL_REQUEST, "ma-crossover", {
     parameters: { maType: "SMA", shortWindow: "7", longWindow: "21" },
     initialCapital: 10000,
+    monthlyContribution: 0,
     commissionPercent: 0,
   }),
   seed: 42,
@@ -54,12 +55,16 @@ function detail(index = 2, seed = 44): ScenarioDetail {
       initialCapital: 10000,
       finalCapital: 10297.03,
       totalReturnPercent: 2.97,
-      buyAndHoldReturnPercent: 4,
-      excessReturnPoints: -1.03,
       tradeCount: 1,
       winningTrades: 1,
       winRatePercent: 100,
       maxDrawdownPercent: 0,
+      contributedCapital: 10000,
+      profit: 297.03,
+      uninvestedCash: 0,
+      dcaFinalCapital: 10400,
+      dcaReturnPercent: 4,
+      dcaDifference: -102.97,
     },
     trades: [
       {

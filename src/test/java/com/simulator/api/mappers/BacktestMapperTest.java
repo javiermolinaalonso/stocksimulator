@@ -2,17 +2,20 @@ package com.simulator.api.mappers;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.simulator.api.request.BacktestRequestDto;
 import com.simulator.api.response.BacktestMetricsDto;
 import com.simulator.api.response.BacktestResponseDto;
 import com.simulator.api.response.IndicatorLineDto;
 import com.simulator.api.response.TradeDto;
 import com.simulator.domain.backtest.BacktestMetrics;
 import com.simulator.domain.backtest.BacktestResult;
+import com.simulator.domain.backtest.BacktestSettings;
 import com.simulator.domain.backtest.Trade;
 import com.simulator.domain.strategy.IndicatorLine;
 import com.simulator.support.TestSimulations;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class BacktestMapperTest {
@@ -20,12 +23,13 @@ class BacktestMapperTest {
   private static final String STRATEGY_ID = "ma-crossover";
   private static final int PATH_INDEX = 1;
 
-  // Rentabilidad 25,2475… % frente a un buy & hold 35 puntos mejor: ejercita redondeo y signo.
+  // Rentabilidad 25,2475… % frente a un DCA 3 500 mejor: ejercita redondeo y signo.
   private static final BacktestMetrics METRICS =
-      new BacktestMetrics(10_000.0, 12_524.752475, 0.2524752475, 0.6024752475, 2, 1, 1.0 / 3.0);
+      new BacktestMetrics(
+          10_000.0, 12_524.752475, 0.2524752475, 2, 1, 1.0 / 3.0, 10_000.0, 0.0, 16_024.752475);
 
   private static final BacktestMetrics NO_TRADES =
-      new BacktestMetrics(10_000.0, 10_000.0, 0.0, 0.1, 0, 0, 0.0);
+      new BacktestMetrics(10_000.0, 10_000.0, 0.0, 0, 0, 0.0, 10_000.0, 10_000.0, 11_000.0);
 
   private static final Trade WINNER =
       new Trade(
@@ -75,12 +79,46 @@ class BacktestMapperTest {
     assertThat(metrics.initialCapital()).isEqualTo(10_000.0);
     assertThat(metrics.finalCapital()).isEqualTo(12_524.75);
     assertThat(metrics.totalReturnPercent()).isEqualTo(25.25);
-    assertThat(metrics.buyAndHoldReturnPercent()).isEqualTo(60.25);
-    assertThat(metrics.excessReturnPoints()).isEqualTo(-35.0);
     assertThat(metrics.tradeCount()).isEqualTo(2);
     assertThat(metrics.winningTrades()).isEqualTo(1);
     assertThat(metrics.winRatePercent()).isEqualTo(50.0);
     assertThat(metrics.maxDrawdownPercent()).isEqualTo(33.33);
+  }
+
+  @Test
+  void maps_contribution_metrics() {
+    BacktestMetrics contributed =
+        new BacktestMetrics(
+            10_000.0,
+            12_524.752475,
+            0.2524752475,
+            2,
+            1,
+            1.0 / 3.0,
+            12_000.0,
+            1_234.5678,
+            12_600.004);
+
+    BacktestMetricsDto metrics = map(List.of(), contributed, List.of()).metrics();
+
+    assertThat(metrics.contributedCapital()).isEqualTo(12_000.0);
+    assertThat(metrics.profit()).isEqualTo(524.75);
+    assertThat(metrics.uninvestedCash()).isEqualTo(1_234.57);
+    assertThat(metrics.dcaFinalCapital()).isEqualTo(12_600.0);
+    assertThat(metrics.dcaReturnPercent()).isEqualTo(5.0);
+    assertThat(metrics.dcaDifference()).isEqualTo(-75.25);
+  }
+
+  @Test
+  void to_settings_defaults_a_missing_contribution_to_zero() {
+    assertThat(BacktestMapper.toSettings(request(null)))
+        .isEqualTo(new BacktestSettings(10_000.0, 0.1, 0.0));
+    assertThat(BacktestMapper.toSettings(request(250.0)))
+        .isEqualTo(new BacktestSettings(10_000.0, 0.1, 250.0));
+  }
+
+  private static BacktestRequestDto request(Double monthlyContribution) {
+    return new BacktestRequestDto("ma-crossover", Map.of(), 10_000.0, 0.1, monthlyContribution);
   }
 
   @Test

@@ -18,6 +18,7 @@ import com.simulator.domain.model.Candle;
 import com.simulator.domain.model.SimulationConfig;
 import com.simulator.domain.model.SimulationResult;
 import com.simulator.domain.port.SimulationRepository;
+import com.simulator.domain.statistics.Distribution;
 import com.simulator.domain.strategy.IndicatorLine;
 import com.simulator.domain.strategy.InvalidStrategyParameterException;
 import com.simulator.domain.strategy.movingaverage.MovingAverageCrossoverStrategy;
@@ -134,6 +135,26 @@ class StrategySimulationServiceTest {
 
     assertThat(second.scenarios()).isEqualTo(first.scenarios());
     assertThat(second).usingRecursiveComparison().isEqualTo(first);
+  }
+
+  @Test
+  void contributions_are_deterministic() {
+    BacktestSettings withContributions = new BacktestSettings(10_000, 0.1, 500);
+
+    StrategySimulationResult first = service.run(CONFIG, STRATEGY_ID, DEFAULTS, withContributions);
+    StrategySimulationResult second = service.run(CONFIG, STRATEGY_ID, DEFAULTS, withContributions);
+
+    assertThat(second).usingRecursiveComparison().isEqualTo(first);
+    assertThat(service.scenario(CONFIG, 0, STRATEGY_ID, DEFAULTS, withContributions))
+        .isEqualTo(service.scenario(CONFIG, 0, STRATEGY_ID, DEFAULTS, withContributions));
+  }
+
+  @Test
+  void without_contributions_the_summary_contributes_only_the_initial_capital() {
+    StrategySimulationSummary summary = run(CONFIG, DEFAULTS).summary();
+
+    assertThat(summary.contributedCapital())
+        .isEqualTo(new Distribution(10_000.0, 10_000.0, 10_000.0, 10_000.0, 10_000.0, 10_000.0));
   }
 
   @Test

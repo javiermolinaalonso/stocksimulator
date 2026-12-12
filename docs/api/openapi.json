@@ -579,7 +579,7 @@
             "format": "double",
             "description": "Starting cash in account currency",
             "example": 10000,
-            "exclusiveMinimum": 0
+            "minimum": 0
           },
           "commissionPercent": {
             "type": "number",
@@ -587,6 +587,13 @@
             "description": "Commission as percent of the traded amount, 0 to 5",
             "example": 0.1,
             "maximum": 5,
+            "minimum": 0
+          },
+          "monthlyContribution": {
+            "type": "number",
+            "format": "double",
+            "description": "Credited on the first session of each calendar month, the first of the series included; null or absent is 0",
+            "example": 500,
             "minimum": 0
           }
         },
@@ -668,12 +675,6 @@
           "initialCapital": { "type": "number", "format": "double" },
           "finalCapital": { "type": "number", "format": "double" },
           "totalReturnPercent": { "type": "number", "format": "double" },
-          "buyAndHoldReturnPercent": { "type": "number", "format": "double" },
-          "excessReturnPoints": {
-            "type": "number",
-            "format": "double",
-            "description": "Strategy return minus buy and hold return, in percentage points"
-          },
           "tradeCount": { "type": "integer", "format": "int32" },
           "winningTrades": { "type": "integer", "format": "int32" },
           "winRatePercent": {
@@ -685,6 +686,36 @@
             "type": "number",
             "format": "double",
             "description": "Maximum drawdown as a positive percentage"
+          },
+          "contributedCapital": {
+            "type": "number",
+            "format": "double",
+            "description": "Initial capital plus every monthly contribution"
+          },
+          "profit": {
+            "type": "number",
+            "format": "double",
+            "description": "Final capital minus contributed capital"
+          },
+          "uninvestedCash": {
+            "type": "number",
+            "format": "double",
+            "description": "Cash not invested at the end of the series"
+          },
+          "dcaFinalCapital": {
+            "type": "number",
+            "format": "double",
+            "description": "Final capital of the DCA baseline, buying on each contribution"
+          },
+          "dcaReturnPercent": {
+            "type": "number",
+            "format": "double",
+            "description": "DCA baseline return over the contributed capital, in percent"
+          },
+          "dcaDifference": {
+            "type": "number",
+            "format": "double",
+            "description": "Strategy final capital minus DCA final capital"
           }
         }
       },
@@ -762,13 +793,6 @@
           "totalReturnPercent": {
             "$ref": "#/components/schemas/DistributionDto"
           },
-          "buyAndHoldReturnPercent": {
-            "$ref": "#/components/schemas/DistributionDto"
-          },
-          "excessReturnPoints": {
-            "$ref": "#/components/schemas/DistributionDto",
-            "description": "Strategy minus buy and hold return, in percentage points"
-          },
           "maxDrawdownPercent": {
             "$ref": "#/components/schemas/DistributionDto"
           },
@@ -783,10 +807,23 @@
             "format": "double",
             "description": "Percent of scenarios with a positive return"
           },
-          "beatBuyAndHoldPercent": {
+          "contributedCapital": {
+            "$ref": "#/components/schemas/DistributionDto"
+          },
+          "finalCapital": { "$ref": "#/components/schemas/DistributionDto" },
+          "profit": { "$ref": "#/components/schemas/DistributionDto" },
+          "dcaReturnPercent": {
+            "$ref": "#/components/schemas/DistributionDto"
+          },
+          "dcaDifference": {
+            "$ref": "#/components/schemas/DistributionDto",
+            "description": "Strategy final value minus DCA final value"
+          },
+          "uninvestedCash": { "$ref": "#/components/schemas/DistributionDto" },
+          "beatDcaPercent": {
             "type": "number",
             "format": "double",
-            "description": "Percent of scenarios beating buy and hold"
+            "description": "Percent of scenarios ending above DCA"
           }
         }
       },

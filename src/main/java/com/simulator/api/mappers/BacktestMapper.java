@@ -1,11 +1,13 @@
 package com.simulator.api.mappers;
 
+import com.simulator.api.request.BacktestRequestDto;
 import com.simulator.api.response.BacktestMetricsDto;
 import com.simulator.api.response.BacktestResponseDto;
 import com.simulator.api.response.IndicatorLineDto;
 import com.simulator.api.response.TradeDto;
 import com.simulator.domain.backtest.BacktestMetrics;
 import com.simulator.domain.backtest.BacktestResult;
+import com.simulator.domain.backtest.BacktestSettings;
 import com.simulator.domain.backtest.Trade;
 import com.simulator.domain.strategy.IndicatorLine;
 import java.math.BigDecimal;
@@ -38,12 +40,27 @@ public final class BacktestMapper {
         round(metrics.initialCapital(), MONEY_SCALE),
         round(metrics.finalCapital(), MONEY_SCALE),
         percent(metrics.totalReturn()),
-        percent(metrics.buyAndHoldReturn()),
-        round(metrics.excessReturnPoints(), PERCENT_SCALE),
         metrics.tradeCount(),
         metrics.winningTrades(),
         metrics.winRate().isPresent() ? percent(metrics.winRate().getAsDouble()) : null,
-        percent(metrics.maxDrawdown()));
+        percent(metrics.maxDrawdown()),
+        money(metrics.contributedCapital()),
+        money(metrics.profit()),
+        money(metrics.uninvestedCash()),
+        money(metrics.dcaFinalCapital()),
+        percent(metrics.dcaReturn()),
+        money(metrics.dcaDifference()));
+  }
+
+  public static BacktestSettings toSettings(BacktestRequestDto request) {
+    double contribution =
+        request.monthlyContribution() == null ? 0.0 : request.monthlyContribution();
+    return new BacktestSettings(
+        request.initialCapital(), request.commissionPercent(), contribution);
+  }
+
+  static double money(double value) {
+    return round(value, MONEY_SCALE);
   }
 
   static TradeDto toTrade(Trade trade) {

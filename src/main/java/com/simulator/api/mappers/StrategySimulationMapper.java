@@ -64,13 +64,17 @@ public final class StrategySimulationMapper {
   private static StrategySimulationSummaryDto toSummary(StrategySimulationSummary summary) {
     return new StrategySimulationSummaryDto(
         distribution(summary.totalReturn(), BacktestMapper::percent),
-        distribution(summary.buyAndHoldReturn(), BacktestMapper::percent),
-        distribution(summary.excessReturnPoints(), StrategySimulationMapper::rounded),
         distribution(summary.maxDrawdown(), BacktestMapper::percent),
         distribution(summary.tradeCount(), StrategySimulationMapper::rounded),
         summary.winRate().map(rate -> distribution(rate, BacktestMapper::percent)).orElse(null),
         BacktestMapper.percent(summary.profitableShare()),
-        BacktestMapper.percent(summary.beatBuyAndHoldShare()));
+        distribution(summary.contributedCapital(), BacktestMapper::money),
+        distribution(summary.finalCapital(), BacktestMapper::money),
+        distribution(summary.profit(), BacktestMapper::money),
+        distribution(summary.dcaReturn(), BacktestMapper::percent),
+        distribution(summary.dcaDifference(), BacktestMapper::money),
+        distribution(summary.uninvestedCash(), BacktestMapper::money),
+        BacktestMapper.percent(summary.beatDcaShare()));
   }
 
   private static DistributionDto distribution(Distribution value, DoubleUnaryOperator scale) {

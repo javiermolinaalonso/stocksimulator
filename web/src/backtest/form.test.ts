@@ -79,10 +79,11 @@ function withCommon(changes: Partial<Omit<BacktestFormValues, "parameters">>): B
 }
 
 describe("defaultFormValues", () => {
-  it("fills every parameter with its catalog default plus capital 10000 and commission 0", () => {
+  it("fills every parameter with its default plus capital 10000, contribution 500 and commission 0", () => {
     expect(defaultFormValues(maCrossover)).toEqual({
       parameters: { maType: "SMA", shortWindow: "7", longWindow: "21" },
       initialCapital: 10000,
+      monthlyContribution: 500,
       commissionPercent: 0,
     });
   });
@@ -91,6 +92,7 @@ describe("defaultFormValues", () => {
     expect(defaultFormValues(otherStrategy)).toEqual({
       parameters: { period: "14", offset: "0" },
       initialCapital: 10000,
+      monthlyContribution: 500,
       commissionPercent: 0,
     });
   });
@@ -164,10 +166,33 @@ describe("validateForm", () => {
     ).toEqual({});
   });
 
-  it.each([0, -1, Number.NaN])("rejects initial capital %s", (initialCapital) => {
+  it.each([-1, Number.NaN])("rejects initial capital %s", (initialCapital) => {
     expect(validateForm(maCrossover, withCommon({ initialCapital }))).toEqual({
-      initialCapital: "El capital inicial debe ser mayor que 0",
+      initialCapital: "El capital inicial debe ser 0 o mayor",
     });
+  });
+
+  it.each([-1, Number.NaN])("rejects monthly contribution %s", (monthlyContribution) => {
+    expect(validateForm(maCrossover, withCommon({ monthlyContribution }))).toEqual({
+      monthlyContribution: "La aportación mensual debe ser 0 o mayor",
+    });
+  });
+
+  it("rejects initial capital and monthly contribution both 0", () => {
+    expect(
+      validateForm(maCrossover, withCommon({ initialCapital: 0, monthlyContribution: 0 })),
+    ).toEqual({
+      initialCapital: "El capital inicial y la aportación mensual no pueden ser ambos 0",
+    });
+  });
+
+  it.each([
+    [0, 100],
+    [1000, 0],
+  ])("accepts capital %s with contribution %s", (initialCapital, monthlyContribution) => {
+    expect(validateForm(maCrossover, withCommon({ initialCapital, monthlyContribution }))).toEqual(
+      {},
+    );
   });
 
   it.each([-0.1, 5.1, Number.NaN])("rejects commission %s", (commissionPercent) => {
@@ -186,12 +211,13 @@ describe("validateForm", () => {
       validateForm(maCrossover, {
         parameters: { ...values.parameters, maType: "WMA", longWindow: "x" },
         initialCapital: 0,
+        monthlyContribution: 0,
         commissionPercent: 6,
       }),
     ).toEqual({
       maType: "Elige una opción de la lista",
       longWindow: "Introduce un número entero",
-      initialCapital: "El capital inicial debe ser mayor que 0",
+      initialCapital: "El capital inicial y la aportación mensual no pueden ser ambos 0",
       commissionPercent: "La comisión debe estar entre 0 y 5 %",
     });
   });
@@ -202,6 +228,7 @@ describe("toBacktestRequest", () => {
     const values: BacktestFormValues = {
       parameters: { maType: "EMA", shortWindow: "10", longWindow: "50" },
       initialCapital: 2500.5,
+      monthlyContribution: 150.25,
       commissionPercent: 0.1,
     };
 
@@ -209,7 +236,19 @@ describe("toBacktestRequest", () => {
       strategyId: "ma-crossover",
       parameters: { maType: "EMA", shortWindow: "10", longWindow: "50" },
       initialCapital: 2500.5,
+      monthlyContribution: 150.25,
       commissionPercent: 0.1,
+    });
+  });
+
+  it("keeps the rest of the request unchanged with a zero contribution", () => {
+    const values = { ...defaultFormValues(maCrossover), monthlyContribution: 0 };
+    expect(toBacktestRequest("ma-crossover", values)).toEqual({
+      strategyId: "ma-crossover",
+      parameters: { maType: "SMA", shortWindow: "7", longWindow: "21" },
+      initialCapital: 10000,
+      monthlyContribution: 0,
+      commissionPercent: 0,
     });
   });
 });

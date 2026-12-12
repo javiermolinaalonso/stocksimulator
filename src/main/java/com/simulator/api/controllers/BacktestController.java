@@ -59,8 +59,7 @@ public class BacktestController {
       @PathVariable int pathIndex,
       @Valid @RequestBody BacktestRequestDto request) {
     Map<String, String> parameters = request.parameters() == null ? Map.of() : request.parameters();
-    BacktestSettings settings =
-        new BacktestSettings(request.initialCapital(), request.commissionPercent());
+    BacktestSettings settings = BacktestMapper.toSettings(request);
     return BacktestMapper.toResponse(
         simulationId,
         pathIndex,

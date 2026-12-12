@@ -3,6 +3,7 @@ package com.simulator.support;
 import com.simulator.domain.model.Candle;
 import com.simulator.domain.model.PriceModelSettings;
 import com.simulator.domain.model.SimulatedPath;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -80,6 +81,15 @@ public final class TestCandles {
       openClose[i] = new double[] {closes[i], closes[i]};
     }
     return of(openClose);
+  }
+
+  // Una vela plana por fecha, para cruzar meses con calendarios explícitos.
+  public static List<Candle> onDates(double price, LocalDate... dates) {
+    List<Candle> candles = new ArrayList<>(dates.length);
+    for (LocalDate date : dates) {
+      candles.add(new Candle(date, price, price, price, price, VOLUME));
+    }
+    return List.copyOf(candles);
   }
 
   public static List<Candle> flat(int count, double price) {

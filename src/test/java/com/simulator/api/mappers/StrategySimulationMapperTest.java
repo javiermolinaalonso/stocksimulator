@@ -79,17 +79,31 @@ class StrategySimulationMapperTest {
     assertThat(dto.scenarioCount()).isEqualTo(4);
     assertThat(summary.totalReturnPercent())
         .isEqualTo(new DistributionDto(6.25, 5.0, -4.25, 18.5, -5.0, 20.0));
-    assertThat(summary.buyAndHoldReturnPercent())
-        .isEqualTo(new DistributionDto(6.0, 3.5, -2.25, 17.75, -3.0, 20.0));
-    assertThat(summary.excessReturnPoints())
-        .isEqualTo(new DistributionDto(0.25, 1.5, -5.95, 4.7, -7.0, 5.0));
     assertThat(summary.maxDrawdownPercent())
         .isEqualTo(new DistributionDto(6.25, 6.5, 0.75, 11.4, 12.0, 0.0));
     assertThat(summary.tradeCount()).isEqualTo(new DistributionDto(1.5, 1.5, 0.15, 2.85, 0.0, 3.0));
     assertThat(summary.winRatePercent())
         .isEqualTo(new DistributionDto(50.0, 50.0, 5.0, 95.0, 0.0, 100.0));
     assertThat(summary.profitablePercent()).isEqualTo(50.0);
-    assertThat(summary.beatBuyAndHoldPercent()).isEqualTo(50.0);
+  }
+
+  @Test
+  void maps_contribution_distributions() {
+    StrategySimulationSummaryDto summary = map(FOUR).summary();
+
+    assertThat(summary.contributedCapital())
+        .isEqualTo(new DistributionDto(10000.0, 10000.0, 10000.0, 10000.0, 10000.0, 10000.0));
+    assertThat(summary.finalCapital())
+        .isEqualTo(new DistributionDto(10625.0, 10500.0, 9575.0, 11850.0, 9500.0, 12000.0));
+    assertThat(summary.profit())
+        .isEqualTo(new DistributionDto(625.0, 500.0, -425.0, 1850.0, -500.0, 2000.0));
+    assertThat(summary.dcaReturnPercent())
+        .isEqualTo(new DistributionDto(6.0, 3.5, -2.25, 17.75, -3.0, 20.0));
+    assertThat(summary.dcaDifference())
+        .isEqualTo(new DistributionDto(25.0, 150.0, -595.0, 470.0, -700.0, 500.0));
+    assertThat(summary.uninvestedCash())
+        .isEqualTo(new DistributionDto(4875.0, 4750.0, 0.0, 9925.0, 0.0, 10000.0));
+    assertThat(summary.beatDcaPercent()).isEqualTo(50.0);
   }
 
   @Test
@@ -101,7 +115,6 @@ class StrategySimulationMapperTest {
     assertThat(summary.winRatePercent())
         .isEqualTo(new DistributionDto(50.0, 50.0, 50.0, 50.0, 50.0, 50.0));
     assertThat(summary.profitablePercent()).isEqualTo(100.0);
-    assertThat(summary.beatBuyAndHoldPercent()).isEqualTo(100.0);
   }
 
   @Test
@@ -231,7 +244,7 @@ class StrategySimulationMapperTest {
         7L,
         100.0,
         model,
-        new BacktestRequestDto("ma-crossover", Map.of(), 10_000.0, 0.0));
+        new BacktestRequestDto("ma-crossover", Map.of(), 10_000.0, 0.0, null));
   }
 
   @Test
