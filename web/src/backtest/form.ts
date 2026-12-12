@@ -15,7 +15,7 @@ export interface BacktestFormValues {
 export type FormErrors = Record<string, string>;
 
 const DEFAULT_CAPITAL = 10000;
-const DEFAULT_CONTRIBUTION = 0;
+const DEFAULT_CONTRIBUTION = 500;
 const DEFAULT_COMMISSION = 0;
 const MAX_COMMISSION = 5;
 

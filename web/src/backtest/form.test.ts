@@ -79,11 +79,11 @@ function withCommon(changes: Partial<Omit<BacktestFormValues, "parameters">>): B
 }
 
 describe("defaultFormValues", () => {
-  it("fills every parameter with its default plus capital 10000, no contribution and commission 0", () => {
+  it("fills every parameter with its default plus capital 10000, contribution 500 and commission 0", () => {
     expect(defaultFormValues(maCrossover)).toEqual({
       parameters: { maType: "SMA", shortWindow: "7", longWindow: "21" },
       initialCapital: 10000,
-      monthlyContribution: 0,
+      monthlyContribution: 500,
       commissionPercent: 0,
     });
   });
@@ -92,7 +92,7 @@ describe("defaultFormValues", () => {
     expect(defaultFormValues(otherStrategy)).toEqual({
       parameters: { period: "14", offset: "0" },
       initialCapital: 10000,
-      monthlyContribution: 0,
+      monthlyContribution: 500,
       commissionPercent: 0,
     });
   });
@@ -242,7 +242,8 @@ describe("toBacktestRequest", () => {
   });
 
   it("keeps the rest of the request unchanged with a zero contribution", () => {
-    expect(toBacktestRequest("ma-crossover", defaultFormValues(maCrossover))).toEqual({
+    const values = { ...defaultFormValues(maCrossover), monthlyContribution: 0 };
+    expect(toBacktestRequest("ma-crossover", values)).toEqual({
       strategyId: "ma-crossover",
       parameters: { maType: "SMA", shortWindow: "7", longWindow: "21" },
       initialCapital: 10000,
