@@ -88,7 +88,31 @@ class StrategySimulationSummaryTest {
         // P95 = 9500 + 0.85·500.
         arguments(
             named("uninvestedCash", fn(StrategySimulationSummary::uninvestedCash)),
-            new Distribution(4_875.0, 4_750.0, 0.0, 9_925.0, 0.0, 10_000.0)));
+            new Distribution(4_875.0, 4_750.0, 0.0, 9_925.0, 0.0, 10_000.0)),
+        // Final DCA − aportado = [−300, 200, 500, 2000]: suma 2400; mediana (200 + 500) / 2;
+        // P5 = −300 + 0.15·500; P95 = 500 + 0.85·1500.
+        arguments(
+            named("dcaProfit", fn(StrategySimulationSummary::dcaProfit)),
+            new Distribution(600.0, 350.0, -225.0, 1_775.0, -300.0, 2_000.0)),
+        // [9700, 10200, 10500, 12000]: suma 42400; mediana (10200 + 10500) / 2;
+        // P5 = 9700 + 0.15·500; P95 = 10500 + 0.85·1500.
+        arguments(
+            named("dcaFinalCapital", fn(StrategySimulationSummary::dcaFinalCapital)),
+            new Distribution(10_600.0, 10_350.0, 9_775.0, 11_775.0, 9_700.0, 12_000.0)),
+        // Menor es mejor: peor = máximo (0.15) y mejor = mínimo (0.04). [0.04, 0.06, 0.10, 0.15]:
+        // suma 0.35; mediana (0.06 + 0.10) / 2; P5 = 0.04 + 0.15·0.02; P95 = 0.10 + 0.85·0.05.
+        arguments(
+            named("dcaMaxDrawdown", fn(StrategySimulationSummary::dcaMaxDrawdown)),
+            new Distribution(0.0875, 0.08, 0.043, 0.1425, 0.15, 0.04)),
+        // Métrica neutra: peor = mínimo y mejor = máximo. [1, 1, 1, 1]: todo vale 1.
+        arguments(
+            named("dcaTradeCount", fn(StrategySimulationSummary::dcaTradeCount)),
+            new Distribution(1.0, 1.0, 1.0, 1.0, 1.0, 1.0)),
+        // Compras ganadoras / compras = [0, 1, 1, 1]: suma 3; mediana 1; P5 = 0 + 0.15·1;
+        // P95 = 1. Incluye m3 aunque no tenga operaciones de la estrategia.
+        arguments(
+            named("dcaWinRate", fn(StrategySimulationSummary::dcaWinRate)),
+            new Distribution(0.75, 1.0, 0.15, 1.0, 0.0, 1.0)));
   }
 
   private static Function<StrategySimulationSummary, Distribution> fn(
@@ -138,6 +162,28 @@ class StrategySimulationSummaryTest {
     assertThat(bins.get(1).upper()).isCloseTo(0.20, OFFSET);
     assertThat(bins).extracting(HistogramBin::count).containsExactly(2, 2);
     assertThat(bins).extracting(HistogramBin::positiveCount).containsExactly(0, 2);
+  }
+
+  @Test
+  void dca_win_rate_counts_scenarios_without_strategy_trades() {
+    // m3 no tiene operaciones de la estrategia (su winRate queda fuera, n = 3: media 1.5 / 3 =
+    // 0.5) pero su DCA sí cuenta: media 3 / 4 = 0.75 y no 2 / 3.
+    assertThat(SUMMARY.winRate().orElseThrow().mean()).isCloseTo(0.5, OFFSET);
+    assertThat(SUMMARY.dcaWinRate().mean()).isCloseTo(0.75, OFFSET);
+  }
+
+  @Test
+  void dca_distributions_of_a_single_scenario_equal_its_value() {
+    // m1: DCA 10 500 sobre 10 000 aportados → ganancia 500; drawdown 0.06; 1 compra ganadora.
+    StrategySimulationSummary summary = StrategySimulationSummary.of(List.of(M1));
+
+    assertThat(summary.dcaProfit()).isEqualTo(new Distribution(500, 500, 500, 500, 500, 500));
+    assertThat(summary.dcaFinalCapital())
+        .isEqualTo(new Distribution(10_500, 10_500, 10_500, 10_500, 10_500, 10_500));
+    assertThat(summary.dcaMaxDrawdown())
+        .isEqualTo(new Distribution(0.06, 0.06, 0.06, 0.06, 0.06, 0.06));
+    assertThat(summary.dcaTradeCount()).isEqualTo(new Distribution(1, 1, 1, 1, 1, 1));
+    assertThat(summary.dcaWinRate()).isEqualTo(new Distribution(1, 1, 1, 1, 1, 1));
   }
 
   @Test
@@ -192,6 +238,11 @@ class StrategySimulationSummaryTest {
     assertThat(summary.dcaReturn()).isEqualTo(SUMMARY.dcaReturn());
     assertThat(summary.dcaDifference()).isEqualTo(SUMMARY.dcaDifference());
     assertThat(summary.uninvestedCash()).isEqualTo(SUMMARY.uninvestedCash());
+    assertThat(summary.dcaProfit()).isEqualTo(SUMMARY.dcaProfit());
+    assertThat(summary.dcaFinalCapital()).isEqualTo(SUMMARY.dcaFinalCapital());
+    assertThat(summary.dcaMaxDrawdown()).isEqualTo(SUMMARY.dcaMaxDrawdown());
+    assertThat(summary.dcaTradeCount()).isEqualTo(SUMMARY.dcaTradeCount());
+    assertThat(summary.dcaWinRate()).isEqualTo(SUMMARY.dcaWinRate());
     assertThat(summary.beatDcaShare()).isEqualTo(SUMMARY.beatDcaShare());
     assertThat(summary.returnHistogram()).isEqualTo(SUMMARY.returnHistogram());
   }
