@@ -1,8 +1,4 @@
-import type {
-  DistributionDto,
-  StrategySimulationResponse,
-  StrategySimulationSummary,
-} from "../api/client";
+import type { DistributionDto, StrategySimulationSummary } from "../api/client";
 import { formatMagnitude } from "../backtest/presentation";
 import { formatMoney, formatPercent, trendClass } from "../format";
 
@@ -37,14 +33,6 @@ export interface Kpi {
   label: string;
   value: string;
   trend: "up" | "down" | "flat";
-}
-
-export interface HistogramBar {
-  range: string;
-  lossCount: number;
-  gainCount: number;
-  heightPercent: number;
-  label: string;
 }
 
 type Formatter = (value: number) => string;
@@ -165,20 +153,4 @@ export function kpis(summary: StrategySimulationSummary): Kpi[] {
     },
     { label: "Baten al DCA", value: formatMagnitude(summary.beatDcaPercent), trend: "flat" },
   ];
-}
-
-export function histogramBars(bins: StrategySimulationResponse["histogram"]): HistogramBar[] {
-  const tallest = Math.max(0, ...bins.map((bin) => bin.count));
-  return bins.map((bin) => {
-    const lower = formatPercent(bin.lowerPercent);
-    const upper = formatPercent(bin.upperPercent);
-    const noun = bin.count === 1 ? "escenario" : "escenarios";
-    return {
-      range: `${lower} a ${upper}`,
-      lossCount: bin.count - bin.profitableCount,
-      gainCount: bin.profitableCount,
-      heightPercent: tallest === 0 ? 0 : (bin.count / tallest) * 100,
-      label: `${bin.count} ${noun} entre ${lower} y ${upper}`,
-    };
-  });
 }

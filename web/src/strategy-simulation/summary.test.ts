@@ -1,14 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type {
-  DistributionDto,
-  StrategySimulationResponse,
-  StrategySimulationSummary,
-} from "../api/client";
+import type { DistributionDto, StrategySimulationSummary } from "../api/client";
 import { formatMoney } from "../format";
 import {
   SUMMARY_COLUMNS,
   SUMMARY_TITLE,
-  histogramBars,
   betterSide,
   kpis,
   pairSideChars,
@@ -17,8 +12,6 @@ import {
   type Side,
   type ValuePair,
 } from "./summary";
-
-type HistogramBin = StrategySimulationResponse["histogram"][number];
 
 function distribution(
   mean: number,
@@ -55,15 +48,6 @@ const SUMMARY: StrategySimulationSummary = {
   dcaTradeCount: constant(1),
   dcaWinRatePercent: distribution(75, 100, 15, 100, 0, 100),
 };
-
-function bin(
-  lowerPercent: number,
-  upperPercent: number,
-  count: number,
-  profitableCount: number,
-): HistogramBin {
-  return { lowerPercent, upperPercent, count, profitableCount };
-}
 
 function money(values: number[]): string[] {
   return values.map(formatMoney);
@@ -412,63 +396,5 @@ describe("kpis", () => {
     const summary = { ...SUMMARY, totalReturnPercent: { ...SUMMARY.totalReturnPercent, mean } };
 
     expect(kpis(summary)[0]?.trend).toBe(trend);
-  });
-});
-
-describe("histogramBars", () => {
-  const BINS = [bin(-5, 7.5, 2, 0), bin(7.5, 20, 2, 2)];
-
-  it("formats each range with signed percent edges", () => {
-    expect(histogramBars(BINS).map((bar) => bar.range)).toEqual([
-      "-5.00 % a +7.50 %",
-      "+7.50 % a +20.00 %",
-    ]);
-  });
-
-  it("stacks loss and gain counts per bin", () => {
-    expect(
-      histogramBars(BINS).map(({ lossCount, gainCount }) => ({ lossCount, gainCount })),
-    ).toEqual([
-      { lossCount: 2, gainCount: 0 },
-      { lossCount: 0, gainCount: 2 },
-    ]);
-  });
-
-  it("splits a bin that crosses zero into loss and gain parts", () => {
-    const [bar] = histogramBars([bin(-2, 3, 5, 3)]);
-
-    expect(bar).toMatchObject({ lossCount: 2, gainCount: 3, heightPercent: 100 });
-  });
-
-  it.each([
-    [
-      [2, 2],
-      [100, 100],
-    ],
-    [
-      [1, 4],
-      [25, 100],
-    ],
-    [
-      [3, 0, 6],
-      [50, 0, 100],
-    ],
-  ])("scales counts %j to heights %j relative to the tallest bin", (counts, heights) => {
-    const bins = counts.map((count, index) => bin(index, index + 1, count, 0));
-
-    expect(histogramBars(bins).map((bar) => bar.heightPercent)).toEqual(heights);
-  });
-
-  it.each([
-    [1, "1 escenario entre -5.00 % y +7.50 %"],
-    [2, "2 escenarios entre -5.00 % y +7.50 %"],
-  ])("labels a bin with %i scenarios", (count, label) => {
-    const [bar] = histogramBars([bin(-5, 7.5, count, 0)]);
-
-    expect(bar?.label).toBe(label);
-  });
-
-  it("returns no bars without bins", () => {
-    expect(histogramBars([])).toEqual([]);
   });
 });
