@@ -773,4 +773,49 @@ class StrategySimulationControllerTest {
         .andExpect(jsonPath("$.parameter").value("entryWindow"))
         .andExpect(jsonPath("$.detail").value("No hay suficientes sesiones para esta ventana"));
   }
+
+  private static String buyTheDip(String parameters) {
+    return replacing("\"ma-crossover\"", "\"buy-the-dip\"")
+        .replace("\"parameters\":{}", "\"parameters\":" + parameters);
+  }
+
+  @Test
+  void simulates_buy_the_dip_with_monthly_contributions() throws Exception {
+    String request =
+        buyTheDip("{}")
+            .replace(
+                "\"initialCapital\":10000,\"commissionPercent\":0",
+                "\"initialCapital\":1000,\"commissionPercent\":0,\"monthlyContribution\":100");
+
+    String body = simulateOk(request);
+
+    assertThat((Object) JsonPath.read(body, "$.scenarioCount")).isEqualTo(PATHS);
+    Map<String, Object> summary = JsonPath.read(body, "$.summary");
+    assertThat(summary)
+        .containsKeys(
+            "totalReturnPercent", "dcaReturnPercent",
+            "profit", "dcaProfit",
+            "finalCapital", "dcaFinalCapital",
+            "maxDrawdownPercent", "dcaMaxDrawdownPercent",
+            "tradeCount", "dcaTradeCount",
+            "winRatePercent", "dcaWinRatePercent");
+  }
+
+  @Test
+  void buy_the_dip_scenario_detail_has_the_peak_line() throws Exception {
+    scenario(SCENARIO, buyTheDip("{}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.indicators.length()").value(1))
+        .andExpect(jsonPath("$.indicators[0].label").value("Máximo 252"))
+        .andExpect(jsonPath("$.indicators[0].values.length()").value(DAYS));
+  }
+
+  @Test
+  void rejects_buy_the_dip_window_out_of_range() throws Exception {
+    simulate(buyTheDip("{\"peakWindow\":\"1261\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value(INVALID_PARAMETERS))
+        .andExpect(jsonPath("$.parameter").value("peakWindow"));
+  }
 }
