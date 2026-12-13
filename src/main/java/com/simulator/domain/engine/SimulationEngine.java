@@ -10,8 +10,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.function.LongFunction;
-import java.util.function.Supplier;
 import java.util.stream.IntStream;
 
 public final class SimulationEngine {
@@ -50,7 +50,7 @@ public final class SimulationEngine {
   public SimulationResult simulate(UUID id, SimulationConfig config) {
     Objects.requireNonNull(id, "id");
     Objects.requireNonNull(config, "config");
-    Supplier<PriceProcess> pathStates = pathStates(config);
+    Function<RandomProvider, PriceProcess> pathStates = pathStates(config);
     List<SimulatedPath> paths =
         IntStream.range(0, config.paths())
             .mapToObj(index -> simulatePath(index, config, pathStates))
@@ -70,18 +70,24 @@ public final class SimulationEngine {
     return seed + index;
   }
 
-  // El modelo y sus parámetros se resuelven una vez; el estado, uno nuevo por cada camino.
-  private Supplier<PriceProcess> pathStates(SimulationConfig config) {
+  // El modelo, sus parámetros y la cadena de regímenes se resuelven una vez; el estado, uno nuevo
+  // por cada camino. Con perfil, el régimen inicial es el primer sorteo del camino; sin perfil no
+  // hay ningún sorteo extra y los caminos coinciden bit a bit con los del modelo sin regímenes.
+  private Function<RandomProvider, PriceProcess> pathStates(SimulationConfig config) {
     PriceModel model = models.find(config.model().modelId());
     StrategyParameters parameters =
         StrategyParameters.resolve(model.descriptor(), config.model().parameters());
-    return () -> model.startPath(parameters);
+    return models
+        .marketRegimes(config.model())
+        .<Function<RandomProvider, PriceProcess>>map(
+            chain -> random -> ((RegimeAwarePriceModel) model).startPath(parameters, chain, random))
+        .orElse(random -> model.startPath(parameters));
   }
 
   private SimulatedPath simulatePath(
-      int index, SimulationConfig config, Supplier<PriceProcess> pathStates) {
+      int index, SimulationConfig config, Function<RandomProvider, PriceProcess> pathStates) {
     RandomProvider random = randomFactory.apply(scenarioSeed(config.seed(), index));
-    PriceProcess process = pathStates.get();
+    PriceProcess process = pathStates.apply(random);
     List<Candle> candles = new ArrayList<>(config.days());
     LocalDate date = config.startDate();
     double price = config.initialPrice();
