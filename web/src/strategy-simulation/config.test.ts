@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError, type PriceModel, type PriceModelRequest } from "../api/client";
 import { ASSET_DEFAULTS, type AssetParameters } from "../asset/params";
 import { type BacktestFormValues, toBacktestRequest } from "../backtest/form";
+import { BUY_THE_DIP, MA_CROSSOVER } from "../backtest/strategies.fixture";
 import { assetFieldsMarkup } from "../components/asset-fields";
 import { formatMoney } from "../format";
 import {
@@ -53,9 +54,6 @@ const GBM: PriceModel = {
   profiles: [],
 };
 
-const STRATEGY_ID = "ma-crossover";
-const STRATEGY_NAME = "Cruce de medias";
-
 function strategyValues(overrides: Partial<BacktestFormValues> = {}): BacktestFormValues {
   return {
     parameters: { maType: "SMA", shortWindow: "7", longWindow: "21" },
@@ -67,7 +65,7 @@ function strategyValues(overrides: Partial<BacktestFormValues> = {}): BacktestFo
 }
 
 function build(values: BacktestFormValues = strategyValues()) {
-  return toSimulationConfig(ASSET, MODEL_REQUEST, STRATEGY_ID, values);
+  return toSimulationConfig(ASSET, MODEL_REQUEST, MA_CROSSOVER, values);
 }
 
 const GENERIC_ERROR = "No se pudo completar la simulación. Inténtalo de nuevo.";
@@ -128,7 +126,7 @@ describe("toSimulationConfig", () => {
   it("builds the strategy block with toBacktestRequest, contribution included", () => {
     const values = strategyValues({ initialCapital: 0, monthlyContribution: 250.5 });
 
-    expect(build(values).strategy).toEqual(toBacktestRequest(STRATEGY_ID, values));
+    expect(build(values).strategy).toEqual(toBacktestRequest(MA_CROSSOVER, values));
     expect(build(values).strategy.monthlyContribution).toBe(250.5);
   });
 
@@ -162,7 +160,7 @@ describe("toSimulationConfig", () => {
 
 describe("configSummary", () => {
   it("summarizes the collapsed configuration with the model after the seed", () => {
-    expect(configSummary(build(), STRATEGY_NAME, GBM, SEED)).toEqual([
+    expect(configSummary(build(), MA_CROSSOVER, GBM, SEED)).toEqual([
       { label: "Escenarios", value: "50" },
       { label: "Sesiones", value: "252" },
       { label: "Semilla", value: "42" },
@@ -178,7 +176,7 @@ describe("configSummary", () => {
   });
 
   it("omits the seed row when there is no seed yet", () => {
-    const labels = configSummary(build(), STRATEGY_NAME, GBM, null).map((row) => row.label);
+    const labels = configSummary(build(), MA_CROSSOVER, GBM, null).map((row) => row.label);
 
     expect(labels).toEqual([
       "Escenarios",
@@ -195,7 +193,7 @@ describe("configSummary", () => {
   });
 
   it("shows a seed of zero", () => {
-    expect(configSummary(build(), STRATEGY_NAME, GBM, 0)).toContainEqual({
+    expect(configSummary(build(), MA_CROSSOVER, GBM, 0)).toContainEqual({
       label: "Semilla",
       value: "0",
     });
@@ -206,7 +204,7 @@ describe("configSummary", () => {
       strategyValues({ parameters: { longWindow: "21", shortWindow: "7", maType: "EMA" } }),
     );
 
-    expect(configSummary(request, STRATEGY_NAME, GBM, SEED)).toContainEqual({
+    expect(configSummary(request, MA_CROSSOVER, GBM, SEED)).toContainEqual({
       label: "Parámetros",
       value: "21 · 7 · EMA",
     });
@@ -215,7 +213,7 @@ describe("configSummary", () => {
   it("shows the monthly contribution formatted as money right after the capital", () => {
     const rows = configSummary(
       build(strategyValues({ monthlyContribution: 1234.5 })),
-      STRATEGY_NAME,
+      MA_CROSSOVER,
       GBM,
       SEED,
     );
@@ -230,9 +228,47 @@ describe("configSummary", () => {
   it("shows a fractional commission as typed", () => {
     const request = build(strategyValues({ commissionPercent: 0.1 }));
 
-    expect(configSummary(request, STRATEGY_NAME, GBM, SEED)).toContainEqual({
+    expect(configSummary(request, MA_CROSSOVER, GBM, SEED)).toContainEqual({
       label: "Comisión",
       value: "0.1 %",
+    });
+  });
+});
+
+describe("buy-the-dip percent parameters", () => {
+  function dipRequest(drawdown: string) {
+    return toSimulationConfig(ASSET, MODEL_REQUEST, BUY_THE_DIP, {
+      parameters: { drawdown, peakWindow: "252" },
+      initialCapital: 10000,
+      monthlyContribution: 0,
+      commissionPercent: 0,
+    });
+  }
+
+  it("sends the buy-the-dip drawdown as a fraction to the strategy simulation", () => {
+    expect(dipRequest("10").strategy.parameters).toEqual({ drawdown: "0.1", peakWindow: "252" });
+  });
+
+  it.each([
+    ["10", "10 · 252"],
+    ["12.5", "12.5 · 252"],
+  ])("summarizes the drawdown %s in percent units", (drawdown, parameters) => {
+    const rows = configSummary(dipRequest(drawdown), BUY_THE_DIP, GBM, SEED);
+
+    expect(rows).toContainEqual({ label: "Estrategia", value: "Compra tras caídas" });
+    expect(rows).toContainEqual({ label: "Parámetros", value: parameters });
+  });
+
+  it("shows a request parameter the descriptor does not declare as is", () => {
+    const request = build();
+    const withExtra = {
+      ...request,
+      strategy: { ...request.strategy, parameters: { extra: "x" } },
+    };
+
+    expect(configSummary(withExtra, MA_CROSSOVER, GBM, SEED)).toContainEqual({
+      label: "Parámetros",
+      value: "x",
     });
   });
 });

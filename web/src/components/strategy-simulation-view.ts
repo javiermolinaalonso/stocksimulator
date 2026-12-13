@@ -222,7 +222,7 @@ export function createStrategySimulationView(): StrategySimulationView {
     return toSimulationConfig(
       parsed.value,
       toModelRequest(priceModel, modelValues),
-      strategy.id,
+      strategy,
       values,
     );
   }
@@ -253,7 +253,7 @@ export function createStrategySimulationView(): StrategySimulationView {
     return toSimulationConfig(
       parsed.value,
       toModelRequest(priceModel, modelValues),
-      strategy.id,
+      strategy,
       values,
     );
   }
@@ -322,12 +322,12 @@ export function createStrategySimulationView(): StrategySimulationView {
 
   function renderSummary(request: SimulationConfig): void {
     const priceModel = model.selected();
-    if (priceModel === null) {
+    const strategy = fields.selected();
+    if (priceModel === null || strategy === null) {
       return;
     }
-    const name = fields.selected()?.name ?? request.strategy.strategyId;
     summary.replaceChildren(
-      ...configSummary(request, name, priceModel, batchSeed).map(({ label, value }) => {
+      ...configSummary(request, strategy, priceModel, batchSeed).map(({ label, value }) => {
         const item = document.createElement("div");
         const term = document.createElement("dt");
         term.textContent = label;

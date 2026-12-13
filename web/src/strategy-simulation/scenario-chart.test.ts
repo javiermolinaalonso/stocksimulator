@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Candle, SimulationResponse } from "../api/client";
 import type { AssetParameters } from "../asset/params";
 import { buildOverlay } from "../backtest/chart-overlay";
+import { MA_CROSSOVER } from "../backtest/strategies.fixture";
 import { toSimulationConfig } from "./config";
 import { scenarioTitle, toChartDetail } from "./scenario-chart";
 
@@ -30,7 +31,7 @@ const MODEL: ScenarioDetail["model"] = {
 };
 
 const REQUEST = {
-  ...toSimulationConfig(ASSET, MODEL_REQUEST, "ma-crossover", {
+  ...toSimulationConfig(ASSET, MODEL_REQUEST, MA_CROSSOVER, {
     parameters: { maType: "SMA", shortWindow: "7", longWindow: "21" },
     initialCapital: 10000,
     monthlyContribution: 0,

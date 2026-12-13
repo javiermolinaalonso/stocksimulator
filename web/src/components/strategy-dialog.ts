@@ -81,7 +81,7 @@ export function createStrategyDialog(handlers: StrategyDialogHandlers): Strategy
       return;
     }
     setBusy(true);
-    handlers.onRun(toBacktestRequest(strategy.id, current));
+    handlers.onRun(toBacktestRequest(strategy, current));
   });
 
   function requestClose(): void {
