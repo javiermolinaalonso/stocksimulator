@@ -1,10 +1,13 @@
 import { escapeHtml } from "../dom";
+import type { Side, ValuePair } from "../strategy-simulation/summary";
 
-export interface ValuePairText {
-  strategy: string;
-  dca: string;
+function sideClass(pair: ValuePair, side: Side): string {
+  if (pair.better === null) {
+    return "";
+  }
+  return ` class="${pair.better === side ? "value-pair-better" : "value-pair-worse"}"`;
 }
 
-export function pairMarkup(pair: ValuePairText): string {
-  return `<span class="value-pair"><span>${escapeHtml(pair.strategy)}</span><span>/</span><span>${escapeHtml(pair.dca)}</span></span>`;
+export function pairMarkup(pair: ValuePair): string {
+  return `<span class="value-pair"><span${sideClass(pair, "strategy")}>${escapeHtml(pair.strategy)}</span><span>/</span><span${sideClass(pair, "dca")}>${escapeHtml(pair.dca)}</span></span>`;
 }

@@ -6,6 +6,7 @@ import {
   SUMMARY_TITLE,
   histogramBars,
   kpis,
+  pairSideChars,
   summaryRows,
   type HistogramBar,
 } from "../strategy-simulation/summary";
@@ -82,9 +83,10 @@ function tableMarkup(response: StrategySimulationResponse): string {
       </tr>`,
     )
     .join("");
+  const pairChars = pairSideChars(summaryRows(response.summary).flatMap((row) => row.values));
   return `
     <div class="results-scroll">
-      <table class="results-table summary-table">
+      <table class="results-table summary-table" style="--pair-chars: ${pairChars}">
         <caption class="visually-hidden">Estadísticas de la distribución por métrica</caption>
         <thead><tr><th scope="col">Métrica</th>${head}</tr></thead>
         <tbody>${body}</tbody>

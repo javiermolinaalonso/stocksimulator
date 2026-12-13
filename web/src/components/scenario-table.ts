@@ -10,6 +10,7 @@ import {
   type ScenarioColumn,
   type SortState,
 } from "../strategy-simulation/scenarios";
+import { pairSideChars } from "../strategy-simulation/summary";
 
 type Scenario = StrategySimulationResponse["scenarios"][number];
 
@@ -27,13 +28,14 @@ const INDICATORS = { asc: "▲", desc: "▼" } as const;
 const ARIA_SORT = { asc: "ascending", desc: "descending" } as const;
 
 export function createScenarioTable(scenarios: readonly Scenario[]): ScenarioTable {
+  const pairChars = pairSideChars(scenarios.map((scenario) => scenarioRow(scenario).totalReturn));
   const element = document.createElement("section");
   element.className = "scenario-table";
   element.setAttribute("aria-labelledby", "scenario-table-title");
   element.innerHTML = `
     <h3 class="results-title" id="scenario-table-title">Escenarios</h3>
     <div class="scenario-scroll" data-role="scroll">
-      <table class="results-table scenario-grid" role="grid" aria-label="Escenarios simulados">
+      <table class="results-table scenario-grid" style="--pair-chars: ${pairChars}" role="grid" aria-label="Escenarios simulados">
         <thead><tr>${SCENARIO_COLUMNS.map(
           ({ id, label }) => `
           <th scope="col" data-column="${id}" aria-sort="none">

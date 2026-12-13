@@ -22,6 +22,8 @@
   --up: #26a69a;
   --down: #ef5350;
   --radius: 8px;
+  --pair-better-bg: rgba(38, 166, 154, 0.16);
+  --pair-worse-bg: rgba(239, 83, 80, 0.16);
   --shadow: none;
   --chart-bg: #0b1119;
   --chart-grid: rgba(148, 163, 184, 0.14);
@@ -58,6 +60,8 @@
   --up: #0f9d58;
   --down: #d93025;
   --radius: 16px;
+  --pair-better-bg: rgba(15, 157, 88, 0.14);
+  --pair-worse-bg: rgba(217, 48, 37, 0.14);
   --shadow: 0 20px 44px -30px rgba(15, 23, 42, 0.45);
   --chart-bg: #ffffff;
   --chart-grid: rgba(100, 116, 139, 0.16);
@@ -94,6 +98,8 @@
   --up: #34d399;
   --down: #fb7185;
   --radius: 22px;
+  --pair-better-bg: rgba(52, 211, 153, 0.16);
+  --pair-worse-bg: rgba(251, 113, 133, 0.16);
   --shadow: 0 34px 90px -50px rgba(139, 92, 246, 0.75);
   --chart-bg: rgba(10, 6, 20, 0.6);
   --chart-grid: rgba(196, 181, 253, 0.14);
@@ -1790,20 +1796,45 @@ body {
   border-bottom: 1px solid var(--border);
 }
 
+/* Mismo mínimo en las dos pistas para que el «/» no dependa del lado más largo. */
 .value-pair {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns:
+    minmax(calc(var(--pair-chars, 0) * 1ch + 0.5ch), 1fr) auto
+    minmax(calc(var(--pair-chars, 0) * 1ch + 0.5ch), 1fr);
   column-gap: 0.5ch;
   min-width: max-content;
   white-space: nowrap;
 }
 
-.value-pair > :first-child {
+.value-pair > :first-child,
+.value-pair > :last-child {
   justify-self: end;
 }
 
-.value-pair > :last-child {
-  justify-self: start;
+.value-pair-better,
+.value-pair-worse {
+  padding: 0 0.25ch;
+  border-radius: 3px;
+  color: var(--text);
+}
+
+.value-pair-better {
+  background: var(--pair-better-bg);
+}
+
+.value-pair-worse {
+  background: var(--pair-worse-bg);
+}
+
+.summary-table thead th:not(:first-child),
+.results-table.scenario-grid thead th {
+  text-align: center;
+}
+
+.sort-button::before {
+  content: "";
+  min-width: 1em;
 }
 
 .summary-table thead th {
@@ -1867,7 +1898,7 @@ body {
 .sort-button {
   display: flex;
   gap: 4px;
-  justify-content: flex-end;
+  justify-content: center;
   width: 100%;
   padding: 8px 10px;
   border: 0;
