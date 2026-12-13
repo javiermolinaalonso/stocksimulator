@@ -1810,12 +1810,12 @@ body {
 .value-pair > :first-child,
 .value-pair > :last-child {
   justify-self: end;
+  padding: 0 0.25ch;
+  border-radius: 3px;
 }
 
 .value-pair-better,
 .value-pair-worse {
-  padding: 0 0.25ch;
-  border-radius: 3px;
   color: var(--text);
 }
 
