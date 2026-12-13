@@ -1,7 +1,7 @@
 import type { StrategySimulationResponse } from "../api/client";
 import { formatPercent, formatPrice, trendClass } from "../format";
 import { formatMagnitude } from "../backtest/presentation";
-import type { ValuePair } from "./summary";
+import { betterSide, roundTwoDecimals, type ValuePair } from "./summary";
 
 type Scenario = StrategySimulationResponse["scenarios"][number];
 
@@ -83,6 +83,11 @@ export function scenarioRow(scenario: Scenario): ScenarioRow {
     totalReturn: {
       strategy: formatPercent(metrics.totalReturnPercent),
       dca: formatPercent(metrics.dcaReturnPercent),
+      better: betterSide(
+        roundTwoDecimals(metrics.totalReturnPercent),
+        roundTwoDecimals(metrics.dcaReturnPercent),
+        "higher",
+      ),
     },
     trades: String(metrics.tradeCount),
     winRate:
