@@ -19,6 +19,7 @@ import com.simulator.domain.strategy.IntegerParameter;
 import com.simulator.domain.strategy.PercentParameter;
 import com.simulator.domain.strategy.StrategyDescriptor;
 import com.simulator.domain.strategy.StrategyParameters;
+import com.simulator.support.TestMarketRegimes;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -35,9 +36,9 @@ class PriceModelMapperTest {
               new IntegerParameter("span", "Tramo", 10, 1, 30)));
 
   private static final AssetProfile FIRST =
-      new AssetProfile("first", "Primero", 0.1, 0.2, 0.03, 0.9, 0.1, 10);
+      new AssetProfile("first", "Primero", 0.1, 0.2, 0.03, 0.9, 0.1, 10, TestMarketRegimes.chain());
   private static final AssetProfile SECOND =
-      new AssetProfile("second", "Segundo", 0.2, 0.3, 0.04, 0.8, 0.2, 5);
+      new AssetProfile("second", "Segundo", 0.2, 0.3, 0.04, 0.8, 0.2, 5, TestMarketRegimes.chain());
   private static final AssetProfiles PROFILES = new AssetProfiles(List.of(FIRST, SECOND), SECOND);
 
   private record CustomModel() implements PriceModel {

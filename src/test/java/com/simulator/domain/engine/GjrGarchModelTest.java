@@ -12,6 +12,7 @@ import com.simulator.domain.strategy.DecimalParameter;
 import com.simulator.domain.strategy.InvalidStrategyParameterException;
 import com.simulator.domain.strategy.PercentParameter;
 import com.simulator.domain.strategy.StrategyParameters;
+import com.simulator.support.TestMarketRegimes;
 import com.simulator.support.TestSimulations;
 import java.util.Map;
 import java.util.stream.IntStream;
@@ -77,7 +78,8 @@ class GjrGarchModelTest {
   @Test
   void settings_from_a_profile_go_through_the_joint_validation() {
     AssetProfile unstable =
-        new AssetProfile("unstable", "Unstable", 0.08, 0.25, 0.10, 0.90, 0.10, 7);
+        new AssetProfile(
+            "unstable", "Unstable", 0.08, 0.25, 0.10, 0.90, 0.10, 7, TestMarketRegimes.chain());
 
     assertThatThrownBy(() -> model.settings(unstable))
         .isInstanceOfSatisfying(
