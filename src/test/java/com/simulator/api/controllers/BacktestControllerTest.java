@@ -521,7 +521,7 @@ class BacktestControllerTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"donchian-breakout"})
+  @ValueSource(strings = {"donchian-breakout", "buy-the-dip"})
   void same_strategy_request_returns_identical_body(String strategyId) throws Exception {
     String request = forStrategy(strategyId, "{}");
 
@@ -544,6 +544,45 @@ class BacktestControllerTest {
   void rejects_invalid_donchian_window(String parameter, String value, String detail)
       throws Exception {
     backtest(forStrategy("donchian-breakout", "{\"" + parameter + "\":\"" + value + "\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value(INVALID_PARAMETERS))
+        .andExpect(jsonPath("$.parameter").value(parameter))
+        .andExpect(jsonPath("$.detail").value(detail));
+  }
+
+  @Test
+  void runs_buy_the_dip_with_defaults() throws Exception {
+    String body =
+        bodyOf(
+            backtest(forStrategy("buy-the-dip", "{}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.strategyId").value("buy-the-dip"))
+                .andExpect(jsonPath("$.indicators.length()").value(1))
+                .andExpect(jsonPath("$.indicators[0].label").value("Máximo 252"))
+                .andExpect(jsonPath("$.indicators[0].values.length()").value(DAYS))
+                .andExpect(jsonPath("$.indicators[0].values[0]").isNumber()));
+
+    int tradeCount = JsonPath.read(body, "$.metrics.tradeCount");
+    List<Map<String, Object>> trades = JsonPath.read(body, "$.trades");
+    assertThat(tradeCount).isLessThanOrEqualTo(1);
+    assertThat(trades).hasSize(tradeCount);
+    assertThat(trades).allSatisfy(trade -> assertThat(trade).containsEntry("closedAtEnd", true));
+  }
+
+  @ParameterizedTest(name = "{0}={1}")
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "drawdown   | 0.009 | Debe estar entre 1 % y 90 %",
+        "drawdown   | 0.91  | Debe estar entre 1 % y 90 %",
+        "drawdown   | abc   | Debe ser un número",
+        "peakWindow | 19    | Debe estar entre 20 y 1260",
+        "peakWindow | 1261  | Debe estar entre 20 y 1260"
+      })
+  void rejects_invalid_buy_the_dip_parameter(String parameter, String value, String detail)
+      throws Exception {
+    backtest(forStrategy("buy-the-dip", "{\"" + parameter + "\":\"" + value + "\"}"))
         .andExpect(status().isBadRequest())
         .andExpect(content().contentTypeCompatibleWith(APPLICATION_PROBLEM_JSON))
         .andExpect(jsonPath("$.title").value(INVALID_PARAMETERS))

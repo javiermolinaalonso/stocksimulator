@@ -125,7 +125,7 @@ class StrategyControllerTest {
     mockMvc
         .perform(get("/api/v1/strategies"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.length()").value(2))
+        .andExpect(jsonPath("$.length()").value(3))
         .andExpect(jsonPath("$[0].id").value("ma-crossover"))
         .andExpect(jsonPath("$[1].id").value("donchian-breakout"))
         .andExpect(jsonPath("$[1].name").value("Ruptura de canal Donchian"))
@@ -146,6 +146,46 @@ class StrategyControllerTest {
         .andExpect(jsonPath(parameter + ".defaultValue").value(defaultValue))
         .andExpect(jsonPath(parameter + ".min").value(2))
         .andExpect(jsonPath(parameter + ".max").value(250))
+        .andExpect(jsonPath(parameter + ".options").isEmpty());
+  }
+
+  @Test
+  void lists_buy_the_dip_after_donchian_breakout() throws Exception {
+    mockMvc
+        .perform(get("/api/v1/strategies"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[1].id").value("donchian-breakout"))
+        .andExpect(jsonPath("$[2].id").value("buy-the-dip"))
+        .andExpect(jsonPath("$[2].name").value("Compra tras caídas"))
+        .andExpect(jsonPath("$[2].parameters.length()").value(2));
+  }
+
+  @ParameterizedTest(name = "{1}")
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "0 | drawdown   | Caída desde máximos           | PERCENT | 0.1 | 0.01 | 0.9",
+        "1 | peakWindow | Ventana de máximos (sesiones) | INTEGER | 252 | 20   | 1260"
+      })
+  void exposes_buy_the_dip_parameters(
+      int index,
+      String name,
+      String label,
+      String type,
+      String defaultValue,
+      double min,
+      double max)
+      throws Exception {
+    String parameter = "$[2].parameters[" + index + "]";
+    mockMvc
+        .perform(get("/api/v1/strategies"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(parameter + ".name").value(name))
+        .andExpect(jsonPath(parameter + ".label").value(label))
+        .andExpect(jsonPath(parameter + ".type").value(type))
+        .andExpect(jsonPath(parameter + ".defaultValue").value(defaultValue))
+        .andExpect(jsonPath(parameter + ".min").value(min))
+        .andExpect(jsonPath(parameter + ".max").value(max))
         .andExpect(jsonPath(parameter + ".options").isEmpty());
   }
 }
