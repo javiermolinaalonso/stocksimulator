@@ -1,5 +1,6 @@
 import type { StrategySimulationResponse } from "../api/client";
 import { escapeHtml, query } from "../dom";
+import { pairMarkup } from "./value-pair";
 import {
   INITIAL_SORT,
   SCENARIO_COLUMNS,
@@ -9,6 +10,7 @@ import {
   type ScenarioColumn,
   type SortState,
 } from "../strategy-simulation/scenarios";
+import { pairSideChars } from "../strategy-simulation/summary";
 
 type Scenario = StrategySimulationResponse["scenarios"][number];
 
@@ -26,13 +28,14 @@ const INDICATORS = { asc: "▲", desc: "▼" } as const;
 const ARIA_SORT = { asc: "ascending", desc: "descending" } as const;
 
 export function createScenarioTable(scenarios: readonly Scenario[]): ScenarioTable {
+  const pairChars = pairSideChars(scenarios.map((scenario) => scenarioRow(scenario).totalReturn));
   const element = document.createElement("section");
   element.className = "scenario-table";
   element.setAttribute("aria-labelledby", "scenario-table-title");
   element.innerHTML = `
     <h3 class="results-title" id="scenario-table-title">Escenarios</h3>
     <div class="scenario-scroll" data-role="scroll">
-      <table class="results-table scenario-grid" role="grid" aria-label="Escenarios simulados">
+      <table class="results-table scenario-grid" style="--pair-chars: ${pairChars}" role="grid" aria-label="Escenarios simulados">
         <thead><tr>${SCENARIO_COLUMNS.map(
           ({ id, label }) => `
           <th scope="col" data-column="${id}" aria-sort="none">
@@ -134,8 +137,10 @@ export function createScenarioTable(scenarios: readonly Scenario[]): ScenarioTab
       .map((scenario) => {
         const row = scenarioRow(scenario);
         const cells = SCENARIO_COLUMNS.map(({ id }) => {
-          const trend = id === "totalReturn" ? ` class="trend ${row.trend}"` : "";
-          return `<td${trend}>${escapeHtml(row[id])}</td>`;
+          if (id === "totalReturn") {
+            return `<td class="trend ${row.trend}">${pairMarkup(row[id])}</td>`;
+          }
+          return `<td>${escapeHtml(row[id])}</td>`;
         }).join("");
         return `<tr data-index="${scenario.index}" tabindex="-1" aria-selected="false">${cells}</tr>`;
       })

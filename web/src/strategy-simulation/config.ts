@@ -6,7 +6,7 @@ import {
 } from "../api/client";
 import { ASSET_DEFAULTS, type AssetDefaults, type AssetParameters } from "../asset/params";
 import { type BacktestFormValues, toBacktestRequest } from "../backtest/form";
-import { formatPrice } from "../format";
+import { formatMoney } from "../format";
 import { formatParameterValue } from "../parameters";
 
 const DEFAULT_SCENARIOS = 50;
@@ -51,8 +51,8 @@ export function configSummary(
     })),
     { label: "Estrategia", value: strategyName },
     { label: "Parámetros", value: Object.values(strategy.parameters ?? {}).join(" · ") },
-    { label: "Capital", value: formatPrice(strategy.initialCapital) },
-    { label: "Aportación mensual", value: formatPrice(strategy.monthlyContribution ?? 0) },
+    { label: "Capital", value: formatMoney(strategy.initialCapital) },
+    { label: "Aportación mensual", value: formatMoney(strategy.monthlyContribution ?? 0) },
     { label: "Comisión", value: `${strategy.commissionPercent} %` },
   ];
 }

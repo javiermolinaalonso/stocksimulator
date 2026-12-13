@@ -4,7 +4,7 @@ import type {
   StrategySimulationSummary,
 } from "../api/client";
 import { formatMagnitude } from "../backtest/presentation";
-import { formatPercent, formatPrice, trendClass } from "../format";
+import { formatMoney, formatPercent, trendClass } from "../format";
 
 export const SUMMARY_COLUMNS: readonly string[] = [
   "Media",
@@ -17,9 +17,20 @@ export const SUMMARY_COLUMNS: readonly string[] = [
 
 const NOT_AVAILABLE = "—";
 
+export const SUMMARY_TITLE = "Resumen por métrica (Estrategia / DCA)";
+
+export type Side = "strategy" | "dca";
+export type Orientation = "higher" | "lower" | "none";
+
+export interface ValuePair {
+  strategy: string;
+  dca: string;
+  better: Side | null;
+}
+
 export interface SummaryRow {
   label: string;
-  values: string[];
+  values: ValuePair[];
 }
 
 export interface Kpi {
@@ -37,6 +48,7 @@ export interface HistogramBar {
 }
 
 type Formatter = (value: number) => string;
+type Rounder = (value: number) => number;
 
 function statistics(distribution: DistributionDto): number[] {
   const { mean, median, p5, p95, worst, best } = distribution;
@@ -44,7 +56,7 @@ function statistics(distribution: DistributionDto): number[] {
 }
 
 function formatCount(value: number): string {
-  return Number.isInteger(value) ? String(value) : value.toFixed(2);
+  return String(Math.round(value));
 }
 
 function cells(distribution: DistributionDto | null, format: Formatter): string[] {
@@ -53,32 +65,87 @@ function cells(distribution: DistributionDto | null, format: Formatter): string[
     : statistics(distribution).map(format);
 }
 
+export function betterSide(
+  strategy: number | null,
+  dca: number | null,
+  orientation: Orientation,
+): Side | null {
+  if (strategy === null || dca === null || orientation === "none" || strategy === dca) {
+    return null;
+  }
+  const strategyWins = orientation === "higher" ? strategy > dca : strategy < dca;
+  return strategyWins ? "strategy" : "dca";
+}
+
+export function pairSideChars(values: readonly ValuePair[]): number {
+  return Math.max(0, ...values.map((pair) => Math.max(pair.strategy.length, pair.dca.length)));
+}
+
+// Se compara lo que se lee: el redondeo debe coincidir con el del texto mostrado.
+export const roundMoney: Rounder = (value) => Math.sign(value) * Math.round(Math.abs(value));
+export const roundTwoDecimals: Rounder = (value) => Number(value.toFixed(2));
+
 function pairRow(
   label: string,
   strategy: DistributionDto | null,
   dca: DistributionDto | null,
   format: Formatter,
+  orientation: Orientation,
+  round: Rounder = roundTwoDecimals,
 ): SummaryRow {
   const dcaCells = cells(dca, format);
+  const strategyValues = strategy === null ? [] : statistics(strategy);
+  const dcaValues = dca === null ? [] : statistics(dca);
   return {
-    label: `${label} (estrategia / DCA)`,
-    values: cells(strategy, format).map((value, index) => `${value} / ${dcaCells[index]}`),
+    label,
+    values: cells(strategy, format).map((value, index) => {
+      const left = strategyValues[index];
+      const right = dcaValues[index];
+      return {
+        strategy: value,
+        dca: dcaCells[index] ?? NOT_AVAILABLE,
+        better:
+          left === undefined || right === undefined
+            ? null
+            : betterSide(round(left), round(right), orientation),
+      };
+    }),
   };
 }
 
 export function summaryRows(summary: StrategySimulationSummary): SummaryRow[] {
   return [
-    pairRow("Rentabilidad", summary.totalReturnPercent, summary.dcaReturnPercent, formatPercent),
-    pairRow("Ganancia", summary.profit, summary.dcaProfit, formatPrice),
-    pairRow("Capital final", summary.finalCapital, summary.dcaFinalCapital, formatPrice),
+    pairRow(
+      "Rentabilidad",
+      summary.totalReturnPercent,
+      summary.dcaReturnPercent,
+      formatPercent,
+      "higher",
+    ),
+    pairRow("Ganancia", summary.profit, summary.dcaProfit, formatMoney, "higher", roundMoney),
+    pairRow(
+      "Capital final",
+      summary.finalCapital,
+      summary.dcaFinalCapital,
+      formatMoney,
+      "higher",
+      roundMoney,
+    ),
     pairRow(
       "Máximo drawdown",
       summary.maxDrawdownPercent,
       summary.dcaMaxDrawdownPercent,
       formatMagnitude,
+      "lower",
     ),
-    pairRow("Nº de operaciones", summary.tradeCount, summary.dcaTradeCount, formatCount),
-    pairRow("% ganadoras", summary.winRatePercent, summary.dcaWinRatePercent, formatMagnitude),
+    pairRow("Nº de operaciones", summary.tradeCount, summary.dcaTradeCount, formatCount, "none"),
+    pairRow(
+      "% ganadoras",
+      summary.winRatePercent,
+      summary.dcaWinRatePercent,
+      formatMagnitude,
+      "higher",
+    ),
   ];
 }
 

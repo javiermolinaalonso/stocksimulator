@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatDate,
+  formatMoney,
   formatPercent,
   formatPrice,
   formatShortDate,
@@ -14,6 +15,24 @@ describe("format", () => {
   it("formats prices with the Spanish locale", () => {
     expect(formatPrice(12345.6)).toBe("12.345,60");
     expect(formatPrice(9.5)).toBe("9,50");
+  });
+
+  it.each([
+    [13452, "$13.452"],
+    [-13452, "-$13.452"],
+    [28005.4, "$28.005"],
+    [9575, "$9575"],
+    [9.5, "$10"],
+    [2.5, "$3"],
+    [0.5, "$1"],
+    [-0.5, "-$1"],
+    [-145.7, "-$146"],
+    [-0.4, "$0"],
+    [0.4, "$0"],
+    [0, "$0"],
+    [-0, "$0"],
+  ])("formats %d as money %s", (value, expected) => {
+    expect(formatMoney(value)).toBe(expected);
   });
 
   it("formats percentages with a sign and two decimals", () => {

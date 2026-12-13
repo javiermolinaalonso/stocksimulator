@@ -1,6 +1,7 @@
 import type { Candle } from "../api/client";
 import {
   formatDate,
+  formatMoney,
   formatPercent,
   formatPrice,
   formatShortDate,
@@ -358,8 +359,10 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
     context.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
     context.textAlign = "left";
     context.textBaseline = "middle";
-    context.fillText(maxLabel, layout.left + layout.width + 8, top + 2);
-    context.fillText(minLabel, layout.left + layout.width + 8, top + height);
+    // "$100.000,00" a 10px roza los 64px útiles del eje: maxWidth comprime en vez de cortar.
+    const labelWidth = AXIS_WIDTH - 10;
+    context.fillText(maxLabel, layout.left + layout.width + 8, top + 2, labelWidth);
+    context.fillText(minLabel, layout.left + layout.width + 8, top + height, labelWidth);
   }
 
   function drawVolatility(layout: Layout, palette: Palette): void {
@@ -415,7 +418,7 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
     const top = layout.equityTop;
     const height = layout.equityHeight;
 
-    drawPanelFrame(layout, palette, top, height, formatPrice(domain.max), formatPrice(domain.min));
+    drawPanelFrame(layout, palette, top, height, formatMoney(domain.max), formatMoney(domain.min));
 
     context.save();
     context.beginPath();

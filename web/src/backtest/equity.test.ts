@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BacktestResponse } from "../api/client";
-import { formatPrice } from "../format";
+import { formatMoney } from "../format";
 import { equityAt, equityDomain, hasEquity, sliceEquity, type EquityCurve } from "./equity";
 import { metricGroups } from "./presentation";
 
@@ -35,9 +35,9 @@ describe("equityDomain", () => {
 describe("equityAt", () => {
   it("returns the three values of a session", () => {
     expect(equityAt(curve, 1)).toEqual([
-      { label: "Estrategia", value: formatPrice(1200) },
-      { label: "DCA", value: formatPrice(1100) },
-      { label: "Aportado", value: formatPrice(1000) },
+      { label: "Estrategia", value: formatMoney(1200) },
+      { label: "DCA", value: formatMoney(1100) },
+      { label: "Aportado", value: formatMoney(1000) },
     ]);
   });
 

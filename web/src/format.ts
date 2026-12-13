@@ -3,6 +3,10 @@ const priceFormatter = new Intl.NumberFormat("es-ES", {
   maximumFractionDigits: 2,
 });
 
+const wholeFormatter = new Intl.NumberFormat("es-ES", {
+  maximumFractionDigits: 0,
+});
+
 const compactFormatter = new Intl.NumberFormat("es-ES", {
   notation: "compact",
   maximumFractionDigits: 1,
@@ -23,6 +27,12 @@ const shortDateFormatter = new Intl.DateTimeFormat("es-ES", {
 
 export function formatPrice(value: number): string {
   return priceFormatter.format(value);
+}
+
+export function formatMoney(value: number): string {
+  const rounded = wholeFormatter.format(Math.abs(value));
+  const sign = value < 0 && rounded !== "0" ? "-" : "";
+  return `${sign}$${rounded}`;
 }
 
 export function formatPercent(value: number): string {

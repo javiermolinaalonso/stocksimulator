@@ -1,6 +1,7 @@
 import type { StrategySimulationResponse } from "../api/client";
 import { formatPercent, formatPrice, trendClass } from "../format";
 import { formatMagnitude } from "../backtest/presentation";
+import { betterSide, roundTwoDecimals, type ValuePair } from "./summary";
 
 type Scenario = StrategySimulationResponse["scenarios"][number];
 
@@ -12,7 +13,8 @@ export interface SortState {
   direction: "asc" | "desc";
 }
 
-export interface ScenarioRow extends Record<ScenarioColumn, string> {
+export interface ScenarioRow extends Record<Exclude<ScenarioColumn, "totalReturn">, string> {
+  totalReturn: ValuePair;
   trend: "up" | "down" | "flat";
 }
 
@@ -78,7 +80,15 @@ export function scenarioRow(scenario: Scenario): ScenarioRow {
     scenario: String(scenario.index + 1),
     seed: String(scenario.seed),
     finalPrice: formatPrice(scenario.finalPrice),
-    totalReturn: `${formatPercent(metrics.totalReturnPercent)} / ${formatPercent(metrics.dcaReturnPercent)}`,
+    totalReturn: {
+      strategy: formatPercent(metrics.totalReturnPercent),
+      dca: formatPercent(metrics.dcaReturnPercent),
+      better: betterSide(
+        roundTwoDecimals(metrics.totalReturnPercent),
+        roundTwoDecimals(metrics.dcaReturnPercent),
+        "higher",
+      ),
+    },
     trades: String(metrics.tradeCount),
     winRate:
       metrics.winRatePercent === null ? NOT_AVAILABLE : formatMagnitude(metrics.winRatePercent),

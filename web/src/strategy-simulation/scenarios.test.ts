@@ -291,7 +291,7 @@ describe("scenarioRow", () => {
       scenario: "3",
       seed: "44",
       finalPrice: "123,46",
-      totalReturn: "0.00 % / -3.00 %",
+      totalReturn: { strategy: "0.00 %", dca: "-3.00 %", better: "strategy" },
       trades: "0",
       winRate: "—",
       maxDrawdown: "0.00 %",
@@ -304,7 +304,7 @@ describe("scenarioRow", () => {
       scenario: "4",
       seed: "45",
       finalPrice: "90,00",
-      totalReturn: "+20.00 % / +1.00 %",
+      totalReturn: { strategy: "+20.00 %", dca: "+1.00 %", better: "strategy" },
       trades: "3",
       winRate: "100.00 %",
       maxDrawdown: "5.00 %",
@@ -313,7 +313,36 @@ describe("scenarioRow", () => {
   });
 
   it("shows the strategy return on the left and the DCA return on the right", () => {
-    expect(scenarioRow(FIXTURE[1] as Scenario).totalReturn).toBe("-5.00 % / +12.00 %");
+    expect(scenarioRow(FIXTURE[1] as Scenario).totalReturn).toEqual({
+      strategy: "-5.00 %",
+      dca: "+12.00 %",
+      better: "dca",
+    });
+  });
+
+  it.each([
+    [0, "strategy"],
+    [1, "dca"],
+    [2, "strategy"],
+    [3, "strategy"],
+  ] as const)("marks the better side of the return in scenario %i as %s", (index, better) => {
+    expect(scenarioRow(FIXTURE[index] as Scenario).totalReturn.better).toBe(better);
+  });
+
+  it("gives no better side when both returns are equal", () => {
+    const tied = withReturn(FIXTURE[0] as Scenario, 8);
+
+    expect(scenarioRow(tied).totalReturn.better).toBeNull();
+  });
+
+  it("gives no better side when both returns read the same at two decimals", () => {
+    const tied = withReturn(FIXTURE[0] as Scenario, 8.004);
+
+    expect(scenarioRow(tied).totalReturn).toEqual({
+      strategy: "+8.00 %",
+      dca: "+8.00 %",
+      better: null,
+    });
   });
 
   it("shows a zero win rate as a percentage, not as a dash", () => {
