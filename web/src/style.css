@@ -1827,12 +1827,11 @@ body {
   background: var(--pair-worse-bg);
 }
 
-.summary-table thead th:not(:first-child),
-.results-table.scenario-grid thead th {
+.summary-table thead th:not(:first-child) {
   text-align: center;
 }
 
-.sort-button::before {
+.scenario-grid th[data-column="totalReturn"] .sort-button::before {
   content: "";
   min-width: 1em;
 }
@@ -1898,7 +1897,7 @@ body {
 .sort-button {
   display: flex;
   gap: 4px;
-  justify-content: center;
+  justify-content: flex-end;
   width: 100%;
   padding: 8px 10px;
   border: 0;
@@ -1909,6 +1908,10 @@ body {
   text-transform: uppercase;
   letter-spacing: 0.08em;
   cursor: pointer;
+}
+
+.scenario-grid th[data-column="totalReturn"] .sort-button {
+  justify-content: center;
 }
 
 .sort-button:hover,
