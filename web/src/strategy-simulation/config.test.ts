@@ -171,7 +171,7 @@ describe("configSummary", () => {
       { label: "Volatilidad anual", value: "25.00 %" },
       { label: "Estrategia", value: "Cruce de medias" },
       { label: "Parámetros", value: "SMA · 7 · 21" },
-      { label: "Capital", value: "$10.000,00" },
+      { label: "Capital", value: "$10.000" },
       { label: "Aportación mensual", value: formatMoney(0) },
       { label: "Comisión", value: "0 %" },
     ]);
