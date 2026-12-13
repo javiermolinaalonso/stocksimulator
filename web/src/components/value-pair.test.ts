@@ -24,17 +24,15 @@ describe("pairMarkup", () => {
   });
 
   it("marks strategy as better and dca as worse", () => {
-    const [left, slash, right] = sides("strategy");
-    expect(left.cls).toBe("value-pair-better");
-    expect(slash.cls).toBe("");
-    expect(right.cls).toBe("value-pair-worse");
+    expect(sides("strategy").map((s) => s.cls)).toEqual([
+      "value-pair-better",
+      "",
+      "value-pair-worse",
+    ]);
   });
 
   it("marks dca as better and strategy as worse", () => {
-    const [left, slash, right] = sides("dca");
-    expect(left.cls).toBe("value-pair-worse");
-    expect(slash.cls).toBe("");
-    expect(right.cls).toBe("value-pair-better");
+    expect(sides("dca").map((s) => s.cls)).toEqual(["value-pair-worse", "", "value-pair-better"]);
   });
 
   it("adds no class when there is no better side", () => {
