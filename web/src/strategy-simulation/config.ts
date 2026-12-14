@@ -2,12 +2,13 @@ import {
   ApiError,
   type PriceModel,
   type PriceModelRequest,
+  type StrategyDescriptor,
   type StrategySimulationRequest,
 } from "../api/client";
 import { ASSET_DEFAULTS, type AssetDefaults, type AssetParameters } from "../asset/params";
 import { type BacktestFormValues, toBacktestRequest } from "../backtest/form";
 import { formatMoney } from "../format";
-import { formatParameterValue } from "../parameters";
+import { formatParameterValue, toDisplayValue } from "../parameters";
 
 const DEFAULT_SCENARIOS = 50;
 const GENERIC_ERROR = "No se pudo completar la simulación. Inténtalo de nuevo.";
@@ -22,24 +23,28 @@ export type SimulationConfig = Omit<StrategySimulationRequest, "seed">;
 export function toSimulationConfig(
   asset: AssetParameters,
   model: PriceModelRequest,
-  strategyId: string,
+  strategy: StrategyDescriptor,
   values: BacktestFormValues,
 ): SimulationConfig {
   // parseAssetParameters siempre rellena todos los campos; solo el tipo generado los marca opcionales.
   return {
     ...(asset as Required<AssetParameters>),
     model,
-    strategy: toBacktestRequest(strategyId, values),
+    strategy: toBacktestRequest(strategy, values),
   };
 }
 
 export function configSummary(
   request: SimulationConfig,
-  strategyName: string,
+  strategy: StrategyDescriptor,
   model: PriceModel,
   seed: number | null,
 ): { label: string; value: string }[] {
-  const { strategy } = request;
+  const requested = request.strategy;
+  const displayed = Object.entries(requested.parameters ?? {}).map(([name, value]) => {
+    const declared = strategy.parameters.find((parameter) => parameter.name === name);
+    return declared === undefined ? value : toDisplayValue(declared, value);
+  });
   return [
     { label: "Escenarios", value: String(request.paths) },
     { label: "Sesiones", value: String(request.days) },
@@ -49,11 +54,11 @@ export function configSummary(
       label: parameter.label,
       value: formatParameterValue(parameter, request.model.parameters?.[parameter.name] ?? ""),
     })),
-    { label: "Estrategia", value: strategyName },
-    { label: "Parámetros", value: Object.values(strategy.parameters ?? {}).join(" · ") },
-    { label: "Capital", value: formatMoney(strategy.initialCapital) },
-    { label: "Aportación mensual", value: formatMoney(strategy.monthlyContribution ?? 0) },
-    { label: "Comisión", value: `${strategy.commissionPercent} %` },
+    { label: "Estrategia", value: strategy.name },
+    { label: "Parámetros", value: displayed.join(" · ") },
+    { label: "Capital", value: formatMoney(requested.initialCapital) },
+    { label: "Aportación mensual", value: formatMoney(requested.monthlyContribution ?? 0) },
+    { label: "Comisión", value: `${requested.commissionPercent} %` },
   ];
 }
 

@@ -2,6 +2,7 @@ import type { BacktestRequest, StrategyDescriptor } from "../api/client";
 import {
   defaultDisplayValues,
   fieldErrorsFromProblem as parameterErrorsFromProblem,
+  toContractValue,
   validateParameter,
 } from "../parameters";
 
@@ -60,10 +61,18 @@ export function validateForm(strategy: StrategyDescriptor, values: BacktestFormV
   return errors;
 }
 
-export function toBacktestRequest(strategyId: string, values: BacktestFormValues): BacktestRequest {
+export function toBacktestRequest(
+  strategy: StrategyDescriptor,
+  values: BacktestFormValues,
+): BacktestRequest & { parameters: Record<string, string> } {
+  const parameters: Record<string, string> = {};
+  for (const [name, raw] of Object.entries(values.parameters)) {
+    const declared = strategy.parameters.find((parameter) => parameter.name === name);
+    parameters[name] = declared === undefined ? raw : toContractValue(declared, raw);
+  }
   return {
-    strategyId,
-    parameters: { ...values.parameters },
+    strategyId: strategy.id,
+    parameters,
     initialCapital: values.initialCapital,
     monthlyContribution: values.monthlyContribution,
     commissionPercent: values.commissionPercent,
