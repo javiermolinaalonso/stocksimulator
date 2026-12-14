@@ -4,7 +4,6 @@ import com.simulator.domain.model.PriceModelSettings;
 import com.simulator.domain.strategy.PercentParameter;
 import com.simulator.domain.strategy.StrategyDescriptor;
 import com.simulator.domain.strategy.StrategyParameters;
-import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
@@ -46,17 +45,12 @@ public final class GeometricBrownianMotionModel implements RegimeAwarePriceModel
   @Override
   public PriceProcess startPath(
       StrategyParameters parameters, MarketRegimeChain regimes, RandomProvider random) {
-    double annualDrift = parameters.decimal(ANNUAL_DRIFT);
-    double annualVolatility = parameters.decimal(ANNUAL_VOLATILITY);
-    Map<MarketRegime, PriceProcess> processes = new EnumMap<>(MarketRegime.class);
-    for (MarketRegime regime : MarketRegime.values()) {
-      processes.put(
-          regime,
-          new GeometricBrownianMotion(
-              regimes.regimeDrift(regime, annualDrift, annualVolatility),
-              regimes.regimeVolatility(regime, annualVolatility)));
-    }
-    return new RegimeSwitchingProcess(regimes, processes, random);
+    return RegimeSwitchingProcess.splitting(
+        regimes,
+        parameters.decimal(ANNUAL_DRIFT),
+        parameters.decimal(ANNUAL_VOLATILITY),
+        GeometricBrownianMotion::new,
+        random);
   }
 
   @Override

@@ -11,6 +11,11 @@ import java.util.Objects;
  */
 public final class RegimeSwitchingProcess implements PriceProcess {
 
+  @FunctionalInterface
+  interface RegimeLevels {
+    PriceProcess start(double annualDrift, double annualVolatility);
+  }
+
   private final MarketRegimeChain chain;
   private final Map<MarketRegime, PriceProcess> processes = new EnumMap<>(MarketRegime.class);
   private final RandomProvider random;
@@ -29,6 +34,23 @@ public final class RegimeSwitchingProcess implements PriceProcess {
       this.processes.put(regime, process);
     }
     current = chain.initial(random);
+  }
+
+  static RegimeSwitchingProcess splitting(
+      MarketRegimeChain chain,
+      double annualDrift,
+      double annualVolatility,
+      RegimeLevels levels,
+      RandomProvider random) {
+    Map<MarketRegime, PriceProcess> processes = new EnumMap<>(MarketRegime.class);
+    for (MarketRegime regime : MarketRegime.values()) {
+      processes.put(
+          regime,
+          levels.start(
+              chain.regimeDrift(regime, annualDrift, annualVolatility),
+              chain.regimeVolatility(regime, annualVolatility)));
+    }
+    return new RegimeSwitchingProcess(chain, processes, random);
   }
 
   MarketRegime regime() {
