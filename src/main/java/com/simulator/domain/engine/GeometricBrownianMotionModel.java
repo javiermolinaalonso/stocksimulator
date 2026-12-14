@@ -7,7 +7,7 @@ import com.simulator.domain.strategy.StrategyParameters;
 import java.util.List;
 import java.util.Map;
 
-public final class GeometricBrownianMotionModel implements PriceModel {
+public final class GeometricBrownianMotionModel implements RegimeAwarePriceModel {
 
   static final PercentParameter ANNUAL_DRIFT_PARAMETER =
       new PercentParameter(
@@ -38,6 +38,19 @@ public final class GeometricBrownianMotionModel implements PriceModel {
   public PriceProcess startPath(StrategyParameters parameters) {
     return new GeometricBrownianMotion(
         parameters.decimal(ANNUAL_DRIFT), parameters.decimal(ANNUAL_VOLATILITY));
+  }
+
+  // La deriva de cada régimen es la del precio: GeometricBrownianMotion resta la corrección de Itô
+  // −σ²/2 con la σ de ese mismo régimen, no con la del perfil.
+  @Override
+  public PriceProcess startPath(
+      StrategyParameters parameters, MarketRegimeChain regimes, RandomProvider random) {
+    return RegimeSwitchingProcess.splitting(
+        regimes,
+        parameters.decimal(ANNUAL_DRIFT),
+        parameters.decimal(ANNUAL_VOLATILITY),
+        GeometricBrownianMotion::new,
+        random);
   }
 
   @Override

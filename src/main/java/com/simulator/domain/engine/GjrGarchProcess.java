@@ -5,15 +5,33 @@ public final class GjrGarchProcess implements PriceProcess {
   private final GjrGarchParameters parameters;
   private final StudentTInnovation innovation;
   private final double dailyDrift;
-  private double variance;
-  private double sessionShock;
+  private final ConditionalVariance state;
 
   public GjrGarchProcess(GjrGarchParameters parameters) {
+    this(parameters, new ConditionalVariance(parameters.dailyLongRunVariance()));
+  }
+
+  private GjrGarchProcess(GjrGarchParameters parameters, ConditionalVariance state) {
     this.parameters = parameters;
     this.innovation = new StudentTInnovation(parameters.degreesOfFreedom());
     this.dailyDrift =
         parameters.annualDrift() / GeometricBrownianMotion.DEFAULT_TRADING_DAYS_PER_YEAR;
-    this.variance = parameters.dailyLongRunVariance();
+    this.state = state;
+  }
+
+  // La varianza se comparte para que el régimen module solo el nivel de largo plazo (ω) y la
+  // memoria siga siendo la del GARCH. No se reescala al cambiar de régimen: sumaría saltos de
+  // volatilidad y duplicaría la persistencia que ya aporta la cadena.
+  GjrGarchProcess withLevels(double annualDrift, double longRunVolatility) {
+    GjrGarchParameters levels =
+        new GjrGarchParameters(
+            annualDrift,
+            longRunVolatility,
+            parameters.alpha(),
+            parameters.beta(),
+            parameters.gamma(),
+            parameters.degreesOfFreedom());
+    return new GjrGarchProcess(levels, state);
   }
 
   // La varianza de la sesión es fija: se actualiza en endSession, no entre el gap y el intradía.
@@ -23,22 +41,34 @@ public final class GjrGarchProcess implements PriceProcess {
     if (!(dayFraction > 0) || dayFraction > 1) {
       throw new IllegalArgumentException("dayFraction must be in (0, 1]");
     }
-    double shock = Math.sqrt(variance * dayFraction) * innovation.next(random);
-    sessionShock += shock;
-    return dayFraction * (dailyDrift - 0.5 * variance) + shock;
+    double shock = Math.sqrt(state.variance * dayFraction) * innovation.next(random);
+    state.sessionShock += shock;
+    return dayFraction * (dailyDrift - 0.5 * state.variance) + shock;
   }
 
   @Override
   public double dailyLogVolatility() {
-    return Math.sqrt(variance);
+    return Math.sqrt(state.variance);
   }
 
   // El choque total del día (gap + intradía) es el ε_t de la recursión GJR; γ solo actúa si es < 0.
   @Override
   public void endSession() {
+    double sessionShock = state.sessionShock;
     double reaction = parameters.alpha() + (sessionShock < 0 ? parameters.gamma() : 0);
-    variance =
-        parameters.omega() + reaction * sessionShock * sessionShock + parameters.beta() * variance;
-    sessionShock = 0;
+    state.variance =
+        parameters.omega()
+            + reaction * sessionShock * sessionShock
+            + parameters.beta() * state.variance;
+    state.sessionShock = 0;
+  }
+
+  private static final class ConditionalVariance {
+    private double variance;
+    private double sessionShock;
+
+    private ConditionalVariance(double variance) {
+      this.variance = variance;
+    }
   }
 }

@@ -39,6 +39,14 @@ el panel «Configuración avanzada».
   distribución, memoria, apalancamiento y gaps y volumen. Con varios caminos se elige uno o la
   media de todos, y la elección se guarda en la URL. Con menos de cinco años de sesiones aparece
   un aviso de muestra corta, y las métricas que no se pueden calcular salen como «—».
+- **Regímenes de mercado:** cuando el modelo (Browniano o GJR-GARCH) usa los valores sin editar
+  de un tipo de activo (índice global, índice sectorial, gran o pequeña capitalización), el
+  precio alterna etapas ocultas (alcista tranquila, lateral y bajista volátil) que duran meses
+  según el tipo. No se ven ni se configuran, y reparten la deriva y la volatilidad del perfil sin
+  cambiar sus valores anuales. Con «Personalizado» (cualquier parámetro editado) no hay
+  regímenes. Una petición a la API sin `model` usa los valores de gran capitalización y los
+  lleva. Para esos perfiles, la misma semilla da velas (y métricas de estrategias) distintas a
+  las de versiones anteriores; en «Ver estadísticas» las colas son algo más gruesas.
 
 La esquina superior derecha permite cambiar entre tres diseños. La elección se guarda en
 `localStorage`:
