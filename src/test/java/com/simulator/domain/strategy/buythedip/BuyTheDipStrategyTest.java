@@ -20,6 +20,9 @@ import com.simulator.domain.strategy.StrategyParameters;
 import com.simulator.domain.strategy.StrategySignals;
 import com.simulator.support.ScriptedStrategy;
 import com.simulator.support.TestCandles;
+import com.simulator.support.TestSimulations;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -153,15 +156,44 @@ class BuyTheDipStrategyTest {
 
     BacktestResult result = run(candles);
 
-    assertThat(result.trades()).hasSize(1);
-    Trade trade = result.trades().get(0);
-    assertThat(trade.entryDate()).isEqualTo(candles.get(11).date());
-    assertThat(trade.entryPrice()).isEqualTo(80.0);
-    assertThat(trade.shares()).isEqualTo(37.5);
-    assertThat(trade.entryCapital()).isEqualTo(3000.0);
-    assertThat(trade.closedAtEnd()).isTrue();
+    // Cada compra es su propia operación: capital + abono de enero y, aparte, el de febrero.
+    assertThat(result.trades()).hasSize(2);
+    assertBuy(result.trades().get(0), candles.get(11), 25.0, 2000.0);
+    assertBuy(result.trades().get(1), candles.get(30), 12.5, 1000.0);
     assertThat(result.metrics().uninvestedCash()).isZero();
     assertThat(result.metrics().finalCapital()).isEqualTo(3000.0);
+  }
+
+  @Test
+  void a_monthly_contribution_makes_one_trade_per_purchase_after_a_long_wait() {
+    LocalDate dipStart = LocalDate.of(2027, 3, 20);
+    int sessions = (int) ChronoUnit.DAYS.between(TestSimulations.START, LocalDate.of(2027, 5, 11));
+    int first = (int) ChronoUnit.DAYS.between(TestSimulations.START, dipStart);
+    List<Candle> candles = dipFrom(first, sessions);
+    double[] peak = new double[sessions];
+    Arrays.fill(peak, 100.0);
+    calculator.fix(peak);
+
+    BacktestResult result =
+        new BacktestEngine()
+            .run(candles, strategy, parameters("0.1", "20"), new BacktestSettings(0, 0, 500));
+
+    // 15 aportaciones (enero de 2026 a marzo de 2027) esperan a la caída: la primera compra es de
+    // 7.500 y las de abril y mayo, de 500 cada una.
+    assertThat(result.trades()).hasSize(3);
+    assertBuy(result.trades().get(0), candles.get(first + 1), 93.75, 7500.0);
+    assertBuy(result.trades().get(1), candles.get(first + 12), 6.25, 500.0);
+    assertBuy(result.trades().get(2), candles.get(first + 42), 6.25, 500.0);
+    assertThat(result.metrics().uninvestedCash()).isZero();
+    assertThat(result.metrics().finalCapital()).isEqualTo(8500.0);
+  }
+
+  private static void assertBuy(Trade trade, Candle entry, double shares, double invested) {
+    assertThat(trade.entryDate()).isEqualTo(entry.date());
+    assertThat(trade.entryPrice()).isEqualTo(80.0);
+    assertThat(trade.shares()).isEqualTo(shares);
+    assertThat(trade.entryCapital()).isEqualTo(invested);
+    assertThat(trade.closedAtEnd()).isTrue();
   }
 
   @Test

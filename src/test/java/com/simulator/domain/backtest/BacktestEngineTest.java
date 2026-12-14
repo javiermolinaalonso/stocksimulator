@@ -356,17 +356,93 @@ class BacktestEngineTest {
   }
 
   @Test
-  void buy_with_an_open_position_tops_it_up() {
+  void buy_with_an_open_position_is_its_own_trade() {
     BacktestResult result = runMonthly(monthlyScript(0, 29), CAPITAL, 1000.0);
 
-    assertThat(result.trades()).hasSize(1);
-    Trade trade = result.trades().getFirst();
-    assertThat(trade.entryDate()).isEqualTo(MONTHLY.get(1).date());
-    assertThat(trade.shares()).isCloseTo(325.0, withinPercentage(REL_PERCENT));
-    assertThat(trade.entryCapital()).isCloseTo(3000.0, withinPercentage(REL_PERCENT));
-    assertThat(trade.entryPrice()).isCloseTo(3000.0 / 325.0, withinPercentage(REL_PERCENT));
-    assertThat(trade.exitCapital()).isCloseTo(2925.0, withinPercentage(REL_PERCENT));
-    assertThat(trade.closedAtEnd()).isTrue();
+    assertThat(result.trades()).hasSize(2);
+    // Efectivo acumulado de la sesión 1 (capital + abono de enero), no el de las dos compras.
+    assertMonthlyLot(result.trades().get(0), 1, 10.0, 200.0, 2000.0, 1800.0, true);
+    assertMonthlyLot(result.trades().get(1), 30, 8.0, 125.0, 1000.0, 1125.0, true);
+    assertThat(result.metrics().finalCapital()).isCloseTo(2925.0, withinPercentage(REL_PERCENT));
+    assertThat(result.metrics().tradeCount()).isEqualTo(2);
+    assertThat(result.metrics().winningTrades()).isEqualTo(1);
+  }
+
+  @Test
+  void sell_closes_every_lot_on_the_same_session() {
+    char[] signals = monthlyScript(0, 29).toCharArray();
+    signals[30] = 'S';
+
+    BacktestResult result = runMonthly(new String(signals), CAPITAL, 1000.0);
+
+    // La venta de la sesión 30 se ejecuta al open de la 31, a 8.
+    assertThat(result.trades()).hasSize(2);
+    assertLotExit(result.trades().get(0), 31, 8.0, 1600.0, false);
+    assertLotExit(result.trades().get(1), 31, 8.0, 1000.0, false);
+    assertThat(result.metrics().finalCapital()).isCloseTo(2600.0, withinPercentage(REL_PERCENT));
+    assertThat(result.metrics().uninvestedCash()).isCloseTo(2600.0, withinPercentage(REL_PERCENT));
+  }
+
+  private static void assertMonthlyLot(
+      Trade trade,
+      int entry,
+      double price,
+      double shares,
+      double invested,
+      double proceeds,
+      boolean closedAtEnd) {
+    assertThat(trade.entryDate()).isEqualTo(MONTHLY.get(entry).date());
+    assertThat(trade.entryPrice()).isEqualTo(price);
+    assertThat(trade.shares()).isCloseTo(shares, withinPercentage(REL_PERCENT));
+    assertThat(trade.entryCapital()).isCloseTo(invested, withinPercentage(REL_PERCENT));
+    assertLotExit(trade, 31, 9.0, proceeds, closedAtEnd);
+  }
+
+  private static void assertLotExit(
+      Trade trade, int exit, double price, double proceeds, boolean closedAtEnd) {
+    assertThat(trade.exitDate()).isEqualTo(MONTHLY.get(exit).date());
+    assertThat(trade.exitPrice()).isEqualTo(price);
+    assertThat(trade.exitCapital()).isCloseTo(proceeds, withinPercentage(REL_PERCENT));
+    assertThat(trade.closedAtEnd()).isEqualTo(closedAtEnd);
+  }
+
+  static Stream<List<Candle>> simulatedPaths() {
+    return TestCandles.simulated(3, 504).stream();
+  }
+
+  @ParameterizedTest
+  @MethodSource("simulatedPaths")
+  void entry_capitals_add_up_to_the_invested_cash(List<Candle> candles) {
+    char[] signals = new char[candles.size()];
+    Arrays.fill(signals, '.');
+    for (int i = 0; i < signals.length; i += 15) {
+      signals[i] = 'B';
+    }
+
+    BacktestResult result =
+        engine.run(
+            candles,
+            ScriptedStrategy.of(new String(signals)),
+            ScriptedStrategy.PARAMETERS,
+            new BacktestSettings(0.0, 0.1, 500.0));
+
+    List<Trade> trades = result.trades();
+    BacktestMetrics metrics = result.metrics();
+    assertThat(trades.size()).isGreaterThan(1);
+    for (int i = 1; i < trades.size(); i++) {
+      assertThat(trades.get(i).entryDate()).isAfter(trades.get(i - 1).entryDate());
+    }
+    assertThat(trades)
+        .allSatisfy(trade -> {
+          assertThat(trade.exitDate()).isEqualTo(candles.getLast().date());
+          assertThat(trade.closedAtEnd()).isTrue();
+        });
+    double invested = trades.stream().mapToDouble(Trade::entryCapital).sum();
+    assertThat(invested)
+        .isCloseTo(
+            metrics.contributedCapital() - metrics.uninvestedCash(), withinPercentage(REL_PERCENT));
+    assertThat(metrics.tradeCount()).isEqualTo(trades.size());
+    assertThat(metrics.winningTrades()).isEqualTo(trades.stream().filter(Trade::isWinner).count());
   }
 
   @Test

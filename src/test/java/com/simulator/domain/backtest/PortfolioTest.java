@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 import java.time.LocalDate;
-import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class PortfolioTest {
@@ -90,25 +89,78 @@ class PortfolioTest {
     assertThat(portfolio.trades().getFirst().entryPrice()).isEqualTo(12.0);
   }
 
-  @Test
-  void buy_with_an_open_position_tops_it_up() {
+  // Dos compras con la posición abierta: 1000 a 10 (100 acciones) y 500 a 8 (62.5 acciones).
+  private static Portfolio twoLots() {
     Portfolio portfolio = portfolio(1000, 0, 500);
     portfolio.buy(D1, 10);
     portfolio.deposit(500, 8);
-
     portfolio.buy(D2, 8);
+    return portfolio;
+  }
+
+  @Test
+  void buy_with_an_open_position_opens_a_new_lot() {
+    Portfolio portfolio = twoLots();
+    portfolio.buy(D3, 9);
+
     portfolio.closeAtEnd(D3, 9);
 
+    // La tercera compra no tiene efectivo y no abre lote.
+    assertThat(portfolio.trades()).hasSize(2);
+    assertLot(portfolio.trades().get(0), D1, 10.0, 100.0, 1000.0, D3, 9.0, 900.0, true);
+    assertLot(portfolio.trades().get(1), D2, 8.0, 62.5, 500.0, D3, 9.0, 562.5, true);
+  }
+
+  @Test
+  void sell_closes_every_open_lot_on_the_same_date() {
+    Portfolio portfolio = twoLots();
+
+    portfolio.sell(D3, 12);
+
+    assertThat(portfolio.trades()).hasSize(2);
+    assertLot(portfolio.trades().get(0), D1, 10.0, 100.0, 1000.0, D3, 12.0, 1200.0, false);
+    assertLot(portfolio.trades().get(1), D2, 8.0, 62.5, 500.0, D3, 12.0, 750.0, false);
+    assertThat(portfolio.cash()).isCloseTo(1950.0, within(TOLERANCE));
+    assertThat(portfolio.equity(5)).isCloseTo(1950.0, within(TOLERANCE));
+  }
+
+  @Test
+  void equity_marks_the_shares_of_every_open_lot() {
+    Portfolio portfolio = twoLots();
+
+    assertThat(portfolio.cash()).isEqualTo(0.0);
+    assertThat(portfolio.equity(9)).isCloseTo(162.5 * 9, within(TOLERANCE));
+  }
+
+  @Test
+  void the_first_lot_entry_capital_is_the_accumulated_cash() {
+    Portfolio portfolio = portfolio(1000, 0, 500);
+    portfolio.deposit(500, 10);
+
+    portfolio.buy(D1, 10);
+    portfolio.closeAtEnd(D2, 10);
+
     assertThat(portfolio.trades()).hasSize(1);
-    Trade trade = portfolio.trades().getFirst();
-    assertThat(trade.entryDate()).isEqualTo(D1);
-    assertThat(trade.shares()).isCloseTo(162.5, within(TOLERANCE));
-    assertThat(trade.entryCapital()).isCloseTo(1500.0, within(TOLERANCE));
-    // Media ponderada por acciones: 1500 / 162.5.
-    assertThat(trade.entryPrice()).isCloseTo(9.230769230769232, within(TOLERANCE));
-    assertThat(trade.exitCapital()).isCloseTo(1462.5, within(TOLERANCE));
-    assertThat(trade.exitDate()).isEqualTo(D3);
-    assertThat(trade.closedAtEnd()).isTrue();
+    assertThat(portfolio.trades().getFirst().entryCapital()).isEqualTo(1500.0);
+  }
+
+  @Test
+  void closing_several_lots_credits_the_proceeds_of_their_total_shares() {
+    BacktestSettings settings = new BacktestSettings(1000, 0.1, 700);
+    Portfolio portfolio = new Portfolio(settings);
+    portfolio.buy(D1, 10.3);
+    portfolio.deposit(700, 9.7);
+    portfolio.buy(D2, 9.7);
+    double total = settings.sharesBought(1000, 10.3) + settings.sharesBought(700, 9.7);
+
+    assertThat(portfolio.equity(11.1)).isEqualTo(total * 11.1);
+
+    portfolio.closeAtEnd(D3, 11.1);
+
+    // El efectivo acreditado es el del total de acciones, como la posición agregada de antes.
+    assertThat(portfolio.cash()).isEqualTo(settings.proceeds(total, 11.1));
+    double lotProceeds = portfolio.trades().stream().mapToDouble(Trade::exitCapital).sum();
+    assertThat(lotProceeds).isCloseTo(portfolio.cash(), within(TOLERANCE));
   }
 
   @Test
@@ -156,71 +208,81 @@ class PortfolioTest {
   }
 
   private static void assertLot(
-      Trade lot, LocalDate entry, double price, double shares, double invested, double proceeds) {
+      Trade lot,
+      LocalDate entry,
+      double price,
+      double shares,
+      double invested,
+      LocalDate exit,
+      double exitPrice,
+      double proceeds,
+      boolean closedAtEnd) {
     assertThat(lot.entryDate()).isEqualTo(entry);
     assertThat(lot.entryPrice()).isEqualTo(price);
-    assertThat(lot.exitDate()).isEqualTo(D3);
-    assertThat(lot.exitPrice()).isEqualTo(9.0);
+    assertThat(lot.exitDate()).isEqualTo(exit);
+    assertThat(lot.exitPrice()).isEqualTo(exitPrice);
     assertThat(lot.shares()).isCloseTo(shares, within(TOLERANCE));
     assertThat(lot.entryCapital()).isCloseTo(invested, within(TOLERANCE));
     assertThat(lot.exitCapital()).isCloseTo(proceeds, within(TOLERANCE));
-    assertThat(lot.closedAtEnd()).isTrue();
+    assertThat(lot.closedAtEnd()).isEqualTo(closedAtEnd);
   }
 
   @Test
-  void purchases_closed_at_list_one_lot_per_executed_buy() {
-    Portfolio portfolio = portfolio(1000, 0, 500);
-    portfolio.buy(D1, 10);
-    portfolio.deposit(500, 8);
-    portfolio.buy(D2, 8);
-    portfolio.buy(D3, 9);
-
-    List<Trade> lots = portfolio.purchasesClosedAt(D3, 9);
-
-    // Lote 1: 1000 / 10 = 100 acciones, valen 100 x 9 = 900. Lote 2: 500 / 8 = 62.5 acciones,
-    // valen 62.5 x 9 = 562.5. La tercera compra no tiene efectivo y no cuenta.
-    assertThat(lots).hasSize(2);
-    assertLot(lots.get(0), D1, 10.0, 100.0, 1000.0, 900.0);
-    assertLot(lots.get(1), D2, 8.0, 62.5, 500.0, 562.5);
-  }
-
-  @Test
-  void purchases_closed_at_charge_commission_on_both_sides() {
+  void each_lot_pays_commission_on_both_sides() {
     Portfolio portfolio = portfolio(1000, 1, 0);
     portfolio.buy(D1, 10);
 
-    List<Trade> lots = portfolio.purchasesClosedAt(D3, 9);
+    portfolio.closeAtEnd(D3, 9);
 
     // Acciones 1000 / (10 x 1.01); al cerrar a 9 se cobra otro 1 %: x 9 x 0.99.
     double shares = 1000.0 / 10.1;
-    assertThat(lots).hasSize(1);
-    assertLot(lots.getFirst(), D1, 10.0, shares, 1000.0, shares * 9.0 * 0.99);
+    assertThat(portfolio.trades()).hasSize(1);
+    assertLot(
+        portfolio.trades().getFirst(),
+        D1,
+        10.0,
+        shares,
+        1000.0,
+        D3,
+        9.0,
+        shares * 9.0 * 0.99,
+        true);
   }
 
   @Test
-  void purchases_closed_at_is_empty_without_buys() {
+  void closing_without_lots_records_no_trade() {
     Portfolio portfolio = portfolio(0, 0, 100);
 
-    assertThat(portfolio.purchasesClosedAt(D3, 9)).isEmpty();
-
+    portfolio.sell(D2, 9);
     portfolio.buy(D1, 10);
+    portfolio.closeAtEnd(D3, 9);
 
-    assertThat(portfolio.purchasesClosedAt(D3, 9)).isEmpty();
+    assertThat(portfolio.trades()).isEmpty();
+    assertThat(portfolio.cash()).isEqualTo(0.0);
   }
 
   @Test
-  void purchases_record_every_buy_even_after_a_sell() {
+  void trades_keep_every_lot_across_positions() {
     Portfolio portfolio = portfolio(1000, 0, 0);
     portfolio.buy(D1, 10);
     portfolio.sell(D2, 12);
     portfolio.buy(D3, 11);
 
-    List<Trade> lots = portfolio.purchasesClosedAt(D3, 9);
+    portfolio.closeAtEnd(D3, 9);
 
-    // Capital 1000 → 100 acciones a 10; vendidas a 12 dan 1200 → 1200 / 11 acciones a 11.
-    assertThat(lots).hasSize(2);
-    assertLot(lots.get(0), D1, 10.0, 100.0, 1000.0, 900.0);
-    assertLot(lots.get(1), D3, 11.0, 1200.0 / 11.0, 1200.0, 1200.0 / 11.0 * 9.0);
+    // 1000 → 100 acciones a 10, vendidas a 12 dan 1200 → 1200 / 11 acciones a 11.
+    assertThat(portfolio.trades()).hasSize(2);
+    assertLot(portfolio.trades().get(0), D1, 10.0, 100.0, 1000.0, D2, 12.0, 1200.0, false);
+    assertLot(
+        portfolio.trades().get(1),
+        D3,
+        11.0,
+        1200.0 / 11.0,
+        1200.0,
+        D3,
+        9.0,
+        1200.0 / 11.0 * 9.0,
+        true);
   }
 
   @Test
