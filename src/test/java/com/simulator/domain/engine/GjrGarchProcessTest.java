@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.within;
 import com.simulator.support.FixedRandom;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class GjrGarchProcessTest {
@@ -20,6 +21,10 @@ class GjrGarchProcessTest {
   private static final double DAYS = 252;
   private static final double LONG_RUN_VARIANCE = 0.25 * 0.25 / DAYS;
   private static final double OMEGA = LONG_RUN_VARIANCE * (1 - ALPHA - BETA - GAMMA / 2);
+  private static final double REGIME_DRIFT = -0.22;
+  private static final double REGIME_VOLATILITY = 0.45;
+  private static final double REGIME_VARIANCE = REGIME_VOLATILITY * REGIME_VOLATILITY / DAYS;
+  private static final double REGIME_OMEGA = REGIME_VARIANCE * (1 - ALPHA - BETA - GAMMA / 2);
   private static final double F1 = SimulationEngine.OVERNIGHT_FRACTION;
   private static final double F2 = SimulationEngine.INTRADAY_FRACTION;
   // 0,75 y 0 dan u = v = 0,5 en el método polar (w = 0,5, aceptado); con 0,25 sale el opuesto.
@@ -50,6 +55,111 @@ class GjrGarchProcessTest {
     process.logReturn(F1, random);
     process.logReturn(F2, random);
     process.endSession();
+  }
+
+  // Literales obtenidos con el código previo a withLevels (commit a388d11), semilla 42.
+  @Test
+  void explicit_path_is_pinned_bit_by_bit() {
+    double[][] expected = {
+      {0.015748519708717802, 0.010628278199519574, 0.006639366975050223},
+      {0.015580468739812805, 7.243185899338591E-4, 0.001178594594361045},
+      {0.014956175429863794, -0.011764565056455971, 0.025415502825639938},
+      {0.01469027533060321, -0.0012140932688933987, 8.55810148166111E-4},
+      {0.01413731906380947, 0.00809814785434502, -0.024800973461571306}
+    };
+    GjrGarchProcess process = process(GAMMA);
+    RandomProvider random = new SeededRandomProvider(42);
+
+    for (double[] day : expected) {
+      assertThat(process.dailyLogVolatility()).isEqualTo(day[0]);
+      assertThat(process.logReturn(F1, random)).isEqualTo(day[1]);
+      assertThat(process.logReturn(F2, random)).isEqualTo(day[2]);
+      process.endSession();
+    }
+  }
+
+  @Test
+  void a_regime_process_starts_at_the_shared_variance() {
+    GjrGarchProcess base = process(GAMMA);
+    GjrGarchProcess bear = base.withLevels(REGIME_DRIFT, REGIME_VOLATILITY);
+
+    assertThat(bear.dailyLogVolatility()).isEqualTo(base.dailyLogVolatility());
+    assertThat(bear.dailyLogVolatility()).isCloseTo(0.25 / Math.sqrt(DAYS), within(1e-15));
+  }
+
+  @Test
+  void a_regime_process_uses_its_own_drift_with_the_shared_variance() {
+    GjrGarchProcess bear = process(GAMMA).withLevels(REGIME_DRIFT, REGIME_VOLATILITY);
+    double expected =
+        F1 * (REGIME_DRIFT / DAYS - LONG_RUN_VARIANCE / 2)
+            + Math.sqrt(LONG_RUN_VARIANCE * F1) * Z_POSITIVE;
+
+    assertThat(bear.logReturn(F1, positive())).isCloseTo(expected, within(1e-15));
+  }
+
+  @Test
+  void a_regime_session_updates_the_shared_variance_with_its_own_omega() {
+    GjrGarchProcess base = process(GAMMA);
+    GjrGarchProcess bear = base.withLevels(REGIME_DRIFT, REGIME_VOLATILITY);
+    session(bear, negative());
+
+    double e = shock(-Z_POSITIVE);
+    double expected = REGIME_OMEGA + (ALPHA + GAMMA) * e * e + BETA * LONG_RUN_VARIANCE;
+    assertThat(variance(bear)).isCloseTo(expected, within(expected * 1e-12));
+    assertThat(base.dailyLogVolatility()).isEqualTo(bear.dailyLogVolatility());
+  }
+
+  @Test
+  void switching_regime_keeps_the_conditional_variance() {
+    GjrGarchProcess base = process(GAMMA);
+    GjrGarchProcess bear = base.withLevels(REGIME_DRIFT, REGIME_VOLATILITY);
+    session(base, positive());
+
+    assertThat(bear.dailyLogVolatility()).isEqualTo(base.dailyLogVolatility());
+
+    double previous = variance(bear);
+    bear.endSession();
+    double expected = REGIME_OMEGA + BETA * previous;
+    assertThat(variance(bear)).isCloseTo(expected, within(expected * 1e-12));
+
+    for (int i = 0; i < 2000; i++) {
+      bear.endSession();
+    }
+    double limit = REGIME_OMEGA / (1 - BETA);
+    assertThat(variance(bear)).isCloseTo(limit, within(limit * 1e-9));
+  }
+
+  @Test
+  void regime_processes_share_the_session_shock() {
+    GjrGarchProcess base = process(GAMMA);
+    GjrGarchProcess bear = base.withLevels(REGIME_DRIFT, REGIME_VOLATILITY);
+
+    base.logReturn(F1, positive());
+    bear.logReturn(F2, positive());
+    bear.endSession();
+
+    double e = shock(Z_POSITIVE);
+    double afterShock = REGIME_OMEGA + ALPHA * e * e + BETA * LONG_RUN_VARIANCE;
+    assertThat(variance(bear)).isCloseTo(afterShock, within(afterShock * 1e-12));
+
+    double previous = variance(bear);
+    base.endSession();
+    double expected = OMEGA + BETA * previous;
+    assertThat(variance(base)).isCloseTo(expected, within(expected * 1e-12));
+  }
+
+  @Test
+  void same_levels_repeat_the_path_bit_by_bit() {
+    assertSamePath(process(GAMMA).withLevels(DRIFT, 0.25), process(GAMMA));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"0.08, 0", "NaN, 0.25"})
+  void rejects_invalid_regime_levels(double drift, double volatility) {
+    GjrGarchProcess base = process(GAMMA);
+
+    assertThatThrownBy(() -> base.withLevels(drift, volatility))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
@@ -172,8 +282,10 @@ class GjrGarchProcessTest {
 
   @Test
   void same_seed_gives_the_same_path() {
-    GjrGarchProcess first = process(GAMMA);
-    GjrGarchProcess second = process(GAMMA);
+    assertSamePath(process(GAMMA), process(GAMMA));
+  }
+
+  private static void assertSamePath(GjrGarchProcess first, GjrGarchProcess second) {
     RandomProvider randomFirst = new SeededRandomProvider(42);
     RandomProvider randomSecond = new SeededRandomProvider(42);
 
