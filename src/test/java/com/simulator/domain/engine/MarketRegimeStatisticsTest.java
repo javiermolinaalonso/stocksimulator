@@ -31,12 +31,7 @@ class MarketRegimeStatisticsTest {
     }
   }
 
-  private record Walk(
-      long[] sessionsIn,
-      long[] completedSessionsIn,
-      long[] exits,
-      int pathsVisitingAll,
-      int pathsCrossing) {}
+  private record Walk(long[] sessionsIn, long[] exits, int pathsVisitingAll, int pathsCrossing) {}
 
   private static final Map<String, Walk> WALKS = new HashMap<>();
 
@@ -54,28 +49,24 @@ class MarketRegimeStatisticsTest {
     return new RegimeSwitchingProcess(chain, processes, new SeededRandomProvider(seed));
   }
 
-  // La última racha de cada camino queda cortada por el final del camino: sin salida observada,
-  // sumar sus sesiones sesgaría la duración media al alza (hasta ~10 % en el régimen más largo).
+  // Todas las sesiones en el régimen entre las salidas observadas es el estimador de máxima
+  // verosimilitud de la duración geométrica con censura por el final del camino; descartar la
+  // última racha de cada camino sesgaría la duración a la baja.
   private static Walk walk(MarketRegimeChain chain) {
     long[] sessionsIn = new long[REGIMES.length];
-    long[] completedSessionsIn = new long[REGIMES.length];
     long[] exits = new long[REGIMES.length];
     int visitingAll = 0;
     int crossing = 0;
     for (int path = 0; path < PATHS; path++) {
       RegimeSwitchingProcess process = process(chain, BASE_SEED + path);
       boolean[] visited = new boolean[REGIMES.length];
-      MarketRegime runRegime = process.regime();
-      int runLength = 0;
+      MarketRegime previous = process.regime();
       for (int session = 0; session < SESSIONS; session++) {
         MarketRegime current = process.regime();
-        if (current != runRegime) {
-          completedSessionsIn[runRegime.ordinal()] += runLength;
-          exits[runRegime.ordinal()]++;
-          runRegime = current;
-          runLength = 0;
+        if (current != previous) {
+          exits[previous.ordinal()]++;
+          previous = current;
         }
-        runLength++;
         sessionsIn[current.ordinal()]++;
         visited[current.ordinal()] = true;
         process.endSession();
@@ -87,7 +78,7 @@ class MarketRegimeStatisticsTest {
       visitingAll += count == REGIMES.length ? 1 : 0;
       crossing += count >= 2 ? 1 : 0;
     }
-    return new Walk(sessionsIn, completedSessionsIn, exits, visitingAll, crossing);
+    return new Walk(sessionsIn, exits, visitingAll, crossing);
   }
 
   static Stream<AssetProfile> profiles() {
@@ -105,7 +96,7 @@ class MarketRegimeStatisticsTest {
       double configured = chain.meanDuration(regime);
       double expectedExits = TOTAL_SESSIONS * chain.stationaryProbability(regime) / configured;
       double tolerance = Z / Math.sqrt(expectedExits);
-      double measured = (double) walk.completedSessionsIn()[i] / walk.exits()[i];
+      double measured = (double) walk.sessionsIn()[i] / walk.exits()[i];
 
       assertThat(measured / configured - 1)
           .as("relative error of the mean duration of %s in %s", regime, profile.id())
