@@ -47,9 +47,9 @@ class GeometricBrownianMotionModelTest {
   }
 
   @Test
-  void brownian_motion_admits_regimes_and_gjr_garch_does_not_yet() {
+  void brownian_motion_and_gjr_garch_admit_regimes() {
     assertThat(model).isInstanceOf(RegimeAwarePriceModel.class);
-    assertThat(new GjrGarchModel()).isNotInstanceOf(RegimeAwarePriceModel.class);
+    assertThat(new GjrGarchModel()).isInstanceOf(RegimeAwarePriceModel.class);
   }
 
   @ParameterizedTest(name = "u = {0} starts in {1}")

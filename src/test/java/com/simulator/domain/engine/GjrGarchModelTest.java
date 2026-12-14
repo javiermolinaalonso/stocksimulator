@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
+import static org.assertj.core.api.Assertions.withinPercentage;
 
 import com.simulator.domain.model.PriceModelSettings;
 import com.simulator.domain.model.SimulationConfig;
@@ -12,6 +13,8 @@ import com.simulator.domain.strategy.DecimalParameter;
 import com.simulator.domain.strategy.InvalidStrategyParameterException;
 import com.simulator.domain.strategy.PercentParameter;
 import com.simulator.domain.strategy.StrategyParameters;
+import com.simulator.support.FixedRandom;
+import com.simulator.support.SequenceRandom;
 import com.simulator.support.TestMarketRegimes;
 import com.simulator.support.TestSimulations;
 import java.util.Map;
@@ -20,6 +23,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 class GjrGarchModelTest {
@@ -159,6 +163,66 @@ class GjrGarchModelTest {
     assertThat(model.startPath(resolve(Map.of())).dailyLogVolatility())
         .isCloseTo(
             0.25 / Math.sqrt(GeometricBrownianMotion.DEFAULT_TRADING_DAYS_PER_YEAR), within(1e-12));
+  }
+
+  private static final double H0 = 0.25 * 0.25 / 252;
+  private static final double PERSISTENCE = 0.05 + 0.88 + 0.06 / 2;
+  private static final double F1 = 0.4;
+  private static final double F2 = 0.6;
+  private static final double Z = new StudentTInnovation(7).next(new FixedRandom(0.75, 0));
+
+  // Con 0,5 la transición mantiene el régimen de cada fila; 0,75 dos veces da z = Z (positivo).
+  private static RandomProvider scripted(double regimeUniform) {
+    return new SequenceRandom(regimeUniform, 0.75, 0.75, 0.75, 0.75, 0.5);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"0.3, CALM_BULL", "0.7, SIDEWAYS", "0.95, VOLATILE_BEAR"})
+  void a_regime_path_starts_at_the_profile_variance_with_the_drift_of_its_regime(
+      double u, MarketRegime regime) {
+    MarketRegimeChain chain = TestMarketRegimes.chain();
+    RandomProvider random = scripted(u);
+    PriceProcess path = model.startPath(resolve(Map.of()), chain, random);
+    double drift = chain.regimeDrift(regime, 0.08, 0.25) / 252;
+
+    assertThat(path.dailyLogVolatility()).isCloseTo(Math.sqrt(H0), within(1e-15));
+    assertThat(path.logReturn(F1, random))
+        .isCloseTo(F1 * (drift - H0 / 2) + Math.sqrt(H0 * F1) * Z, within(1e-15));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"0.3, CALM_BULL", "0.7, SIDEWAYS", "0.95, VOLATILE_BEAR"})
+  void a_regime_session_moves_the_variance_with_the_omega_of_its_regime(
+      double u, MarketRegime regime) {
+    MarketRegimeChain chain = TestMarketRegimes.chain();
+    RandomProvider random = scripted(u);
+    PriceProcess path = model.startPath(resolve(Map.of()), chain, random);
+    double shock = Math.sqrt(H0) * (Math.sqrt(F1) + Math.sqrt(F2)) * Z;
+    double omega = Math.pow(chain.regimeVolatility(regime, 0.25), 2) / 252 * (1 - PERSISTENCE);
+
+    path.logReturn(F1, random);
+    path.logReturn(F2, random);
+    path.endSession();
+
+    double expected = omega + 0.05 * shock * shock + 0.88 * H0;
+    assertThat(Math.pow(path.dailyLogVolatility(), 2)).isCloseTo(expected, withinPercentage(1e-10));
+  }
+
+  @Test
+  void each_regime_path_has_its_own_variance() {
+    StrategyParameters parameters = resolve(Map.of());
+    MarketRegimeChain chain = TestMarketRegimes.chain();
+    RandomProvider random = new SeededRandomProvider(1);
+    PriceProcess first = model.startPath(parameters, chain, random);
+    PriceProcess second = model.startPath(parameters, chain, random);
+    double before = second.dailyLogVolatility();
+
+    first.logReturn(1.0, random);
+    first.endSession();
+
+    assertThat(first).isNotSameAs(second);
+    assertThat(second.dailyLogVolatility()).isEqualTo(before);
+    assertThat(first.dailyLogVolatility()).isNotEqualTo(before);
   }
 
   @Test

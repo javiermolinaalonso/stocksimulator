@@ -8,11 +8,13 @@ import com.simulator.domain.strategy.InvalidStrategyParameterException;
 import com.simulator.domain.strategy.PercentParameter;
 import com.simulator.domain.strategy.StrategyDescriptor;
 import com.simulator.domain.strategy.StrategyParameters;
+import com.simulator.support.StatefulPriceModel;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class PriceModelsTest {
 
@@ -63,7 +65,8 @@ class PriceModelsTest {
   void gjr_garch_settings_without_parameters_hold_the_six_defaults() {
     PriceModelSettings settings = models.settings("gjr-garch-t", Map.of());
 
-    assertThat(settings).isEqualTo(new PriceModelSettings("gjr-garch-t", GJR_GARCH_DEFAULTS));
+    assertThat(settings)
+        .isEqualTo(new PriceModelSettings("gjr-garch-t", GJR_GARCH_DEFAULTS, "large-cap"));
     assertThat(models.referenceAnnualVolatility(settings)).isEqualTo(0.25);
   }
 
@@ -137,9 +140,33 @@ class PriceModelsTest {
     assertThat(models.defaultSettings().assetProfile()).contains("large-cap");
   }
 
+  static List<AssetProfile> profiles() {
+    return AssetProfiles.standard().all();
+  }
+
+  @ParameterizedTest
+  @MethodSource("profiles")
+  void gjr_garch_settings_equal_to_a_profile_carry_that_profile(AssetProfile profile) {
+    Map<String, String> parameters = new GjrGarchModel().settings(profile).parameters();
+
+    assertThat(models.settings("gjr-garch-t", parameters).assetProfile()).contains(profile.id());
+  }
+
   @Test
-  void gjr_garch_settings_never_carry_a_profile_yet() {
-    assertThat(models.settings("gjr-garch-t", Map.of()).assetProfile()).isEmpty();
+  void edited_gjr_garch_settings_carry_no_profile() {
+    PriceModelSettings settings = models.settings("gjr-garch-t", Map.of("beta", "0.87"));
+
+    assertThat(settings.assetProfile()).isEmpty();
+    assertThat(models.marketRegimes(settings)).isEmpty();
+  }
+
+  @Test
+  void market_regimes_of_gjr_garch_profile_settings_are_its_chain() {
+    PriceModelSettings settings =
+        models.settings(
+            "gjr-garch-t", new GjrGarchModel().settings(AssetProfiles.SMALL_CAP).parameters());
+
+    assertThat(models.marketRegimes(settings)).containsSame(AssetProfiles.SMALL_CAP.regimes());
   }
 
   @Test
@@ -177,10 +204,12 @@ class PriceModelsTest {
 
   @Test
   void rejects_market_regimes_for_a_model_without_regimes() {
+    PriceModels withoutRegimes =
+        new PriceModels(List.of(new StatefulPriceModel()), AssetProfiles.standard().all());
     PriceModelSettings settings =
-        new PriceModelSettings("gjr-garch-t", GJR_GARCH_DEFAULTS, "large-cap");
+        new PriceModelSettings(StatefulPriceModel.ID, Map.of(), "large-cap");
 
-    assertThatThrownBy(() -> models.marketRegimes(settings))
+    assertThatThrownBy(() -> withoutRegimes.marketRegimes(settings))
         .isInstanceOf(IllegalArgumentException.class);
   }
 

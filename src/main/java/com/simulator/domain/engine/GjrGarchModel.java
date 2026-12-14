@@ -9,7 +9,7 @@ import com.simulator.domain.strategy.StrategyParameters;
 import java.util.List;
 import java.util.Map;
 
-public final class GjrGarchModel implements PriceModel {
+public final class GjrGarchModel implements RegimeAwarePriceModel {
 
   private static final String LONG_RUN_VOLATILITY = "longRunVolatility";
   private static final String ALPHA = "alpha";
@@ -52,6 +52,20 @@ public final class GjrGarchModel implements PriceModel {
     return new GjrGarchProcess(parametersOf(parameters));
   }
 
+  // El proceso base solo aporta el estado inicial (varianza del perfil, no la del régimen de
+  // partida): los de régimen lo comparten y cada uno aporta su ω.
+  @Override
+  public PriceProcess startPath(
+      StrategyParameters parameters, MarketRegimeChain regimes, RandomProvider random) {
+    GjrGarchProcess profile = new GjrGarchProcess(parametersOf(parameters));
+    return RegimeSwitchingProcess.splitting(
+        regimes,
+        parameters.decimal(GeometricBrownianMotionModel.ANNUAL_DRIFT_PARAMETER.name()),
+        parameters.decimal(LONG_RUN_VOLATILITY),
+        profile::withLevels,
+        random);
+  }
+
   @Override
   public double referenceAnnualVolatility(StrategyParameters parameters) {
     return parameters.decimal(LONG_RUN_VOLATILITY);
@@ -88,7 +102,7 @@ public final class GjrGarchModel implements PriceModel {
       throw new InvalidStrategyParameterException(DEGREES_OF_FREEDOM, "Debe ser mayor que 2");
     }
     requireStationary(resolved);
-    return PriceModel.super.settings(raw);
+    return RegimeAwarePriceModel.super.settings(raw);
   }
 
   // GjrGarchParameters es la única fuente de la fórmula de persistencia: tras los controles
