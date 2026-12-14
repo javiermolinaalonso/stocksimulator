@@ -73,7 +73,7 @@ public final class BacktestEngine {
     // El DCA invierte todo en cada compra, así que no le queda efectivo sin invertir.
     AccountHistory dcaHistory =
         new AccountHistory(dcaUnitValues, dca.equity(lastClose), dca.contributed(), 0.0);
-    List<Trade> dcaPurchases = dca.purchasesClosedAt(candles.getLast().date(), lastClose);
+    List<Trade> dcaPurchases = dca.trades();
     return new BacktestResult(
         trades,
         BacktestMetricsCalculator.calculate(

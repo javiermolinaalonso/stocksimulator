@@ -63,6 +63,74 @@ describe("tradeMarkers", () => {
     ]);
   });
 
+  it("leaves a single sell marker when several trades exit in the same session", () => {
+    const trades = [
+      trade("2024-01-02", "2024-01-08"),
+      trade("2024-01-04", "2024-01-08"),
+      trade("2024-01-06", "2024-01-08"),
+    ];
+
+    expect(tradeMarkers(candles, trades)).toEqual([
+      { index: 1, kind: "buy" },
+      { index: 7, kind: "sell" },
+      { index: 3, kind: "buy" },
+      { index: 5, kind: "buy" },
+    ]);
+  });
+
+  it("keeps one sell marker per exit session when the exit dates differ", () => {
+    const trades = [
+      trade("2024-01-01", "2024-01-05"),
+      trade("2024-01-02", "2024-01-05"),
+      trade("2024-01-03", "2024-01-07"),
+    ];
+
+    const sells = tradeMarkers(candles, trades).filter((marker) => marker.kind === "sell");
+
+    expect(sells).toEqual([
+      { index: 4, kind: "sell" },
+      { index: 6, kind: "sell" },
+    ]);
+  });
+
+  it("keeps one buy marker per purchase on its own session", () => {
+    const trades = [
+      trade("2024-01-02", "2024-01-10", true),
+      trade("2024-01-04", "2024-01-10", true),
+      trade("2024-01-06", "2024-01-10", true),
+    ];
+
+    const buys = tradeMarkers(candles, trades).filter((marker) => marker.kind === "buy");
+
+    expect(buys).toEqual([
+      { index: 1, kind: "buy" },
+      { index: 3, kind: "buy" },
+      { index: 5, kind: "buy" },
+    ]);
+  });
+
+  it("marks a single sell on the last candle for purchases closed at the end", () => {
+    const trades = [
+      trade("2024-01-02", "2024-01-10", true),
+      trade("2024-01-04", "2024-01-10", true),
+    ];
+
+    expect(tradeMarkers(candles, trades)).toEqual([
+      { index: 1, kind: "buy" },
+      { index: 9, kind: "sell" },
+      { index: 3, kind: "buy" },
+    ]);
+  });
+
+  it("does not let a trade with unknown dates hide the sell of a later trade", () => {
+    const trades = [trade("2023-12-29", "2024-01-05"), trade("2024-01-02", "2024-01-05")];
+
+    expect(tradeMarkers(candles, trades)).toEqual([
+      { index: 1, kind: "buy" },
+      { index: 4, kind: "sell" },
+    ]);
+  });
+
   it.each([
     ["entry date", "2023-12-29", "2024-01-05"],
     ["exit date", "2024-01-05", "2024-02-01"],

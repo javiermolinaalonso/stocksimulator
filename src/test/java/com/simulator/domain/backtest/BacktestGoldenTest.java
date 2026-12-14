@@ -203,6 +203,84 @@ class BacktestGoldenTest {
     }
   }
 
+  // Valores capturados con el Portfolio de posición única, antes de repartirlo en lotes: la cuenta
+  // no debe cambiar ni un bit. No se asierta nada de trades(), que es lo que cambia.
+  private record ContributionGolden(
+      double finalCapital,
+      double totalReturn,
+      double maxDrawdown,
+      double uninvestedCash,
+      double contributedCapital,
+      double dcaFinalCapital,
+      double equitySum) {}
+
+  private static final List<ContributionGolden> CONTRIBUTION_GOLDEN =
+      List.of(
+          new ContributionGolden(
+              12437.556496701243,
+              0.03646304139177037,
+              0.38242233122888225,
+              1500.0,
+              12000.0,
+              13161.354951572255,
+              2957347.1700506187),
+          new ContributionGolden(
+              11476.302137761366,
+              -0.04364148851988614,
+              0.19487496920044795,
+              1500.0,
+              12000.0,
+              10532.536491013749,
+              3061516.0465873578),
+          new ContributionGolden(
+              12657.301525058281,
+              0.05477512708818999,
+              0.24981064734551656,
+              1500.0,
+              12000.0,
+              13008.10580192228,
+              3270522.344012058));
+
+  private static ScriptedStrategy repeatedBuysScript() {
+    char[] signals = new char[DAYS];
+    Arrays.fill(signals, '.');
+    for (int i = 20; i <= 340; i += 20) {
+      signals[i] = 'B';
+    }
+    signals[350] = 'S';
+    for (int i = 400; i <= 440; i += 20) {
+      signals[i] = 'B';
+    }
+    return ScriptedStrategy.of(new String(signals));
+  }
+
+  @Test
+  void contributions_with_repeated_buys_keep_the_account_of_main() {
+    assertThat(PATHS).hasSameSizeAs(CONTRIBUTION_GOLDEN);
+    for (int i = 0; i < CONTRIBUTION_GOLDEN.size(); i++) {
+      ContributionGolden golden = CONTRIBUTION_GOLDEN.get(i);
+      BacktestResult result =
+          engine.run(
+              PATHS.get(i),
+              repeatedBuysScript(),
+              ScriptedStrategy.PARAMETERS,
+              new BacktestSettings(0.0, COMMISSION, 500.0));
+      BacktestMetrics metrics = result.metrics();
+      double equitySum = 0.0;
+      for (double equity : result.equity().strategy()) {
+        equitySum += equity;
+      }
+
+      assertThat(metrics.finalCapital()).isEqualTo(golden.finalCapital());
+      assertThat(metrics.totalReturn()).isEqualTo(golden.totalReturn());
+      assertThat(metrics.maxDrawdown()).isEqualTo(golden.maxDrawdown());
+      assertThat(metrics.uninvestedCash()).isEqualTo(golden.uninvestedCash());
+      assertThat(metrics.contributedCapital()).isEqualTo(golden.contributedCapital());
+      assertThat(metrics.dcaFinalCapital()).isEqualTo(golden.dcaFinalCapital());
+      assertThat(equitySum).isEqualTo(golden.equitySum());
+    }
+  }
+
   @Test
   void explicit_zero_contribution_matches_the_golden() {
     for (List<Candle> candles : PATHS) {

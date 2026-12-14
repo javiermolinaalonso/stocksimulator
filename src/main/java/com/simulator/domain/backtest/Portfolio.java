@@ -9,13 +9,15 @@ final class Portfolio {
 
   private final BacktestSettings settings;
   private final List<Trade> trades = new ArrayList<>();
-  // Cada compra por separado: la posición ampliada solo guarda la media y pierde los lotes.
-  private final List<Position> purchases = new ArrayList<>();
+  private final List<Lot> lots = new ArrayList<>();
   private double cash;
   private double contributed;
   // Participaciones del índice ponderado por tiempo: los depósitos las crean sin mover su valor.
   private double units;
-  private Position position;
+  // Total de acciones de los lotes abiertos, sumado en orden de compra: patrimonio y abono de
+  // efectivo salen de él y no de recorrer los lotes, así la cuenta es la misma que con una sola
+  // posición agregada.
+  private double shares;
 
   Portfolio(BacktestSettings settings) {
     this.settings = settings;
@@ -36,41 +38,29 @@ final class Portfolio {
     contributed += amount;
   }
 
-  // Invierte todo el efectivo, aportaciones incluidas; con posición abierta la amplía y el precio
-  // de entrada pasa a ser la media ponderada por acciones. Solo la primera compra conserva el
-  // precio exacto, para que sin aportaciones el resultado no cambie ni un bit.
+  // Invierte todo el efectivo, aportaciones incluidas, en un lote propio: cada compra conserva su
+  // fecha, su precio exacto y su capital aunque ya haya otras abiertas.
   void buy(LocalDate date, double price) {
     if (cash <= 0) {
       return;
     }
     double bought = settings.sharesBought(cash, price);
-    purchases.add(new Position(date, price, bought, cash));
-    if (position == null) {
-      position = new Position(date, price, bought, cash);
-    } else {
-      double shares = position.shares() + bought;
-      double entryPrice = (position.shares() * position.entryPrice() + bought * price) / shares;
-      position =
-          new Position(position.entryDate(), entryPrice, shares, position.entryCapital() + cash);
-    }
+    lots.add(new Lot(date, price, bought, cash));
+    shares += bought;
     cash = 0.0;
   }
 
   void sell(LocalDate date, double price) {
-    if (position != null) {
-      close(date, price, false);
-    }
+    close(date, price, false);
   }
 
   void closeAtEnd(LocalDate date, double price) {
-    if (position != null) {
-      close(date, price, true);
-    }
+    close(date, price, true);
   }
 
-  // Con posición abierta se valora a mercado sin comisión de salida: solo se paga al vender.
+  // Con lotes abiertos se valoran a mercado sin comisión de salida: solo se paga al vender.
   double equity(double price) {
-    return position == null ? cash : cash + position.shares() * price;
+    return lots.isEmpty() ? cash : cash + shares * price;
   }
 
   double unitValue(double price) {
@@ -89,30 +79,28 @@ final class Portfolio {
     return trades;
   }
 
-  // Cada compra cerrada al precio dado, sin tocar el estado: mide cuántas habrían ganado.
-  List<Trade> purchasesClosedAt(LocalDate date, double price) {
-    return purchases.stream().map(purchase -> trade(purchase, date, price, true)).toList();
-  }
-
+  // El efectivo se abona sobre el total de acciones y no como suma de los exitCapital de los
+  // lotes: esa suma difiere unos ulp y movería el capital final.
   private void close(LocalDate date, double price, boolean closedAtEnd) {
-    Trade trade = trade(position, date, price, closedAtEnd);
-    cash += trade.exitCapital();
-    trades.add(trade);
-    position = null;
+    if (lots.isEmpty()) {
+      return;
+    }
+    for (Lot lot : lots) {
+      trades.add(
+          new Trade(
+              lot.entryDate(),
+              lot.entryPrice(),
+              date,
+              price,
+              lot.shares(),
+              lot.entryCapital(),
+              settings.proceeds(lot.shares(), price),
+              closedAtEnd));
+    }
+    cash += settings.proceeds(shares, price);
+    lots.clear();
+    shares = 0.0;
   }
 
-  private Trade trade(Position lot, LocalDate date, double price, boolean closedAtEnd) {
-    return new Trade(
-        lot.entryDate(),
-        lot.entryPrice(),
-        date,
-        price,
-        lot.shares(),
-        lot.entryCapital(),
-        settings.proceeds(lot.shares(), price),
-        closedAtEnd);
-  }
-
-  private record Position(
-      LocalDate entryDate, double entryPrice, double shares, double entryCapital) {}
+  private record Lot(LocalDate entryDate, double entryPrice, double shares, double entryCapital) {}
 }
