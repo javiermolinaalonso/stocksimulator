@@ -32,11 +32,16 @@ export const OVERLAY_PALETTE_SIZE = 2;
 export function tradeMarkers(candles: readonly Candle[], trades: readonly Trade[]): TradeMarker[] {
   const indexByDate = new Map(candles.map((candle, index) => [candle.date, index]));
   const markers: TradeMarker[] = [];
+  const soldSessions = new Set<number>();
   for (const trade of trades) {
     const entry = indexByDate.get(trade.entryDate);
     const exit = indexByDate.get(trade.exitDate);
     if (entry !== undefined && exit !== undefined) {
-      markers.push({ index: entry, kind: "buy" }, { index: exit, kind: "sell" });
+      markers.push({ index: entry, kind: "buy" });
+      if (!soldSessions.has(exit)) {
+        soldSessions.add(exit);
+        markers.push({ index: exit, kind: "sell" });
+      }
     }
   }
   return markers;
