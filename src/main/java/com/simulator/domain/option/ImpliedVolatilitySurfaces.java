@@ -1,6 +1,5 @@
 package com.simulator.domain.option;
 
-import com.simulator.domain.engine.PriceModels;
 import com.simulator.domain.model.Candle;
 import java.util.List;
 import java.util.Objects;
@@ -11,12 +10,6 @@ public final class ImpliedVolatilitySurfaces {
 
   public ImpliedVolatilitySurfaces(EquitySurfaceProfile profile) {
     this.profile = Objects.requireNonNull(profile, "profile");
-  }
-
-  // Transitorio (expand/contract): OptionWiring, de otra capa, sigue construyendo la superficie con
-  // el modelo hasta que #262 cambie el wiring; #263 retira este constructor.
-  public ImpliedVolatilitySurfaces(PriceModels models, VolatilitySurfaceProfiles profiles) {
-    this(EquitySurfaceProfile.standard());
   }
 
   // Sin estado ni caché: la superficie es función pura de las velas hasta la sesión, así que una

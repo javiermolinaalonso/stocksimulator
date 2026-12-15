@@ -1,6 +1,5 @@
 package com.simulator.service;
 
-import com.simulator.domain.engine.SimulationEngine;
 import com.simulator.domain.model.Candle;
 import com.simulator.domain.model.SimulatedPath;
 import com.simulator.domain.model.SimulationResult;
@@ -31,16 +30,6 @@ public class OptionChainService {
     this.simulations = simulations;
     this.chains = chains;
     this.properties = properties;
-  }
-
-  // Transitorio (expand/contract): OptionWiring, de otra capa, sigue pasando el motor hasta que
-  // #262 cambie el wiring; #263 retira este constructor.
-  public OptionChainService(
-      SimulationService simulations,
-      SimulationEngine engine,
-      OptionChains chains,
-      OptionChainProperties properties) {
-    this(simulations, chains, properties);
   }
 
   public OptionChainReport chain(UUID simulationId, int pathIndex, LocalDate session) {
