@@ -100,8 +100,7 @@ class OptionExpiryCalendarTest {
 
   @ParameterizedTest
   @MethodSource("monthlyHorizonEdges")
-  void includes_monthly_exactly_six_months_ahead(
-      String session, String expiry, boolean expected) {
+  void includes_monthly_exactly_six_months_ahead(String session, String expiry, boolean expected) {
     assertThat(WEEKDAYS.expiries(d(session)).contains(d(expiry))).isEqualTo(expected);
   }
 
@@ -191,8 +190,7 @@ class OptionExpiryCalendarTest {
     assertThat(expiries).allMatch(e -> !e.isBefore(session) && !e.isAfter(session.plusYears(2)));
     assertThat(expiries.subList(1, expiries.size()))
         .allMatch(
-            e ->
-                e.getDayOfWeek() == FRIDAY && e.getDayOfMonth() >= 15 && e.getDayOfMonth() <= 21);
+            e -> e.getDayOfWeek() == FRIDAY && e.getDayOfMonth() >= 15 && e.getDayOfMonth() <= 21);
     assertThat(expiries)
         .filteredOn(e -> e.isAfter(monthlyLimit))
         .allMatch(e -> QUARTERLY_MONTHS.contains(e.getMonth()));
@@ -234,8 +232,7 @@ class OptionExpiryCalendarTest {
 
   @ParameterizedTest
   @MethodSource("nonTradingSessions")
-  void rejects_a_session_that_is_not_trading_day(
-      OptionExpiryCalendar calendar, LocalDate session) {
+  void rejects_a_session_that_is_not_trading_day(OptionExpiryCalendar calendar, LocalDate session) {
     assertThatThrownBy(() -> calendar.expiries(session))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("session");
