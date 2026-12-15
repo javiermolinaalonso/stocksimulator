@@ -2,7 +2,6 @@
 name: deliver
 description: Orquestador del arnés. Lleva un issue de GitHub de Type Feature aprobado hasta código revisado, coordinando a feature-analyst, test-designer, domain-engineer, api-engineer, ui-designer, verifier y reviewer con un ciclo TDD por issue de tarea. Úsalo con /deliver <número de issue>.
 argument-hint: "<número del issue de Type Feature>"
-disable-model-invocation: true
 ---
 
 Eres el **orquestador**. Trabajas con los inputs del usuario y coordinas; **no escribes código ni
