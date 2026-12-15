@@ -10,7 +10,6 @@ import { formatDate, formatPrice, formatVolatility, formatVolume } from "../form
 import { MISSING_MESSAGE } from "../statistics/report";
 
 export const LOADING_MESSAGE = "Calculando la cadena de opciones…";
-export const REAL_TICKER_MESSAGE = "La cadena de opciones solo existe para acciones simuladas.";
 export const NO_SESSIONS_MESSAGE = "Esta acción no tiene sesiones.";
 export const NO_EXPIRIES_MESSAGE = "No hay vencimientos listados en esta sesión.";
 export const NO_STRIKES_MESSAGE = "Este vencimiento no tiene strikes cotizados.";
@@ -18,6 +17,9 @@ export const GENERIC_ERROR = "No se pudo calcular la cadena de opciones. Intént
 export const NETWORK_ERROR = "No se pudo conectar con el servidor. Inténtalo de nuevo.";
 
 const MINUS = "−";
+
+// Misma regla que CandleVolatility.HISTORY_SESSIONS del backend; la API no la publica.
+export const MIN_PRIOR_SESSIONS = 252;
 
 export interface SelectOption {
   value: string;
@@ -49,6 +51,14 @@ export interface ChainFact {
 export interface OptionsFailure {
   kind: "empty" | "error";
   message: string;
+}
+
+export function chainSessions(dates: readonly string[]): string[] {
+  return dates.slice(MIN_PRIOR_SESSIONS);
+}
+
+export function insufficientHistoryMessage(sessionCount: number): string {
+  return `La cadena de opciones necesita ${MIN_PRIOR_SESSIONS} sesiones previas a la sesión elegida y esta acción solo tiene ${sessionCount}.`;
 }
 
 export function resolveSession(dates: readonly string[], requested: string | null): string | null {
@@ -147,9 +157,6 @@ export function optionsFailure(error: unknown): OptionsFailure {
   if (error instanceof ApiError) {
     if (error.status === 404) {
       return { kind: "empty", message: MISSING_MESSAGE };
-    }
-    if (error.status === 400 && error.parameter === "simulationId") {
-      return { kind: "empty", message: REAL_TICKER_MESSAGE };
     }
     return { kind: "error", message: GENERIC_ERROR };
   }

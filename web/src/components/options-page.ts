@@ -1,6 +1,5 @@
 import { getOptionChain, getSimulation } from "../api/client";
 import type { OptionChain, OptionExpiry } from "../api/client";
-import { isReal } from "../asset/source";
 import { loadDesign } from "../designs";
 import { escapeHtml, query } from "../dom";
 import {
@@ -8,9 +7,10 @@ import {
   NO_EXPIRIES_MESSAGE,
   NO_SESSIONS_MESSAGE,
   NO_STRIKES_MESSAGE,
-  REAL_TICKER_MESSAGE,
   chainFacts,
+  chainSessions,
   expiryOptions,
+  insufficientHistoryMessage,
   optionsFailure,
   resolveExpiry,
   resolveSession,
@@ -125,10 +125,6 @@ export function mountOptionsPage(root: HTMLElement, route: OptionsRoute): void {
       if (run !== runCounter) {
         return;
       }
-      if (isReal(detail)) {
-        showState(REAL_TICKER_MESSAGE, "empty");
-        return;
-      }
       dates = candlesAt(detail.paths, PATH_INDEX).map((candle) => candle.date);
       ticker = detail.ticker;
     } catch (error) {
@@ -139,9 +135,14 @@ export function mountOptionsPage(root: HTMLElement, route: OptionsRoute): void {
       showState(failure.message, failure.kind, () => void start());
       return;
     }
-    session = resolveSession(dates, route.session);
-    if (session === null) {
+    if (dates.length === 0) {
       showState(NO_SESSIONS_MESSAGE, "empty");
+      return;
+    }
+    const eligible = chainSessions(dates);
+    session = resolveSession(eligible, route.session);
+    if (session === null) {
+      showState(insufficientHistoryMessage(dates.length), "empty");
       return;
     }
     document.title = `${TITLE_PREFIX} · ${ticker}`;
@@ -160,7 +161,7 @@ export function mountOptionsPage(root: HTMLElement, route: OptionsRoute): void {
     const sessionSelect = sessionControl.select;
     expirySelect = expiryControl.select;
     sessionSelect.disabled = false;
-    fillSelect(sessionSelect, sessionOptions(dates), initialSession);
+    fillSelect(sessionSelect, sessionOptions(chainSessions(dates)), initialSession);
     sessionSelect.addEventListener("change", () => {
       session = sessionSelect.value;
       void loadChain();
