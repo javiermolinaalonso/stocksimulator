@@ -28,12 +28,14 @@ public class SimulationWiring {
   }
 
   @Bean
-  SimulationEngine simulationEngine(PriceModels priceModels) {
+  TradingCalendar tradingCalendar() {
+    return TradingCalendar.weekdays();
+  }
+
+  @Bean
+  SimulationEngine simulationEngine(PriceModels priceModels, TradingCalendar calendar) {
     return new SimulationEngine(
-        TradingCalendar.weekdays(),
-        new BrownianBridgeIntradayGenerator(),
-        SeededRandomProvider::new,
-        priceModels);
+        calendar, new BrownianBridgeIntradayGenerator(), SeededRandomProvider::new, priceModels);
   }
 
   @Bean

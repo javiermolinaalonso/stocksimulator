@@ -27,5 +27,7 @@ simulator:
   simulation:
     max-paths: 100
     max-days: 5040
+  options:
+    risk-free-rate: 0.04
   twelve-data:
     api-key: ${TWELVEDATA_API_KEY:}

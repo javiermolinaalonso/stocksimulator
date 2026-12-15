@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -286,5 +287,27 @@ class OptionStrikeGridTest {
   void rejects_null_expiry() {
     assertThatThrownBy(() -> OptionStrikeGrid.strikes(700, S, null))
         .isInstanceOf(NullPointerException.class);
+  }
+
+  @ParameterizedTest
+  @ValueSource(doubles = {1e-101, 1e-307, Double.MIN_VALUE, 1e101, 1e300, Double.MAX_VALUE})
+  @Timeout(value = 5, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+  void rejects_spot_outside_the_supported_range(double spot) {
+    for (LocalDate expiry : List.of(ZERO, MONTH, QUARTER)) {
+      assertThatThrownBy(() -> strikes(spot, expiry))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining(String.valueOf(spot));
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(doubles = {1e-100, 1e100})
+  @Timeout(value = 5, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+  void accepts_the_range_bounds(double spot) {
+    for (LocalDate expiry : List.of(ZERO, MONTH, QUARTER)) {
+      List<Double> grid = strikes(spot, expiry);
+      assertThat(grid).isNotEmpty().isSorted().doesNotHaveDuplicates();
+      assertThat(grid).allSatisfy(strike -> assertThat(strike).isFinite().isPositive());
+    }
   }
 }

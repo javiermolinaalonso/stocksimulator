@@ -8,14 +8,19 @@ public final class OptionStrikeGrid {
 
   private static final double SCALE_LOW = 100;
   private static final double SCALE_HIGH = 1000;
+  // Fuera de este rango 10^|k| se acerca al desbordamiento y, en subnormales, la búsqueda de
+  // década nunca llega a escala 100 (bucle infinito); se rechaza antes de calcular nada.
+  private static final double MIN_SPOT = 1e-100;
+  private static final double MAX_SPOT = 1e100;
 
   private record Band(long step, int percent) {}
 
   private OptionStrikeGrid() {}
 
   public static List<Double> strikes(double spot, LocalDate session, LocalDate expiry) {
-    if (!Double.isFinite(spot) || spot <= 0) {
-      throw new IllegalArgumentException("spot must be finite and positive: " + spot);
+    if (!(spot >= MIN_SPOT && spot <= MAX_SPOT)) {
+      throw new IllegalArgumentException(
+          "spot must be within [" + MIN_SPOT + ", " + MAX_SPOT + "]: " + spot);
     }
     ExpiryTenor tenor = ExpiryTenor.of(session, expiry);
 
