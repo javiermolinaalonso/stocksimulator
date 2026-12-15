@@ -42,8 +42,7 @@ class SimulationEngineTraceTest {
     PathWithVolatility traced = ENGINE.tracePath(config, 2);
 
     assertThat(traced.path()).isEqualTo(ENGINE.simulatePath(config, 2));
-    assertThat(traced.path())
-        .isEqualTo(ENGINE.simulate(TestSimulations.ID, config).paths().get(2));
+    assertThat(traced.path()).isEqualTo(ENGINE.simulate(TestSimulations.ID, config).paths().get(2));
   }
 
   @Test

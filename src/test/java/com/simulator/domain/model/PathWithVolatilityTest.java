@@ -36,8 +36,7 @@ class PathWithVolatilityTest {
   }
 
   @ParameterizedTest
-  @ValueSource(
-      doubles = {-0.01, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY})
+  @ValueSource(doubles = {-0.01, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY})
   void rejects_negative_or_non_finite_forecasts(double invalid) {
     List<Double> forecasts = List.of(0.01, invalid, 0.01);
     assertThatThrownBy(() -> new PathWithVolatility(PATH, forecasts))
@@ -66,7 +65,6 @@ class PathWithVolatilityTest {
     PathWithVolatility traced = new PathWithVolatility(PATH, List.of(0.01, 0.02, 0.03));
     List<Double> exposed = traced.forecastDailyLogVolatilities();
 
-    assertThatThrownBy(() -> exposed.set(0, 0.5))
-        .isInstanceOf(UnsupportedOperationException.class);
+    assertThatThrownBy(() -> exposed.set(0, 0.5)).isInstanceOf(UnsupportedOperationException.class);
   }
 }
