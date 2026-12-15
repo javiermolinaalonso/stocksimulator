@@ -2220,3 +2220,74 @@ th[aria-sort="descending"] .sort-button {
   height: 0;
   border-top: 2px dashed var(--chart-reference);
 }
+
+.options-page .opt-table-scroll {
+  overflow: auto;
+  max-height: min(70vh, 640px);
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.options-page .opt-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.options-page .opt-table th,
+.options-page .opt-table td {
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+
+.options-page .opt-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 32px;
+  box-sizing: border-box;
+  background: var(--panel);
+  text-align: center;
+}
+
+.options-page .opt-table .opt-head-columns th {
+  top: 32px;
+  text-align: right;
+}
+
+.options-page .opt-num {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.options-page .opt-table .opt-strike {
+  text-align: center;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  border-inline: 1px solid var(--border);
+}
+
+.options-page .opt-table tbody .opt-strike {
+  background: var(--panel);
+}
+
+.options-page .opt-table tbody .opt-row-atm td,
+.options-page .opt-table tbody .opt-row-atm th {
+  background: var(--panel-2);
+  border-block: 1px solid var(--accent);
+}
+
+.options-page .opt-table tbody .opt-row-atm td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.options-page .opt-atm-badge {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 0.7rem;
+}
