@@ -98,4 +98,11 @@ class OptionSpreadTest {
     assertThatThrownBy(() -> spread.around(10, SPOT, z))
         .isInstanceOf(IllegalArgumentException.class);
   }
+
+  @ParameterizedTest
+  @ValueSource(doubles = {Double.NaN, Double.POSITIVE_INFINITY})
+  void rejects_a_non_finite_spot(double spot) {
+    assertThatThrownBy(() -> spread.around(1.0, spot, 0.5))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
 }
