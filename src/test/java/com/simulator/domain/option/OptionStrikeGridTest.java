@@ -93,8 +93,7 @@ class OptionStrikeGridTest {
 
   static Stream<Arguments> offGridSpot() {
     return Stream.of(
-        Arguments.of(
-            ZERO, 84, concat(range(635, 665, 5), range(669, 738, 1), range(740, 770, 5))),
+        Arguments.of(ZERO, 84, concat(range(635, 665, 5), range(669, 738, 1), range(740, 770, 5))),
         Arguments.of(
             MONTH, 49, concat(range(530, 630, 10), range(635, 770, 5), range(780, 870, 10))),
         Arguments.of(
