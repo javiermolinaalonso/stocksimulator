@@ -2291,3 +2291,60 @@ th[aria-sort="descending"] .sort-button {
   color: var(--accent-contrast);
   font-size: 0.7rem;
 }
+
+.options-page .opt-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  max-width: 100%;
+}
+
+.options-page .opt-controls select {
+  max-width: 100%;
+}
+
+.options-page .opt-controls select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.options-page .opt-data {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.options-page .opt-facts {
+  padding: 12px 16px;
+}
+
+.options-page .stat-state-empty {
+  border: 1px dashed var(--border);
+  color: var(--muted);
+}
+
+.options-page .stat-state-loading {
+  border-left: 3px solid var(--accent);
+}
+
+.options-page .opt-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: opt-spin 0.8s linear infinite;
+}
+
+@keyframes opt-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .options-page .opt-spinner {
+    animation: none;
+  }
+}
