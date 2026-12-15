@@ -199,8 +199,7 @@ class ImpliedVolatilitySurfacesTest {
         .isInstanceOf(NullPointerException.class);
   }
 
-  private static long[] fingerprint(
-      SimulationConfig config, PathWithVolatility path, int session) {
+  private static long[] fingerprint(SimulationConfig config, PathWithVolatility path, int session) {
     var surface = SURFACES.at(config, path, session, List.of());
     LocalDate date = dateOf(path, session);
     double spot = closeOf(path, session);
