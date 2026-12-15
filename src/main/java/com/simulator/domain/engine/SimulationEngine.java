@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.function.DoubleConsumer;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.LongFunction;
 import java.util.stream.IntStream;
@@ -26,7 +26,7 @@ public final class SimulationEngine {
   static final double GAP_VOLUME_SENSITIVITY = 1.5;
   static final double MOVE_VOLUME_SENSITIVITY = 0.35;
 
-  private static final DoubleConsumer NO_FORECASTS = forecast -> {};
+  private static final Consumer<PriceProcess> NO_FORECASTS = process -> {};
 
   private final TradingCalendar calendar;
   private final IntradayGenerator intradayGenerator;
@@ -72,7 +72,12 @@ public final class SimulationEngine {
   public PathWithVolatility tracePath(SimulationConfig config, int index) {
     requireIndexInRange(config, index);
     List<Double> forecasts = new ArrayList<>(config.days());
-    SimulatedPath path = simulatePath(index, config, pathStates(config), forecasts::add);
+    SimulatedPath path =
+        simulatePath(
+            index,
+            config,
+            pathStates(config),
+            process -> forecasts.add(process.dailyLogVolatility()));
     return new PathWithVolatility(path, forecasts);
   }
 
@@ -105,7 +110,7 @@ public final class SimulationEngine {
       int index,
       SimulationConfig config,
       Function<RandomProvider, PriceProcess> pathStates,
-      DoubleConsumer forecasts) {
+      Consumer<PriceProcess> forecasts) {
     RandomProvider random = randomFactory.apply(scenarioSeed(config.seed(), index));
     PriceProcess process = pathStates.apply(random);
     List<Candle> candles = new ArrayList<>(config.days());
@@ -120,8 +125,9 @@ public final class SimulationEngine {
       double overnightLogReturn = process.logReturn(OVERNIGHT_FRACTION, random);
       double intradayLogReturn = process.logReturn(INTRADAY_FRACTION, random);
       process.endSession();
-      // Tras endSession el proceso ya incorpora el choque del día: es σ(t+1 | t), no σ(t | t−1).
-      forecasts.accept(process.dailyLogVolatility());
+      // El colector lee tras endSession, cuando el proceso ya incorpora el choque del día: es
+      // σ(t+1 | t), no σ(t | t−1). Recibe el proceso y no el valor para que simulate no lea de más.
+      forecasts.accept(process);
       double open = price * Math.exp(overnightLogReturn);
       double close = open * Math.exp(intradayLogReturn);
       volumeState = VOLUME_PERSISTENCE * volumeState + VOLUME_NOISE * random.nextGaussian();
