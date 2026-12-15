@@ -1,2 +1,2 @@
-/** Cadena de opciones: vencimientos y strikes que lista un bróker para una sesión. */
+/** Opciones: vencimientos, strikes y valoración Black-Scholes de la cadena que lista un bróker. */
 package com.simulator.domain.option;
