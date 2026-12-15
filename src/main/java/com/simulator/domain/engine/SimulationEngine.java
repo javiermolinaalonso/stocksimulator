@@ -1,6 +1,7 @@
 package com.simulator.domain.engine;
 
 import com.simulator.domain.model.Candle;
+import com.simulator.domain.model.PathWithVolatility;
 import com.simulator.domain.model.SimulatedPath;
 import com.simulator.domain.model.SimulationConfig;
 import com.simulator.domain.model.SimulationResult;
@@ -10,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.LongFunction;
 import java.util.stream.IntStream;
@@ -23,6 +25,8 @@ public final class SimulationEngine {
   static final double VOLUME_NOISE = 0.55;
   static final double GAP_VOLUME_SENSITIVITY = 1.5;
   static final double MOVE_VOLUME_SENSITIVITY = 0.35;
+
+  private static final Consumer<PriceProcess> NO_FORECASTS = process -> {};
 
   private final TradingCalendar calendar;
   private final IntradayGenerator intradayGenerator;
@@ -53,17 +57,35 @@ public final class SimulationEngine {
     Function<RandomProvider, PriceProcess> pathStates = pathStates(config);
     List<SimulatedPath> paths =
         IntStream.range(0, config.paths())
-            .mapToObj(index -> simulatePath(index, config, pathStates))
+            .mapToObj(index -> simulatePath(index, config, pathStates, NO_FORECASTS))
             .toList();
     return new SimulationResult(id, config, paths);
   }
 
   public SimulatedPath simulatePath(SimulationConfig config, int index) {
+    requireIndexInRange(config, index);
+    return simulatePath(index, config, pathStates(config), NO_FORECASTS);
+  }
+
+  // Misma ruta de código que simulatePath: las velas salen idénticas porque leer la volatilidad no
+  // sortea nada ni cambia el estado del proceso.
+  public PathWithVolatility tracePath(SimulationConfig config, int index) {
+    requireIndexInRange(config, index);
+    List<Double> forecasts = new ArrayList<>(config.days());
+    SimulatedPath path =
+        simulatePath(
+            index,
+            config,
+            pathStates(config),
+            process -> forecasts.add(process.dailyLogVolatility()));
+    return new PathWithVolatility(path, forecasts);
+  }
+
+  private static void requireIndexInRange(SimulationConfig config, int index) {
     Objects.requireNonNull(config, "config");
     if (index < 0 || index >= config.paths()) {
       throw new IllegalArgumentException("index must be >= 0 and < paths");
     }
-    return simulatePath(index, config, pathStates(config));
   }
 
   public static long scenarioSeed(long seed, int index) {
@@ -85,7 +107,10 @@ public final class SimulationEngine {
   }
 
   private SimulatedPath simulatePath(
-      int index, SimulationConfig config, Function<RandomProvider, PriceProcess> pathStates) {
+      int index,
+      SimulationConfig config,
+      Function<RandomProvider, PriceProcess> pathStates,
+      Consumer<PriceProcess> forecasts) {
     RandomProvider random = randomFactory.apply(scenarioSeed(config.seed(), index));
     PriceProcess process = pathStates.apply(random);
     List<Candle> candles = new ArrayList<>(config.days());
@@ -100,6 +125,9 @@ public final class SimulationEngine {
       double overnightLogReturn = process.logReturn(OVERNIGHT_FRACTION, random);
       double intradayLogReturn = process.logReturn(INTRADAY_FRACTION, random);
       process.endSession();
+      // El colector lee tras endSession, cuando el proceso ya incorpora el choque del día: es
+      // σ(t+1 | t), no σ(t | t−1). Recibe el proceso y no el valor para que simulate no lea de más.
+      forecasts.accept(process);
       double open = price * Math.exp(overnightLogReturn);
       double close = open * Math.exp(intradayLogReturn);
       volumeState = VOLUME_PERSISTENCE * volumeState + VOLUME_NOISE * random.nextGaussian();
