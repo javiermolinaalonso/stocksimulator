@@ -138,8 +138,7 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(InvalidOptionChainRequestException.class)
   ProblemDetail handleInvalidOptionChainRequest(InvalidOptionChainRequestException exception) {
     ProblemDetail problem =
-        problem(
-            HttpStatus.BAD_REQUEST, "Cadena de opciones no disponible", exception.getMessage());
+        problem(HttpStatus.BAD_REQUEST, "Cadena de opciones no disponible", exception.getMessage());
     problem.setProperty("parameter", exception.parameter());
     return problem;
   }
