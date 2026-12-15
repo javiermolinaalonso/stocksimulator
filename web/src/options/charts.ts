@@ -65,6 +65,11 @@ export function atmTermStructure(chain: OptionChain): TermPoint[] {
   return points;
 }
 
+function nonNegativeDomain(values: readonly number[]): { min: number; max: number } {
+  const raw = valueDomain(values);
+  return { min: Math.max(raw.min, 0), max: raw.max };
+}
+
 export function lineChartGeometry(
   points: readonly SmilePoint[],
   width: number,
@@ -74,9 +79,8 @@ export function lineChartGeometry(
   if (points.length === 0) {
     return null;
   }
-  const xDomain = valueDomain(points.map((p) => p.x));
-  const rawY = valueDomain(points.map((p) => p.iv));
-  const yDomain = { min: Math.max(rawY.min, 0), max: rawY.max };
+  const xDomain = nonNegativeDomain(points.map((p) => p.x));
+  const yDomain = nonNegativeDomain(points.map((p) => p.iv));
   const toX = (value: number) => ((value - xDomain.min) / (xDomain.max - xDomain.min)) * width;
   const toY = (value: number) => priceToY(value, yDomain, 0, height);
   const markerInside =

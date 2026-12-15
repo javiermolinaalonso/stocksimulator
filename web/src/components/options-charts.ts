@@ -42,10 +42,11 @@ function drawLineChart(geometry: LineChartGeometry, options: LineChartOptions): 
     plot.append(label(-6, tick.y + 4, "end", formatVolatility(tick.value)));
   }
   plot.append(line(0, PLOT_HEIGHT, PLOT_WIDTH, PLOT_HEIGHT, "stat-chart-axis"));
-  for (const tick of geometry.xTicks) {
+  geometry.xTicks.forEach((tick, index) => {
+    const anchor = index === geometry.xTicks.length - 1 ? "end" : "middle";
     plot.append(line(tick.x, PLOT_HEIGHT, tick.x, PLOT_HEIGHT + 5, "stat-chart-axis"));
-    plot.append(label(tick.x, PLOT_HEIGHT + 20, "middle", options.formatX(tick.value)));
-  }
+    plot.append(label(tick.x, PLOT_HEIGHT + 20, anchor, options.formatX(tick.value)));
+  });
   if (geometry.markerX !== null) {
     plot.append(line(geometry.markerX, 0, geometry.markerX, PLOT_HEIGHT, "opt-chart-spot"));
   }

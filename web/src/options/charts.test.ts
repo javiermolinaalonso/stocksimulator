@@ -122,6 +122,16 @@ describe("lineChartGeometry", () => {
     { x: 100, iv: 0.01 },
     { x: 110, iv: 0.5 },
   ];
+  const TERM = [
+    { x: 0, iv: 0.41 },
+    { x: 35, iv: 0.25 },
+    { x: 186, iv: 0.22 },
+  ];
+  const TERM_ZERO = [{ x: 0, iv: 0.25 }];
+  const TERM_FAR = [
+    { x: 100, iv: 0.25 },
+    { x: 200, iv: 0.22 },
+  ];
 
   function geometry(points: { x: number; iv: number }[], marker: number | null = null) {
     const result = lineChartGeometry(points, 200, 100, marker);
@@ -211,6 +221,8 @@ describe("lineChartGeometry", () => {
     ["a single point", ONE],
     ["a flat range", FLAT],
     ["a floored range", FLOOR],
+    ["a term structure starting at zero", TERM],
+    ["a single point at zero", TERM_ZERO],
   ])("keeps every point inside the plot for %s", (_name, points) => {
     for (const p of geometry(points).points) {
       expect(p.x).toBeGreaterThanOrEqual(0);
@@ -218,6 +230,45 @@ describe("lineChartGeometry", () => {
       expect(p.y).toBeGreaterThanOrEqual(0);
       expect(p.y).toBeLessThanOrEqual(100);
     }
+  });
+
+  it("floors the x domain at zero for days to expiry", () => {
+    const g = geometry(TERM);
+    expect(g.xDomain.min).toBe(0);
+    expect(g.xDomain.max).toBeCloseTo(197.16, 9);
+    expect(g.xTicks[0]?.value).toBe(0);
+    expect(g.xTicks[0]?.x).toBe(0);
+    expect(g.points[0]?.x).toBe(0);
+    expect(g.points[1]?.x).toBeCloseTo(35.5, 2);
+    expect(g.points[2]?.x).toBeCloseTo(188.68, 2);
+    for (const tick of g.xTicks) {
+      expect(tick.value).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it("builds the x ticks of the term structure from zero", () => {
+    const g = geometry(TERM);
+    const values = [0, 49.29, 98.58, 147.87, 197.16];
+    const pixels = [0, 50, 100, 150, 200];
+    g.xTicks.forEach((t, i) => {
+      expect(t.value).toBeCloseTo(values[i] ?? Number.NaN, 9);
+      expect(t.x).toBeCloseTo(pixels[i] ?? Number.NaN, 9);
+    });
+  });
+
+  it("floors the x domain of a single point at zero days to [0, 1]", () => {
+    const g = geometry(TERM_ZERO);
+    expect(g.xDomain.min).toBe(0);
+    expect(g.xDomain.max).toBeCloseTo(1, 9);
+    expect(g.points[0]?.x).toBe(0);
+  });
+
+  it("keeps the margin on both sides when the points start far from zero", () => {
+    const g = geometry(TERM_FAR);
+    expect(g.xDomain.min).toBeCloseTo(94, 9);
+    expect(g.xDomain.max).toBeCloseTo(206, 9);
+    expect(g.points[0]?.x).toBeCloseTo(10.714285714, 9);
+    expect(g.points[1]?.x).toBeCloseTo(189.285714286, 9);
   });
 
   it("gives a smaller y to a larger IV and a larger x to a larger strike", () => {
