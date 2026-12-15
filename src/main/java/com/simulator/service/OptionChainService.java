@@ -1,11 +1,10 @@
 package com.simulator.service;
 
 import com.simulator.domain.engine.SimulationEngine;
-import com.simulator.domain.model.AssetOrigin;
 import com.simulator.domain.model.Candle;
-import com.simulator.domain.model.PathWithVolatility;
-import com.simulator.domain.model.SimulationConfig;
+import com.simulator.domain.model.SimulatedPath;
 import com.simulator.domain.model.SimulationResult;
+import com.simulator.domain.option.CandleVolatility;
 import com.simulator.domain.option.OptionChain;
 import com.simulator.domain.option.OptionChains;
 import com.simulator.service.exceptions.InvalidOptionChainRequestException;
@@ -20,23 +19,28 @@ public class OptionChainService {
 
   @FunctionalInterface
   private interface ChainAt {
-    OptionChain at(SimulationConfig config, PathWithVolatility trace, int sessionIndex);
+    OptionChain at(UUID assetId, SimulatedPath path, int sessionIndex);
   }
 
   private final SimulationService simulations;
-  private final SimulationEngine engine;
   private final OptionChains chains;
   private final OptionChainProperties properties;
 
+  public OptionChainService(
+      SimulationService simulations, OptionChains chains, OptionChainProperties properties) {
+    this.simulations = simulations;
+    this.chains = chains;
+    this.properties = properties;
+  }
+
+  // Transitorio (expand/contract): OptionWiring, de otra capa, sigue pasando el motor hasta que
+  // #262 cambie el wiring; #263 retira este constructor.
   public OptionChainService(
       SimulationService simulations,
       SimulationEngine engine,
       OptionChains chains,
       OptionChainProperties properties) {
-    this.simulations = simulations;
-    this.engine = engine;
-    this.chains = chains;
-    this.properties = properties;
+    this(simulations, chains, properties);
   }
 
   public OptionChainReport chain(UUID simulationId, int pathIndex, LocalDate session) {
@@ -44,7 +48,7 @@ public class OptionChainService {
         simulationId,
         pathIndex,
         session,
-        (config, trace, index) -> chains.at(config, trace, index, properties.riskFreeRate()));
+        (assetId, path, index) -> chains.at(assetId, path, index, properties.riskFreeRate()));
   }
 
   public OptionChainReport chain(
@@ -53,31 +57,24 @@ public class OptionChainService {
         simulationId,
         pathIndex,
         session,
-        (config, trace, index) ->
-            chains.at(config, trace, index, properties.riskFreeRate(), expiry));
+        (assetId, path, index) ->
+            chains.at(assetId, path, index, properties.riskFreeRate(), expiry));
   }
 
-  // Las comprobaciones baratas van antes de trazar el camino. La traza solo se calcula aquí y no
-  // se guarda: la cadena es función pura de la configuración y de la semilla.
   private OptionChainReport report(
       UUID simulationId, int pathIndex, LocalDate session, ChainAt chainAt) {
     SimulationResult simulation = simulations.findById(simulationId);
-    if (simulation.origin() instanceof AssetOrigin.Imported imported) {
-      // Un ticker real no tiene proceso del modelo: su traza sería sintética y no casaría con sus
-      // velas.
-      throw new InvalidOptionChainRequestException(
-          "simulationId",
-          "La cadena de opciones solo existe para acciones simuladas: «%s» es un ticker real."
-              .formatted(imported.symbol()));
-    }
     if (pathIndex < 0 || pathIndex >= simulation.paths().size()) {
       throw new ScenarioNotFoundException(pathIndex);
     }
-    int sessionIndex = sessionIndex(simulation.paths().get(pathIndex).candles(), session);
-    SimulationConfig config = simulation.config();
-    PathWithVolatility trace = engine.tracePath(config, pathIndex);
+    SimulatedPath path = simulation.paths().get(pathIndex);
+    int sessionIndex = sessionIndex(path.candles(), session);
+    requireHistory(path.candles(), sessionIndex);
     return new OptionChainReport(
-        simulationId, config.ticker(), pathIndex, chainAt.at(config, trace, sessionIndex));
+        simulationId,
+        simulation.config().ticker(),
+        pathIndex,
+        chainAt.at(simulation.id(), path, sessionIndex));
   }
 
   private static int sessionIndex(List<Candle> candles, LocalDate session) {
@@ -90,5 +87,21 @@ public class OptionChainService {
                 ("La fecha %s no es una sesión de este escenario: elige un día hábil entre %s"
                         + " y %s.")
                     .formatted(session, candles.getFirst().date(), candles.getLast().date())));
+  }
+
+  private static void requireHistory(List<Candle> candles, int sessionIndex) {
+    int history = CandleVolatility.HISTORY_SESSIONS;
+    if (sessionIndex >= history) {
+      return;
+    }
+    String message =
+        candles.size() > history
+            ? ("La sesión %s no tiene historia suficiente: la cadena de opciones necesita %d"
+                    + " sesiones previas. Elige una sesión desde el %s.")
+                .formatted(candles.get(sessionIndex).date(), history, candles.get(history).date())
+            : ("Esta acción tiene %d sesiones y la cadena de opciones necesita %d sesiones previas"
+                    + " a la sesión elegida.")
+                .formatted(candles.size(), history);
+    throw new InvalidOptionChainRequestException("session", message);
   }
 }

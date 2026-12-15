@@ -98,8 +98,8 @@ class OptionWiringTest {
 
   @Test
   void chain_end_to_end() {
-    SimulationResult simulation = simulations.simulate(TestSimulations.config(1, 30));
-    LocalDate session = simulation.paths().getFirst().candles().get(10).date();
+    SimulationResult simulation = simulations.simulate(TestSimulations.config(1, 300));
+    LocalDate session = simulation.paths().getFirst().candles().get(260).date();
 
     OptionChainReport report =
         context.getBean(OptionChainService.class).chain(simulation.id(), 0, session);

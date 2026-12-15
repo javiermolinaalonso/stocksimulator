@@ -1,13 +1,12 @@
 package com.simulator.domain.option;
 
 import com.simulator.domain.engine.RandomProvider;
-import com.simulator.domain.engine.SimulationEngine;
 import com.simulator.domain.model.Candle;
-import com.simulator.domain.model.PathWithVolatility;
-import com.simulator.domain.model.SimulationConfig;
+import com.simulator.domain.model.SimulatedPath;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.LongFunction;
 
@@ -44,41 +43,37 @@ public final class OptionChains {
     this.activity = new OptionActivity(activityParameters, randomFactory);
   }
 
-  public OptionChain at(
-      SimulationConfig config, PathWithVolatility trace, int sessionIndex, double riskFreeRate) {
-    return assemble(config, trace, sessionIndex, riskFreeRate, calendar::expiries);
+  public OptionChain at(UUID assetId, SimulatedPath path, int sessionIndex, double riskFreeRate) {
+    return assemble(assetId, path, sessionIndex, riskFreeRate, calendar::expiries);
   }
 
   public OptionChain at(
-      SimulationConfig config,
-      PathWithVolatility trace,
-      int sessionIndex,
-      double riskFreeRate,
-      LocalDate expiry) {
+      UUID assetId, SimulatedPath path, int sessionIndex, double riskFreeRate, LocalDate expiry) {
     Objects.requireNonNull(expiry, "El vencimiento");
     return assemble(
-        config, trace, sessionIndex, riskFreeRate, session -> onlyListed(session, expiry));
+        assetId, path, sessionIndex, riskFreeRate, session -> onlyListed(session, expiry));
   }
 
-  // Sin estado ni caché: la cadena es función pura de la traza, que se reproduce con la semilla.
-  // La superficie se pide antes que la vela porque es ella quien valida el índice de sesión.
+  // Sin estado ni caché: la cadena es función pura de las velas hasta la sesión y de la identidad
+  // del camino. La superficie se pide antes que la vela porque es ella quien valida el índice de
+  // sesión.
   private OptionChain assemble(
-      SimulationConfig config,
-      PathWithVolatility trace,
+      UUID assetId,
+      SimulatedPath path,
       int sessionIndex,
       double riskFreeRate,
       Function<LocalDate, List<LocalDate>> expiriesOf) {
-    Objects.requireNonNull(config, "config");
-    Objects.requireNonNull(trace, "trace");
-    ImpliedVolatilitySurface surface = surfaces.at(config, trace, sessionIndex, List.of());
-    Candle candle = trace.path().candles().get(sessionIndex);
+    Objects.requireNonNull(assetId, "assetId");
+    Objects.requireNonNull(path, "path");
+    ImpliedVolatilitySurface surface = surfaces.at(path.candles(), sessionIndex, List.of());
+    Candle candle = path.candles().get(sessionIndex);
     Market market =
         new Market(
             surface,
             candle.date(),
             candle.close(),
             riskFreeRate,
-            SimulationEngine.scenarioSeed(config.seed(), trace.path().index()),
+            OptionActivity.scenarioSeed(assetId, path.index()),
             candle.volume());
     List<OptionChainExpiry> expiries =
         expiriesOf.apply(market.session()).stream()

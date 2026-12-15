@@ -3,6 +3,10 @@ package com.simulator.support;
 import com.simulator.domain.engine.SeededRandomProvider;
 import com.simulator.domain.engine.TradingCalendar;
 import com.simulator.domain.model.Candle;
+import com.simulator.domain.option.OptionChain;
+import com.simulator.domain.option.OptionChainExpiry;
+import com.simulator.domain.option.OptionChainStrike;
+import com.simulator.domain.option.OptionQuote;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -57,6 +61,47 @@ public final class TestOptionSeries {
       values[i] = i % 2 == 0 ? rise : -fall;
     }
     return fromLogReturns(values);
+  }
+
+  // Conserva las fechas y las velas hasta la sesión y sustituye las posteriores por otras muy
+  // distintas; con truncate las descarta.
+  public static List<Candle> withDifferentFuture(
+      List<Candle> candles, int sessionIndex, boolean truncate) {
+    List<Candle> result = new ArrayList<>(candles.subList(0, sessionIndex + 1));
+    if (truncate) {
+      return List.copyOf(result);
+    }
+    double previousClose = candles.get(sessionIndex).close();
+    for (int i = sessionIndex + 1; i < candles.size(); i++) {
+      double close = previousClose * (i % 2 == 0 ? 1.07 : 0.93);
+      result.add(candle(candles.get(i).date(), previousClose, close));
+      previousClose = close;
+    }
+    return List.copyOf(result);
+  }
+
+  public static OptionChain valuationOnly(OptionChain chain) {
+    List<OptionChainExpiry> expiries =
+        chain.expiries().stream()
+            .map(expiry ->
+                new OptionChainExpiry(
+                    expiry.expiry(),
+                    expiry.tenor(),
+                    expiry.years(),
+                    expiry.strikes().stream()
+                        .map(strike ->
+                            new OptionChainStrike(
+                                strike.strike(),
+                                withoutActivity(strike.call()),
+                                withoutActivity(strike.put())))
+                        .toList()))
+            .toList();
+    return new OptionChain(chain.session(), chain.spot(), chain.riskFreeRate(), expiries);
+  }
+
+  private static OptionQuote withoutActivity(OptionQuote quote) {
+    return new OptionQuote(
+        quote.bid(), quote.mid(), quote.ask(), quote.impliedVolatility(), quote.valuation(), 0, 0);
   }
 
   private static Candle candle(LocalDate date, double open, double close) {
