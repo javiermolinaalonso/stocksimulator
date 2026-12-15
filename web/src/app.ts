@@ -36,7 +36,8 @@ import { createStrategySimulationView } from "./components/strategy-simulation-v
 import { DESIGNS, loadDesign, saveDesign, type DesignId } from "./designs";
 import { query } from "./dom";
 import { formatDate, formatPercent, formatPrice, formatVolatility, trendClass } from "./format";
-import { hashFor, statisticsHash, viewFromHash, type ViewId } from "./router";
+import { REAL_TICKER_MESSAGE } from "./options/chain";
+import { hashFor, optionsHash, statisticsHash, viewFromHash, type ViewId } from "./router";
 import { candlesAt, seriesStats } from "./series";
 
 const NO_OVERLAY: ChartOverlay = { lines: [], markers: [] };
@@ -166,9 +167,21 @@ export function mountApp(root: HTMLElement): void {
     }
     window.open(statisticsHash(currentDetail.id, 0), "_blank", "noopener");
   });
+  const optionsButton = document.createElement("button");
+  optionsButton.type = "button";
+  optionsButton.className = "strategy-button";
+  optionsButton.textContent = "Ver opciones";
+  optionsButton.disabled = true;
+  optionsButton.addEventListener("click", () => {
+    if (currentDetail === null) {
+      return;
+    }
+    window.open(optionsHash(currentDetail.id, null, null), "_blank", "noopener");
+  });
   query<HTMLElement>(chartPanel.element, ".chart-controls").prepend(
     strategyButton,
     statisticsButton,
+    optionsButton,
   );
   document.body.append(strategyDialog.element);
 
@@ -382,6 +395,13 @@ export function mountApp(root: HTMLElement): void {
   function renderActive(): void {
     strategyButton.disabled = currentDetail === null;
     statisticsButton.disabled = currentDetail === null;
+    const realTicker = currentDetail !== null && isReal(currentDetail);
+    optionsButton.disabled = currentDetail === null || realTicker;
+    if (realTicker) {
+      optionsButton.title = REAL_TICKER_MESSAGE;
+    } else {
+      optionsButton.removeAttribute("title");
+    }
     renderHero(currentDetail, activePath);
     chartPanel.render(currentDetail, activePath);
   }
