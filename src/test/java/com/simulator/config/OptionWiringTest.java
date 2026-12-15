@@ -12,6 +12,7 @@ import com.simulator.service.SimulationService;
 import com.simulator.service.properties.OptionChainProperties;
 import com.simulator.support.TestSimulations;
 import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -19,6 +20,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.ApplicationContext;
+import org.springframework.context.ConfigurableApplicationContext;
 
 @SpringBootTest
 class OptionWiringTest {
@@ -68,6 +70,30 @@ class OptionWiringTest {
         .withUserConfiguration(MinimalConfig.class)
         .withPropertyValues("simulator.options.risk-free-rate=NaN")
         .run(ctx -> assertThat(ctx).hasFailed());
+  }
+
+  @Test
+  void option_beans_are_declared_in_option_wiring() {
+    var factory = ((ConfigurableApplicationContext) context).getBeanFactory();
+    List<String> optionBeans =
+        List.of(
+            "volatilitySurfaceProfiles",
+            "impliedVolatilitySurfaces",
+            "optionExpiryCalendar",
+            "optionChains",
+            "optionChainService");
+    List<String> simulationBeans = List.of("tradingCalendar", "simulationEngine");
+
+    assertThat(optionBeans)
+        .allSatisfy(name ->
+            assertThat(factory.getBeanDefinition(name).getFactoryBeanName())
+                .as(name)
+                .isEqualTo("optionWiring"));
+    assertThat(simulationBeans)
+        .allSatisfy(name ->
+            assertThat(factory.getBeanDefinition(name).getFactoryBeanName())
+                .as(name)
+                .isEqualTo("simulationWiring"));
   }
 
   @Test
