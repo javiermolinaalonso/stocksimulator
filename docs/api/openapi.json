@@ -362,6 +362,65 @@
         }
       }
     },
+    "/api/v1/simulations/{simulationId}/paths/{pathIndex}/option-chain": {
+      "get": {
+        "tags": ["Options"],
+        "summary": "Option chain of a simulated session; computed on demand, not stored",
+        "operationId": "getOptionChain",
+        "parameters": [
+          {
+            "name": "simulationId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "pathIndex",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer", "format": "int32" }
+          },
+          {
+            "name": "session",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "expiry",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Option chain of the session",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OptionChainDto" }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid session, expiry or simulation without option chain",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          },
+          "404": {
+            "description": "Simulation or scenario not found",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/simulations/{id}": {
       "get": {
         "tags": ["Simulations"],
@@ -1188,6 +1247,59 @@
             "type": "array",
             "items": { "$ref": "#/components/schemas/CorrelogramDto" }
           }
+        }
+      },
+      "OptionChainDto": {
+        "type": "object",
+        "properties": {
+          "simulationId": { "type": "string", "format": "uuid" },
+          "ticker": { "type": "string" },
+          "pathIndex": { "type": "integer", "format": "int32" },
+          "session": { "type": "string", "format": "date" },
+          "spot": { "type": "number", "format": "double" },
+          "riskFreeRate": { "type": "number", "format": "double" },
+          "expiries": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/OptionExpiryDto" }
+          }
+        }
+      },
+      "OptionContractDto": {
+        "type": "object",
+        "properties": {
+          "bid": { "type": "number", "format": "double" },
+          "mid": { "type": "number", "format": "double" },
+          "ask": { "type": "number", "format": "double" },
+          "impliedVolatility": { "type": "number", "format": "double" },
+          "delta": { "type": "number", "format": "double" },
+          "gamma": { "type": "number", "format": "double" },
+          "theta": { "type": "number", "format": "double" },
+          "vega": { "type": "number", "format": "double" },
+          "volume": { "type": "integer", "format": "int64" },
+          "openInterest": { "type": "integer", "format": "int64" }
+        }
+      },
+      "OptionExpiryDto": {
+        "type": "object",
+        "properties": {
+          "expiry": { "type": "string", "format": "date" },
+          "tenor": {
+            "type": "string",
+            "enum": ["ZERO_DTE", "MONTHLY", "QUARTERLY"]
+          },
+          "daysToExpiry": { "type": "integer", "format": "int32" },
+          "strikes": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/OptionStrikeDto" }
+          }
+        }
+      },
+      "OptionStrikeDto": {
+        "type": "object",
+        "properties": {
+          "strike": { "type": "number", "format": "double" },
+          "call": { "$ref": "#/components/schemas/OptionContractDto" },
+          "put": { "$ref": "#/components/schemas/OptionContractDto" }
         }
       },
       "AssetProfileDto": {

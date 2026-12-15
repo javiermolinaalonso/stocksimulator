@@ -8,7 +8,9 @@ import com.simulator.domain.market.MarketDataRateLimitedException;
 import com.simulator.domain.market.MarketDataUnavailableException;
 import com.simulator.domain.market.TickerNotInPlanException;
 import com.simulator.domain.market.UnknownTickerException;
+import com.simulator.domain.option.InvalidOptionParametersException;
 import com.simulator.domain.strategy.InvalidStrategyParameterException;
+import com.simulator.service.exceptions.InvalidOptionChainRequestException;
 import com.simulator.service.exceptions.InvalidTickerImportException;
 import com.simulator.service.exceptions.ScenarioNotFoundException;
 import com.simulator.service.exceptions.SimulationLimitExceededException;
@@ -168,6 +170,30 @@ class GlobalExceptionHandlerTest {
     assertThat(problem.getDetail())
         .isEqualTo(
             "Twelve Data está limitando las peticiones. Espera un minuto y vuelve a intentarlo.");
+    assertHasNoParameter(problem);
+  }
+
+  @Test
+  void maps_invalid_option_chain_request_to_400_with_parameter() {
+    ProblemDetail problem =
+        handler.handleInvalidOptionChainRequest(
+            new InvalidOptionChainRequestException("session", "2026-03-07 no es una sesión"));
+
+    assertThat(problem.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+    assertThat(problem.getTitle()).isEqualTo("Cadena de opciones no disponible");
+    assertThat(problem.getDetail()).isEqualTo("2026-03-07 no es una sesión");
+    assertThat(problem.getProperties()).containsEntry("parameter", "session");
+  }
+
+  @Test
+  void maps_invalid_option_parameters_to_400_without_parameter() {
+    ProblemDetail problem =
+        handler.handleInvalidOptionParameters(
+            new InvalidOptionParametersException("El vencimiento 2026-03-07 no está listado"));
+
+    assertThat(problem.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+    assertThat(problem.getTitle()).isEqualTo("Parámetros de opción no válidos");
+    assertThat(problem.getDetail()).isEqualTo("El vencimiento 2026-03-07 no está listado");
     assertHasNoParameter(problem);
   }
 

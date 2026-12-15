@@ -6,7 +6,9 @@ import com.simulator.domain.market.MarketDataRateLimitedException;
 import com.simulator.domain.market.MarketDataUnavailableException;
 import com.simulator.domain.market.TickerNotInPlanException;
 import com.simulator.domain.market.UnknownTickerException;
+import com.simulator.domain.option.InvalidOptionParametersException;
 import com.simulator.domain.strategy.InvalidStrategyParameterException;
+import com.simulator.service.exceptions.InvalidOptionChainRequestException;
 import com.simulator.service.exceptions.InvalidTickerImportException;
 import com.simulator.service.exceptions.ScenarioNotFoundException;
 import com.simulator.service.exceptions.SimulationLimitExceededException;
@@ -131,6 +133,21 @@ public class GlobalExceptionHandler {
         HttpStatus.BAD_GATEWAY,
         "Twelve Data no disponible",
         "No se pudo conectar con Twelve Data. Inténtalo de nuevo.");
+  }
+
+  @ExceptionHandler(InvalidOptionChainRequestException.class)
+  ProblemDetail handleInvalidOptionChainRequest(InvalidOptionChainRequestException exception) {
+    ProblemDetail problem =
+        problem(
+            HttpStatus.BAD_REQUEST, "Cadena de opciones no disponible", exception.getMessage());
+    problem.setProperty("parameter", exception.parameter());
+    return problem;
+  }
+
+  @ExceptionHandler(InvalidOptionParametersException.class)
+  ProblemDetail handleInvalidOptionParameters(InvalidOptionParametersException exception) {
+    return problem(
+        HttpStatus.BAD_REQUEST, "Parámetros de opción no válidos", exception.getMessage());
   }
 
   private static ProblemDetail problem(HttpStatus status, String title, String detail) {
