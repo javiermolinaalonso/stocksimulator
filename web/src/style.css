@@ -2247,7 +2247,7 @@ th[aria-sort="descending"] .sort-button {
   z-index: 1;
   height: 32px;
   box-sizing: border-box;
-  background: var(--panel);
+  background: linear-gradient(var(--panel), var(--panel)), var(--bg);
   text-align: center;
 }
 
@@ -2256,7 +2256,7 @@ th[aria-sort="descending"] .sort-button {
   text-align: right;
 }
 
-.options-page .opt-num {
+.options-page .opt-table .opt-num {
   text-align: right;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
