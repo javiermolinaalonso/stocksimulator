@@ -2,6 +2,7 @@ package com.simulator.api.controllers;
 
 import com.simulator.api.mappers.OptionChainMapper;
 import com.simulator.api.response.OptionChainDto;
+import com.simulator.domain.option.CandleVolatility;
 import com.simulator.service.OptionChainReport;
 import com.simulator.service.OptionChainService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -46,8 +47,9 @@ public class OptionChainController {
   @ApiResponse(
       responseCode = "400",
       description =
-          "Not a session of the path, a session with fewer than 252 previous sessions, or an"
-              + " expiry that is not listed",
+          "Not a session of the path, a session with fewer than "
+              + CandleVolatility.HISTORY_SESSIONS
+              + " previous sessions, or an expiry that is not listed",
       content =
           @Content(
               mediaType = "application/problem+json",
