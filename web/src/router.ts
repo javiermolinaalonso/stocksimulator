@@ -56,6 +56,52 @@ export function statisticsHash(id: string, pathIndex: number | null): string {
   return pathIndex === 0 ? base : `${base}/${pathIndex}`;
 }
 
-export function reloadsOnHashChange(onStatisticsPage: boolean, hash: string): boolean {
-  return onStatisticsPage || statisticsRouteFromHash(hash) !== null;
+export interface OptionsRoute {
+  id: string;
+  session: string | null;
+  expiry: string | null;
+}
+
+const OPTIONS_PREFIX = `${PREFIX}opciones/`;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function isoDateOrNull(segment: string | undefined): string | null {
+  return segment !== undefined && ISO_DATE.test(segment) ? segment : null;
+}
+
+export function optionsRouteFromHash(hash: string): OptionsRoute | null {
+  if (!hash.startsWith(OPTIONS_PREFIX)) {
+    return null;
+  }
+  const [encodedId, sessionSegment, expirySegment] = hash
+    .slice(OPTIONS_PREFIX.length)
+    .replace(/\/$/, "")
+    .split("/");
+  if (encodedId === undefined || encodedId === "") {
+    return null;
+  }
+  let id: string;
+  try {
+    id = decodeURIComponent(encodedId);
+  } catch {
+    return null;
+  }
+  const session = isoDateOrNull(sessionSegment);
+  return { id, session, expiry: session === null ? null : isoDateOrNull(expirySegment) };
+}
+
+export function optionsHash(id: string, session: string | null, expiry: string | null): string {
+  const base = `${OPTIONS_PREFIX}${encodeURIComponent(id)}`;
+  if (session === null) {
+    return base;
+  }
+  return expiry === null ? `${base}/${session}` : `${base}/${session}/${expiry}`;
+}
+
+export function reloadsOnHashChange(onStandalonePage: boolean, hash: string): boolean {
+  return (
+    onStandalonePage ||
+    statisticsRouteFromHash(hash) !== null ||
+    optionsRouteFromHash(hash) !== null
+  );
 }
