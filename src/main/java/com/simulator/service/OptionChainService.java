@@ -13,7 +13,6 @@ import com.simulator.service.properties.OptionChainProperties;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
-import java.util.function.Function;
 import java.util.stream.IntStream;
 
 public class OptionChainService {
@@ -27,32 +26,17 @@ public class OptionChainService {
   private final SimulationService simulations;
   private final OptionChains chains;
   private final OptionChainProperties properties;
-  private final Function<SimulationResult, List<ScheduledEventMove>> eventsOf;
+  private final ScheduledEventService events;
 
   public OptionChainService(
       SimulationService simulations,
       OptionChains chains,
       OptionChainProperties properties,
       ScheduledEventService events) {
-    this(simulations, chains, properties, asset -> events.calendarOf(asset).moves());
-  }
-
-  // Transitorio: OptionWiring sigue construyendo el servicio sin calendario hasta que #272 lo
-  // cablee; lo retira #274.
-  public OptionChainService(
-      SimulationService simulations, OptionChains chains, OptionChainProperties properties) {
-    this(simulations, chains, properties, asset -> List.of());
-  }
-
-  private OptionChainService(
-      SimulationService simulations,
-      OptionChains chains,
-      OptionChainProperties properties,
-      Function<SimulationResult, List<ScheduledEventMove>> eventsOf) {
     this.simulations = simulations;
     this.chains = chains;
     this.properties = properties;
-    this.eventsOf = eventsOf;
+    this.events = events;
   }
 
   public OptionChainReport chain(UUID simulationId, int pathIndex, LocalDate session) {
@@ -87,7 +71,7 @@ public class OptionChainService {
         simulationId,
         simulation.config().ticker(),
         pathIndex,
-        chainAt.at(simulation.id(), path, sessionIndex, eventsOf.apply(simulation)));
+        chainAt.at(simulation.id(), path, sessionIndex, events.calendarOf(simulation).moves()));
   }
 
   private static int sessionIndex(List<Candle> candles, LocalDate session) {

@@ -58,7 +58,8 @@ class OptionChainServiceTest {
   private static final int HISTORY = CandleVolatility.HISTORY_SESSIONS;
   private static final double R = BlackScholes.DEFAULT_RISK_FREE_RATE;
   private static final SimulationConfig CONFIG =
-      TestSimulations.config(2, DAYS, TestSimulations.gbm(0.08, 0.30));
+      TestSimulations.config(
+          2, DAYS, TestSimulations.gbm(0.08, 0.30).withAssetProfile("global-index"));
   private static final UUID UNKNOWN = UUID.fromString("00000000-0000-0000-0000-000000000099");
 
   private static final class CountingRepository implements SimulationRepository {
@@ -107,7 +108,22 @@ class OptionChainServiceTest {
 
   private static OptionChainService service(
       SimulationService simulations, OptionChainProperties properties) {
-    return new OptionChainService(simulations, chains(), properties);
+    return new OptionChainService(
+        simulations,
+        chains(),
+        properties,
+        new ScheduledEventService(
+            simulations,
+            new FakeEventCalendarRepository(),
+            baseCalendar(),
+            TestMarketData.sequentialIds()));
+  }
+
+  private static BaseEventCalendar baseCalendar() {
+    return new BaseEventCalendar(
+        EarningsCalendarParameters.standard(),
+        TradingCalendar.weekdays(),
+        new OptionExpiryCalendar(TradingCalendar.weekdays()));
   }
 
   private List<Candle> candles(int pathIndex) {
@@ -284,7 +300,13 @@ class OptionChainServiceTest {
   void same_candles_same_valuation_whatever_the_model_and_seed() {
     SimulationConfig otherConfig =
         new SimulationConfig(
-            "OTHER", TestSimulations.START, DAYS, 2, 7L, 100.0, TestSimulations.gjr(Map.of()));
+            "OTHER",
+            TestSimulations.START,
+            DAYS,
+            2,
+            7L,
+            100.0,
+            TestSimulations.gjr(Map.of()).withAssetProfile("global-index"));
     SimulationResult other =
         new SimulationResult(TestMarketData.id(60), otherConfig, simulation.paths());
     repository.save(other);
@@ -343,11 +365,7 @@ class OptionChainServiceTest {
   private static final int EVENT_SESSION_INDEX = 300;
   private static final long IMPORTED_ID = 500;
 
-  private final BaseEventCalendar base =
-      new BaseEventCalendar(
-          EarningsCalendarParameters.standard(),
-          TradingCalendar.weekdays(),
-          new OptionExpiryCalendar(TradingCalendar.weekdays()));
+  private final BaseEventCalendar base = baseCalendar();
   private final FakeEventCalendarRepository eventRepository = new FakeEventCalendarRepository();
   private final SimulationService eventSimulations = simulations(new CountingRepository());
   private final ScheduledEventService events =
@@ -458,5 +476,14 @@ class OptionChainServiceTest {
     events.delete(asset.id(), added.id());
 
     assertThat(served(asset)).isEqualTo(reference);
+  }
+
+  @Test
+  void there_is_no_constructor_without_events() {
+    var constructors = OptionChainService.class.getConstructors();
+
+    assertThat(constructors).hasSize(1);
+    var parameters = constructors[0].getParameterTypes();
+    assertThat(parameters[parameters.length - 1]).isEqualTo(ScheduledEventService.class);
   }
 }
