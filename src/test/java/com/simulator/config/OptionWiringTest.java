@@ -3,18 +3,23 @@ package com.simulator.config;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.simulator.domain.engine.TradingCalendar;
+import com.simulator.domain.event.ScheduledEvent;
 import com.simulator.domain.model.SimulationResult;
 import com.simulator.domain.option.EquitySurfaceProfile;
 import com.simulator.domain.option.ExpiryTenor;
 import com.simulator.domain.option.ImpliedVolatilitySurfaces;
+import com.simulator.domain.option.OptionChain;
+import com.simulator.domain.option.OptionChainExpiry;
 import com.simulator.domain.option.OptionChains;
 import com.simulator.service.OptionChainReport;
 import com.simulator.service.OptionChainService;
+import com.simulator.service.ScheduledEventService;
 import com.simulator.service.SimulationService;
 import com.simulator.service.properties.OptionChainProperties;
 import com.simulator.service.properties.OptionSurfaceProperties;
 import com.simulator.support.TestSimulations;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -51,6 +56,11 @@ class OptionWiringTest {
     @Bean
     SimulationService simulationService() {
       return Mockito.mock(SimulationService.class);
+    }
+
+    @Bean
+    ScheduledEventService scheduledEventService() {
+      return Mockito.mock(ScheduledEventService.class);
     }
   }
 
@@ -129,6 +139,57 @@ class OptionWiringTest {
 
     assertThat(report.chain().riskFreeRate()).isEqualTo(0.04);
     assertThat(report.chain().expiries().getFirst().tenor()).isEqualTo(ExpiryTenor.ZERO_DTE);
+  }
+
+  @Test
+  void chain_end_to_end_includes_scheduled_events() {
+    SimulationResult simulation =
+        simulations.simulate(
+            TestSimulations.config(
+                1, 400, TestSimulations.gbm(0.08, 0.25).withAssetProfile("large-cap")));
+    LocalDate session = simulation.paths().getFirst().candles().get(300).date();
+    LocalDate nextEarnings =
+        context.getBean(ScheduledEventService.class).calendar(simulation.id()).events().stream()
+            .map(ScheduledEvent::date)
+            .filter(date -> date.isAfter(session))
+            .min(Comparator.naturalOrder())
+            .orElseThrow();
+
+    OptionChain actual =
+        context.getBean(OptionChainService.class).chain(simulation.id(), 0, session).chain();
+    OptionChain reference =
+        context
+            .getBean(OptionChains.class)
+            .at(
+                simulation.id(),
+                simulation.paths().getFirst(),
+                300,
+                context.getBean(OptionChainProperties.class).riskFreeRate(),
+                List.of());
+
+    assertThat(actual.expiries()).hasSameSizeAs(reference.expiries());
+    int unaffected = 0;
+    for (int i = 0; i < reference.expiries().size(); i++) {
+      var expected = reference.expiries().get(i);
+      var served = actual.expiries().get(i);
+      if (expected.expiry().isBefore(nextEarnings)) {
+        unaffected++;
+        assertThat(served).as("expiry %s", expected.expiry()).isEqualTo(expected);
+      } else {
+        assertThat(atmVolatility(served, actual.spot()))
+            .as("expiry %s", expected.expiry())
+            .isGreaterThan(atmVolatility(expected, reference.spot()));
+      }
+    }
+    assertThat(unaffected).isBetween(1, reference.expiries().size() - 1);
+  }
+
+  private static double atmVolatility(OptionChainExpiry expiry, double spot) {
+    return expiry.strikes().stream()
+        .min(Comparator.comparingDouble(strike -> Math.abs(strike.strike() - spot)))
+        .orElseThrow()
+        .call()
+        .impliedVolatility();
   }
 
   @Test
