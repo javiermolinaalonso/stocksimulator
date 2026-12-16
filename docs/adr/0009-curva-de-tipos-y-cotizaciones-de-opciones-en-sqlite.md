@@ -46,4 +46,6 @@ guardar otra cosa.
 - La base de datos crece con las instantáneas descargadas; es regenerable desde el conector.
 - La migración V3 es aditiva y no se puede editar una vez publicada: cualquier cambio de esquema va
   en una migración nueva.
+- Importar las velas de un símbolo con `calibration import` sustituye la serie importada que ya
+  hubiera con ese símbolo (por ejemplo, la de Twelve Data pasa a ser la de Interactive Brokers).
 - Cualquier otro dato guardado, o cambiar de base de datos, requiere un ADR nuevo.
