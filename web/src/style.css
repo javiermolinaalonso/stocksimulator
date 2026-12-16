@@ -40,6 +40,7 @@
   --chart-buy: #34d399;
   --chart-sell: #ff7a76;
   --chart-contribution: #38bdf8;
+  --chart-event: #fbbf24;
   --chart-equity-strategy: #34d399;
   --chart-equity-dca: #fbbf24;
   --chart-equity-contributed: #94a3b8;
@@ -78,6 +79,7 @@
   --chart-buy: #0f9d58;
   --chart-sell: #d93025;
   --chart-contribution: #0369a1;
+  --chart-event: #b45309;
   --chart-equity-strategy: #0f766e;
   --chart-equity-dca: #b45309;
   --chart-equity-contributed: #475569;
@@ -116,6 +118,7 @@
   --chart-buy: #34d399;
   --chart-sell: #fb7185;
   --chart-contribution: #7dd3fc;
+  --chart-event: #fcd34d;
   --chart-equity-strategy: #67e8f9;
   --chart-equity-dca: #fbbf24;
   --chart-equity-contributed: #c4b5fd;
@@ -737,6 +740,19 @@ body {
 
 .legend-marker.contribution {
   color: var(--chart-contribution);
+}
+
+.legend-marker.event {
+  font-weight: 700;
+  color: var(--chart-event);
+}
+
+.chart-tooltip-event {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--chart-event);
 }
 
 /* ---------- Side panel: form ---------- */
