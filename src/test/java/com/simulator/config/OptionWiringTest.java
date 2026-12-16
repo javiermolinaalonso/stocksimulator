@@ -1,6 +1,7 @@
 package com.simulator.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import com.simulator.domain.engine.TradingCalendar;
 import com.simulator.domain.event.ScheduledEvent;
@@ -11,17 +12,22 @@ import com.simulator.domain.option.ImpliedVolatilitySurfaces;
 import com.simulator.domain.option.OptionChain;
 import com.simulator.domain.option.OptionChainExpiry;
 import com.simulator.domain.option.OptionChains;
+import com.simulator.domain.port.RateCurveRepository;
 import com.simulator.domain.rates.RateCurve;
+import com.simulator.domain.rates.RateSeries;
 import com.simulator.service.OptionChainReport;
 import com.simulator.service.OptionChainService;
+import com.simulator.service.RateCurveService;
 import com.simulator.service.ScheduledEventService;
 import com.simulator.service.SimulationService;
 import com.simulator.service.properties.OptionChainProperties;
 import com.simulator.service.properties.OptionSurfaceProperties;
+import com.simulator.support.FakeRateCurveRepository;
 import com.simulator.support.TestSimulations;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -62,6 +68,11 @@ class OptionWiringTest {
     @Bean
     ScheduledEventService scheduledEventService() {
       return Mockito.mock(ScheduledEventService.class);
+    }
+
+    @Bean
+    RateCurveService rateCurveService() {
+      return new RateCurveService(new FakeRateCurveRepository(), new OptionChainProperties(null));
     }
   }
 
@@ -191,6 +202,42 @@ class OptionWiringTest {
         .orElseThrow()
         .call()
         .impliedVolatility();
+  }
+
+  // Contexto y base propios: los puntos guardados no deben alterar las sesiones de los demás tests.
+  @Nested
+  @SpringBootTest(
+      properties = "simulator.database.file=target/test-data/option-wiring-${random.uuid}.db")
+  class StoredCurve {
+
+    @Autowired private ApplicationContext nested;
+    @Autowired private SimulationService nestedSimulations;
+    @Autowired private RateCurveRepository repository;
+
+    @Test
+    void chain_uses_the_stored_curve() {
+      SimulationResult simulation = nestedSimulations.simulate(TestSimulations.config(1, 300));
+      LocalDate session = simulation.paths().getFirst().candles().get(260).date();
+      repository.saveAll(
+          List.of(
+              RateSeries.IRX.point(session.minusDays(1), 42.72),
+              RateSeries.FVX.point(session.minusDays(1), 46.73)));
+
+      OptionChain chain =
+          nested.getBean(OptionChainService.class).chain(simulation.id(), 0, session).chain();
+
+      RateCurve curve = nested.getBean(RateCurveService.class).at(session);
+      assertThat(chain.riskFreeRate()).isEqualTo(RateSeries.IRX.continuousRate(42.72));
+      OptionChainExpiry last = chain.expiries().getLast();
+      assertThat(last.years()).isGreaterThan(1.0);
+      double discount = Math.exp(-curve.rate(last.years()) * last.years());
+      assertThat(last.strikes())
+          .isNotEmpty()
+          .allSatisfy(strike ->
+              assertThat(strike.call().mid() - strike.put().mid())
+                  .isCloseTo(
+                      chain.spot() - strike.strike() * discount, within(1e-8 * chain.spot())));
+    }
   }
 
   @Test
