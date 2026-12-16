@@ -164,7 +164,7 @@ def check_gh(agent: str, command: str) -> None:
 
 
 def check_bash(agent: str, command: str) -> None:
-    if re.search(r"task\.py\s+(start|stop|setup|set-area)\b", command):
+    if re.search(r"task\.py\s+(start|stop|setup|set-area|verify|report|merge|finish)\b", command):
         deny("solo el orquestador abre o cierra fases con task.py.")
     check_gh(agent, command)
     if GH_TEXT.match(command):

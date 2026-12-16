@@ -34,9 +34,13 @@ por rondas: lanza el grupo paralelo si hay al menos dos y, si no, la siguiente t
 Serie: para cada `#N`:
 
 1. **RED** (si declara `tests:`): `$T start N red` → **test-designer** con "Fase RED del issue #N".
-   Exige evidencia de que fallan por la razón esperada. `$T stop`.
-2. **GREEN**: `$T start N green` → el **owner** (`agent:*`) con "Fase GREEN del issue #N". `$T stop`.
-3. **VERIFY**: lo ejecuta el orquestador con Bash, sin lanzar un subagente. El comando ejecuta
+   Exige evidencia de que fallan por la razón esperada. `$T stop N --transcript <output_file del
+   agente>` (la ruta viene en el resultado de lanzarlo; guarda el desglose de tiempos).
+2. **GREEN**: `$T start N green` → el **owner** (`agent:*`) con "Fase GREEN del issue #N".
+   `$T stop N --transcript <output_file del agente>`. Si reabres una fase con SendMessage, usa la
+   misma transcripción: el desglose solo cuenta el tramo de cada fase.
+3. **VERIFY**: lo ejecuta el orquestador con `$T verify N "<comando>"` (cronometra y guarda el
+   resultado), sin lanzar un subagente. El comando ejecuta
    solo las clases de la tarea, nunca `./scripts/verify.sh` completo: en Java,
    `./mvnw -q test -Dtest=<clases de tests: del issue>`; en web, `lint`, `typecheck`,
    `format:check` y `test -- <ficheros>`. Maven compila todo, así que una rotura de compilación
@@ -47,8 +51,10 @@ Serie: para cada `#N`:
    reviewer con `./scripts/verify.sh`. Si sale ROJO, reabre GREEN con el owner pasándole el
    resumen. Máximo 2 reintentos; después para y pregunta. Los encargos de RED y GREEN piden la
    misma ejecución acotada, no el `verify` completo; el orquestador tampoco lo repite por tarea.
-4. `gh issue close N --comment "<evidencia de RED, GREEN y VERIFY>"`.
-5. Commit en la rama de F solo con los ficheros de la tarea (`tests:` y `files:`), en
+4. `gh issue close N --comment "<evidencia de RED, GREEN y VERIFY>"` y `$T report N`: escribe
+   `cycle_time/<N>-<nombre>.md` con los tiempos de la tarea (por fase y dentro de cada fase).
+5. Commit en la rama de F solo con los ficheros de la tarea (`tests:` y `files:`) y su informe
+   de tiempos `cycle_time/<N>-*.md`, en
    Conventional Commits con `Refs #F, closes #N`.
 6. Push de la rama de F (la CI de GitHub verifica en segundo plano, ver §4) y siguiente tarea.
 
@@ -65,7 +71,7 @@ ni tareas con rutas solapadas. Cada tarea del grupo trabaja en su propio worktre
 1. RED de todo el grupo: `$T start N red --worktree` por tarea y un **test-designer** por tarea,
    lanzados en el mismo mensaje. Cada encargo dice la ruta absoluta de su worktree
    («trabajas en <ruta>; todas las rutas son absolutas bajo ella; ejecuta Maven con
-   `cd <ruta> && ./mvnw ...`»). `$T stop N` al terminar cada uno. Haz commit de los tests en
+   `cd <ruta> && ./mvnw ...`»). `$T stop N --transcript <output_file>` al terminar cada uno. Haz commit de los tests en
    el worktree de la tarea (`git -C <ruta> add/commit`).
 2. GREEN de todo el grupo igual (`$T start N green --worktree`, un owner por tarea), `$T stop N`.
 3. VERIFY de cada tarea con Bash dentro de su worktree. Commit en su rama (`Refs #F, closes #N`).

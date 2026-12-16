@@ -9,7 +9,11 @@
   task.py start  <issue> red|green [--worktree]
                                         abre una fase (red: test-designer, green: owner); con
                                         --worktree trabaja en su propio worktree y rama task/<N>
-  task.py stop   [<issue>]              cierra la fase y deja en el issue los ficheros tocados
+  task.py stop   [<issue>] [--transcript <fichero>]
+                                        cierra la fase y deja en el issue los ficheros tocados;
+                                        con la transcripción del agente guarda su desglose de tiempos
+  task.py verify <issue> "<comando>"    ejecuta y cronometra una verificación en el árbol de la tarea
+  task.py report <issue>                escribe cycle_time/<N>-<nombre>.md con los tiempos de la tarea
   task.py status                        muestra las fases activas
   task.py merge  <issue>                rebasa task/<N> sobre la rama actual y la integra (ff)
   task.py finish <issue>                borra el worktree y la rama de una tarea ya integrada
@@ -37,8 +41,11 @@ import re
 import shutil
 import subprocess
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import cycle_time  # noqa: E402
 
 ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR", Path(__file__).parents[2])).resolve()
 STATE_DIR = ROOT / ".claude/harness/state"
@@ -150,6 +157,28 @@ def out_of_scope(state: dict) -> list:
 def any_match(path: str, patterns) -> bool:
     return any(fnmatch.fnmatch(path, p) or fnmatch.fnmatch(path, p.replace("**/", ""))
                for p in patterns)
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def timing_file(feature: int, number: int) -> Path:
+    folder = feature_dir(feature) / "timing"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder / f"{number}.json"
+
+
+def load_timing(feature: int, number: int, title: str) -> dict:
+    path = timing_file(feature, number)
+    if path.exists():
+        return json.loads(path.read_text())
+    return {"issue": number, "feature": feature, "title": title, "phases": [], "verify": []}
+
+
+def save_timing(data: dict) -> None:
+    timing_file(data["feature"], data["issue"]).write_text(
+        json.dumps(data, indent=2, ensure_ascii=False))
 
 
 def state_root(state: dict) -> Path:
@@ -340,6 +369,7 @@ def cmd_start(number: int, phase: str, worktree: bool = False) -> None:
         "scope": meta.get("tests", []) + meta.get("files", []),
         "contract": meta.get("contract", "changes"),
         "fingerprint": worktree_fingerprint(root),
+        "started_at": now_iso(),
     }
     if worktree:
         state["root"] = str(root)
@@ -365,7 +395,7 @@ def touched(state: dict) -> list:
     return sorted(seen.items())
 
 
-def cmd_stop(number: int = None) -> None:
+def cmd_stop(number: int = None, transcript: str = None) -> None:
     states = active_states()
     if not states:
         print("No hay fase activa.")
@@ -391,11 +421,52 @@ def cmd_stop(number: int = None) -> None:
     gh("issue", "comment", str(state["issue"]), "--body", body, check=False)
     gh("issue", "edit", str(state["issue"]), "--remove-label", "status:in-progress", check=False)
     progress(state["feature"], f"stop\t#{state['issue']}\t{state['phase']}\t{state['role']}")
+    stopped_at = now_iso()
+    timing = load_timing(state["feature"], state["issue"], state["title"])
+    record = {"phase": state["phase"], "role": state["role"],
+              "start": state.get("started_at", stopped_at), "stop": stopped_at}
+    if transcript and Path(transcript).exists():
+        record["transcript"] = transcript
+        record["analysis"] = cycle_time.analyze(transcript, record["start"], stopped_at)
+    timing["phases"].append(record)
+    save_timing(timing)
     state_file(state["issue"]).unlink()
     print(f"Cerrada #{state['issue']} ({state['phase']}). {len(files)} fichero(s) tocados.")
     if outside:
         print("ATENCIÓN: cambios fuera del alcance de la fase: " + ", ".join(outside))
         sys.exit(3)
+
+
+def task_root(number: int) -> Path:
+    return worktree_path(number) if worktree_path(number).exists() else ROOT
+
+
+def cmd_verify(number: int, command: str) -> None:
+    task = load_task(number)
+    started = now_iso()
+    result = subprocess.run(command, shell=True, cwd=task_root(number), capture_output=True,
+                            text=True)
+    stopped = now_iso()
+    seconds = (cycle_time.parse_time(stopped) - cycle_time.parse_time(started)).total_seconds()
+    timing = load_timing(task["meta"]["feature"], number, task["title"])
+    timing["verify"].append({"command": command, "start": started, "stop": stopped,
+                             "seconds": round(seconds, 1), "exit": result.returncode})
+    save_timing(timing)
+    print("\n".join((result.stdout + result.stderr).splitlines()[-40:]))
+    print(f"verify #{number}: exit {result.returncode} en {cycle_time.fmt(seconds)}")
+    sys.exit(result.returncode)
+
+
+def cmd_report(number: int) -> None:
+    task = load_task(number)
+    timing = load_timing(task["meta"]["feature"], number, task["title"])
+    if not timing["phases"]:
+        sys.exit(f"#{number} no tiene fases registradas.")
+    folder = task_root(number) / "cycle_time"
+    folder.mkdir(exist_ok=True)
+    path = folder / f"{number}-{cycle_time.slug(task['title'])}.md"
+    path.write_text(cycle_time.render(timing))
+    print(path.relative_to(task_root(number)).as_posix() + f" (en {task_root(number)})")
 
 
 def cmd_status() -> None:
@@ -485,11 +556,21 @@ def cmd_diff(feature: int) -> None:
 
 def main() -> None:
     args = sys.argv[1:]
+    if args and args[0] == "stop":
+        transcript = None
+        if "--transcript" in args:
+            index = args.index("--transcript")
+            transcript = args[index + 1] if index + 1 < len(args) else sys.exit(__doc__)
+            args = args[:index] + args[index + 2:]
+        cmd_stop(issue_number(args[1]) if len(args) > 1 else None, transcript)
+        return
+    if args and args[0] == "verify" and len(args) == 3:
+        cmd_verify(issue_number(args[1]), args[2])
+        return
     commands = {
         ("setup", 0): lambda: cmd_setup(),
         ("set-area", 2): lambda: cmd_set_area(issue_number(args[1]), args[2]),
-        ("stop", 0): lambda: cmd_stop(),
-        ("stop", 1): lambda: cmd_stop(issue_number(args[1])),
+        ("report", 1): lambda: cmd_report(issue_number(args[1])),
         ("status", 0): lambda: cmd_status(),
         ("show", 1): lambda: cmd_show(issue_number(args[1])),
         ("list", 1): lambda: cmd_list(issue_number(args[1])),
