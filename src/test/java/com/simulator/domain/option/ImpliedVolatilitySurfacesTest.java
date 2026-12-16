@@ -238,6 +238,14 @@ class ImpliedVolatilitySurfacesTest {
   }
 
   @Test
+  void exposes_the_profile_dividend_yield() {
+    var surfaces =
+        new ImpliedVolatilitySurfaces(new EquitySurfaceProfile(0.02, 5.0, 0.0, 0.30, 0.013));
+
+    assertThat(surfaces.dividendYield()).isEqualTo(0.013);
+  }
+
+  @Test
   void rejects_null_arguments() {
     var candles = gbm(0.30, 300);
 

@@ -41,10 +41,20 @@ class OptionChainsTest {
   private static final ImpliedVolatilitySurfaces SURFACES =
       new ImpliedVolatilitySurfaces(EquitySurfaceProfile.standard());
 
+  private static final double Q = 0.02;
+  private static final EquitySurfaceProfile DIVIDEND_PROFILE =
+      new EquitySurfaceProfile(0.02, 5.0, 0.0, 0.30, Q);
+  private static final ImpliedVolatilitySurfaces DIVIDEND_SURFACES =
+      new ImpliedVolatilitySurfaces(DIVIDEND_PROFILE);
+
   private static OptionChains chains() {
+    return chains(SURFACES);
+  }
+
+  private static OptionChains chains(ImpliedVolatilitySurfaces surfaces) {
     return new OptionChains(
         CALENDAR,
-        SURFACES,
+        surfaces,
         OptionSpreadParameters.standard(),
         OptionActivityParameters.standard(),
         SeededRandomProvider::new);
@@ -79,7 +89,11 @@ class OptionChainsTest {
   }
 
   private static List<OptionChain> allChains() {
-    var chains = chains();
+    return allChains(SURFACES);
+  }
+
+  private static List<OptionChain> allChains(ImpliedVolatilitySurfaces surfaces) {
+    var chains = chains(surfaces);
     var result = new ArrayList<OptionChain>();
     for (var path : paths()) {
       for (int session : SESSIONS) {
@@ -129,7 +143,8 @@ class OptionChainsTest {
         for (var type : OptionType.values()) {
           var quote = quote(strike, type);
           double iv = surface.volatility(spot, strike.strike(), expiry.expiry(), 0);
-          var valuation = BlackScholes.value(type, spot, strike.strike(), expiry.years(), iv, R);
+          var valuation =
+              BlackScholes.value(type, spot, strike.strike(), expiry.years(), iv, R, 0.0);
 
           assertThat(quote.impliedVolatility()).isEqualTo(iv);
           assertThat(quote.valuation()).isEqualTo(valuation);
@@ -171,8 +186,27 @@ class OptionChainsTest {
   }
 
   @Test
-  void quotes_are_consistent() {
-    for (var chain : allChains()) {
+  void put_call_parity_holds_with_dividend() {
+    for (var chain : allChains(DIVIDEND_SURFACES)) {
+      double spot = chain.spot();
+      for (var expiry : chain.expiries()) {
+        if (expiry.years() <= 0) {
+          continue;
+        }
+        double forward = spot * Math.exp(-Q * expiry.years());
+        double discount = Math.exp(-R * expiry.years());
+        for (var strike : expiry.strikes()) {
+          assertThat(strike.call().mid() - strike.put().mid())
+              .isCloseTo(forward - strike.strike() * discount, within(1e-8 * spot));
+        }
+      }
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(doubles = {0.0, Q})
+  void quotes_are_consistent(double dividend) {
+    for (var chain : allChains(surfacesWith(dividend))) {
       for (var expiry : chain.expiries()) {
         for (var strike : expiry.strikes()) {
           for (var type : OptionType.values()) {
@@ -188,12 +222,18 @@ class OptionChainsTest {
     }
   }
 
-  @Test
-  void implied_volatility_stays_within_bounds() {
-    var chains = chains();
+  private static ImpliedVolatilitySurfaces surfacesWith(double dividend) {
+    return new ImpliedVolatilitySurfaces(new EquitySurfaceProfile(0.02, 5.0, 0.0, 0.30, dividend));
+  }
+
+  @ParameterizedTest
+  @ValueSource(doubles = {0.0, Q})
+  void implied_volatility_stays_within_bounds(double dividend) {
+    var surfaces = surfacesWith(dividend);
+    var chains = chains(surfaces);
     var flat = TestOptionSeries.fromLogReturns(new double[300]);
     var extreme = TestOptionSeries.constantMagnitude(8.0, 300, 42);
-    var all = new ArrayList<>(allChains());
+    var all = new ArrayList<>(allChains(surfaces));
     var flatChains = new ArrayList<OptionChain>();
     var extremeChains = new ArrayList<OptionChain>();
     for (int session : new int[] {252, 300}) {
@@ -288,19 +328,21 @@ class OptionChainsTest {
     assertThat(strictSomewhere).isTrue();
   }
 
-  @Test
-  void same_inputs_same_chain() {
+  @ParameterizedTest
+  @ValueSource(doubles = {0.0, Q})
+  void same_inputs_same_chain(double dividend) {
+    var surfaces = surfacesWith(dividend);
     var path = garchPath();
-    var fresh = chains().at(ID, path, 450, R, List.of());
+    var fresh = chains(surfaces).at(ID, path, 450, R, List.of());
 
-    var otherChains = chains();
+    var otherChains = chains(surfaces);
     for (int session = 252; session < 450; session += 10) {
       otherChains.at(ID, enginePath(garch(), 1), session, R, List.of());
     }
     var warmed = otherChains.at(ID, enginePath(garch(), 1), 450, R, List.of());
 
     assertThat(warmed).isEqualTo(fresh);
-    assertThat(chains().at(ID, path, 450, R, List.of())).isEqualTo(fresh);
+    assertThat(chains(surfaces).at(ID, path, 450, R, List.of())).isEqualTo(fresh);
   }
 
   @Test
