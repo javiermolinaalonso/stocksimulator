@@ -9,6 +9,93 @@
     { "url": "http://localhost", "description": "Generated server url" }
   ],
   "paths": {
+    "/api/v1/simulations/{simulationId}/events/{eventId}": {
+      "put": {
+        "tags": ["Scheduled events"],
+        "summary": "Replaces an event of the calendar of the asset",
+        "operationId": "updateScheduledEvent",
+        "parameters": [
+          {
+            "name": "simulationId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduledEventRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Event replaced",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ScheduledEventDto" }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing date or type, unreadable body, expected move out of range or an event of the same type already on that day",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          },
+          "404": {
+            "description": "Simulation or event not found",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Scheduled events"],
+        "summary": "Removes an event from the calendar of the asset",
+        "operationId": "deleteScheduledEvent",
+        "parameters": [
+          {
+            "name": "simulationId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "204": { "description": "Event removed" },
+          "404": {
+            "description": "Simulation or event not found",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ticker-imports": {
       "post": {
         "tags": ["Ticker imports"],
@@ -270,6 +357,90 @@
         }
       }
     },
+    "/api/v1/simulations/{simulationId}/events": {
+      "get": {
+        "tags": ["Scheduled events"],
+        "summary": "Event calendar of a simulated or imported asset, with its default expected move",
+        "operationId": "listScheduledEvents",
+        "parameters": [
+          {
+            "name": "simulationId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Calendar ordered by date, type and id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledEventCalendarDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Simulation not found",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Scheduled events"],
+        "summary": "Adds an event to the calendar of the asset",
+        "operationId": "createScheduledEvent",
+        "parameters": [
+          {
+            "name": "simulationId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduledEventRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Event created",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ScheduledEventDto" }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing date or type, unreadable body, expected move out of range or an event of the same type already on that day",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          },
+          "404": {
+            "description": "Simulation not found",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/strategies": {
       "get": {
         "tags": ["Strategies"],
@@ -469,6 +640,56 @@
   },
   "components": {
     "schemas": {
+      "ScheduledEventRequestDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "Day of the event",
+            "example": "2026-12-24"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["EARNINGS", "NEWS", "MACRO", "CORPORATE"]
+          },
+          "expectedMove": {
+            "type": ["number", "null"],
+            "format": "double",
+            "description": "Expected standard deviation of the log-return as a fraction (0.05 = 5 %), above 0 and at most 1; the default expected move of the calendar when omitted",
+            "example": 0.05
+          }
+        },
+        "required": ["date", "type"]
+      },
+      "ScheduledEventDto": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "date": { "type": "string", "format": "date" },
+          "type": {
+            "type": "string",
+            "enum": ["EARNINGS", "NEWS", "MACRO", "CORPORATE"]
+          },
+          "expectedMove": {
+            "type": "number",
+            "format": "double",
+            "description": "Expected standard deviation of the log-return of the event, as a fraction (0.05 = 5 %)",
+            "example": 0.05
+          }
+        }
+      },
+      "ProblemDetail": {
+        "type": "object",
+        "properties": {
+          "type": { "type": "string", "format": "uri" },
+          "title": { "type": "string" },
+          "status": { "type": "integer", "format": "int32" },
+          "detail": { "type": "string" },
+          "instance": { "type": "string", "format": "uri" },
+          "properties": { "type": "object", "additionalProperties": {} }
+        }
+      },
       "TickerImportRequestDto": {
         "type": "object",
         "properties": {
@@ -492,17 +713,6 @@
           }
         },
         "required": ["from", "ticker", "to"]
-      },
-      "ProblemDetail": {
-        "type": "object",
-        "properties": {
-          "type": { "type": "string", "format": "uri" },
-          "title": { "type": "string" },
-          "status": { "type": "integer", "format": "int32" },
-          "detail": { "type": "string" },
-          "instance": { "type": "string", "format": "uri" },
-          "properties": { "type": "object", "additionalProperties": {} }
-        }
       },
       "CandleDto": {
         "type": "object",
@@ -1300,6 +1510,22 @@
           "strike": { "type": "number", "format": "double" },
           "call": { "$ref": "#/components/schemas/OptionContractDto" },
           "put": { "$ref": "#/components/schemas/OptionContractDto" }
+        }
+      },
+      "ScheduledEventCalendarDto": {
+        "type": "object",
+        "properties": {
+          "defaultExpectedMove": {
+            "type": "number",
+            "format": "double",
+            "description": "Expected move applied when an event is saved without one",
+            "example": 0.05
+          },
+          "events": {
+            "type": "array",
+            "description": "Events ordered by date, type and id",
+            "items": { "$ref": "#/components/schemas/ScheduledEventDto" }
+          }
         }
       },
       "AssetProfileDto": {
