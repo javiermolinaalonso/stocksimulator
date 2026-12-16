@@ -36,6 +36,29 @@ class OptionVolatilitySourceTest {
   }
 
   @Test
+  void calibration_does_not_depend_on_the_generation_model() {
+    noClasses()
+        .that()
+        .resideInAPackage("com.simulator.domain.calibration..")
+        .should()
+        .dependOnClassesThat()
+        .haveSimpleName("PriceModels")
+        .orShould()
+        .dependOnClassesThat()
+        .haveSimpleName("SimulationEngine")
+        .orShould()
+        .dependOnClassesThat()
+        .haveSimpleName("PathWithVolatility")
+        .orShould()
+        .dependOnClassesThat()
+        .haveSimpleName("SimulationConfig")
+        .orShould()
+        .dependOnClassesThat()
+        .haveSimpleName("RandomProvider")
+        .check(CLASSES);
+  }
+
+  @Test
   void option_chain_service_does_not_trace_paths() {
     noClasses()
         .that()
