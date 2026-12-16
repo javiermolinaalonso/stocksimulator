@@ -10,6 +10,7 @@ import com.simulator.domain.event.ScheduledEventType;
 import com.simulator.domain.model.SimulationResult;
 import com.simulator.domain.option.OptionChain;
 import com.simulator.domain.option.OptionChains;
+import com.simulator.domain.rates.RateCurve;
 import com.simulator.service.OptionChainService;
 import com.simulator.service.ScheduledEventService;
 import com.simulator.service.SimulationService;
@@ -69,7 +70,7 @@ class ScheduledEventRestartTest {
             asset.id(),
             asset.paths().getFirst(),
             SESSION_INDEX,
-            context.getBean(OptionChainProperties.class).riskFreeRate(),
+            RateCurve.flat(context.getBean(OptionChainProperties.class).riskFreeRate()),
             List.of());
   }
 

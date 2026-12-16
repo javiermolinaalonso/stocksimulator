@@ -3,6 +3,7 @@ package com.simulator.domain.option;
 import com.simulator.domain.engine.RandomProvider;
 import com.simulator.domain.model.Candle;
 import com.simulator.domain.model.SimulatedPath;
+import com.simulator.domain.rates.RateCurve;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
@@ -20,7 +21,7 @@ public final class OptionChains {
       ImpliedVolatilitySurface surface,
       LocalDate session,
       double spot,
-      double riskFreeRate,
+      RateCurve rates,
       long scenarioSeed,
       long underlyingVolume) {}
 
@@ -47,21 +48,21 @@ public final class OptionChains {
       UUID assetId,
       SimulatedPath path,
       int sessionIndex,
-      double riskFreeRate,
+      RateCurve rates,
       List<ScheduledEventMove> events) {
-    return assemble(assetId, path, sessionIndex, riskFreeRate, calendar::expiries, events);
+    return assemble(assetId, path, sessionIndex, rates, calendar::expiries, events);
   }
 
   public OptionChain at(
       UUID assetId,
       SimulatedPath path,
       int sessionIndex,
-      double riskFreeRate,
+      RateCurve rates,
       LocalDate expiry,
       List<ScheduledEventMove> events) {
     Objects.requireNonNull(expiry, "El vencimiento");
     return assemble(
-        assetId, path, sessionIndex, riskFreeRate, session -> onlyListed(session, expiry), events);
+        assetId, path, sessionIndex, rates, session -> onlyListed(session, expiry), events);
   }
 
   // Sin estado ni caché: la cadena es función pura de las velas hasta la sesión, de la identidad
@@ -71,11 +72,12 @@ public final class OptionChains {
       UUID assetId,
       SimulatedPath path,
       int sessionIndex,
-      double riskFreeRate,
+      RateCurve rates,
       Function<LocalDate, List<LocalDate>> expiriesOf,
       List<ScheduledEventMove> events) {
     Objects.requireNonNull(assetId, "assetId");
     Objects.requireNonNull(path, "path");
+    Objects.requireNonNull(rates, "La curva de tipos");
     ImpliedVolatilitySurface surface = surfaces.at(path.candles(), sessionIndex, events);
     Candle candle = path.candles().get(sessionIndex);
     Market market =
@@ -83,14 +85,15 @@ public final class OptionChains {
             surface,
             candle.date(),
             candle.close(),
-            riskFreeRate,
+            rates,
             OptionActivity.scenarioSeed(assetId, path.index()),
             candle.volume());
     List<OptionChainExpiry> expiries =
         expiriesOf.apply(market.session()).stream()
             .map(expiry -> expiryOf(market, expiry))
             .toList();
-    return new OptionChain(market.session(), market.spot(), riskFreeRate, expiries);
+    // La cabecera informa del tipo del tramo corto: cada vencimiento descuenta con el suyo.
+    return new OptionChain(market.session(), market.spot(), rates.rate(0), expiries);
   }
 
   private List<LocalDate> onlyListed(LocalDate session, LocalDate expiry) {
@@ -160,7 +163,7 @@ public final class OptionChains {
             strike,
             maturity.years(),
             volatility,
-            market.riskFreeRate(),
+            market.rates().rate(maturity.years()),
             surfaces.dividendYield());
     // En el ala lejana S·N(d1) − K·e^(−rT)·N(d2) puede dar un negativo ínfimo por cancelación y
     // OptionQuote exige mid >= 0.

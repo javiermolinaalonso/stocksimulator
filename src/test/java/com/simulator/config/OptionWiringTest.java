@@ -11,6 +11,7 @@ import com.simulator.domain.option.ImpliedVolatilitySurfaces;
 import com.simulator.domain.option.OptionChain;
 import com.simulator.domain.option.OptionChainExpiry;
 import com.simulator.domain.option.OptionChains;
+import com.simulator.domain.rates.RateCurve;
 import com.simulator.service.OptionChainReport;
 import com.simulator.service.OptionChainService;
 import com.simulator.service.ScheduledEventService;
@@ -164,7 +165,7 @@ class OptionWiringTest {
                 simulation.id(),
                 simulation.paths().getFirst(),
                 300,
-                context.getBean(OptionChainProperties.class).riskFreeRate(),
+                RateCurve.flat(context.getBean(OptionChainProperties.class).riskFreeRate()),
                 List.of());
 
     assertThat(actual.expiries()).hasSameSizeAs(reference.expiries());
