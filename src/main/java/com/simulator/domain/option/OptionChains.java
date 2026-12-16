@@ -155,7 +155,13 @@ public final class OptionChains {
       ActivityLevels levels) {
     OptionValuation valuation =
         BlackScholes.value(
-            type, market.spot(), strike, maturity.years(), volatility, market.riskFreeRate());
+            type,
+            market.spot(),
+            strike,
+            maturity.years(),
+            volatility,
+            market.riskFreeRate(),
+            surfaces.dividendYield());
     // En el ala lejana S·N(d1) − K·e^(−rT)·N(d2) puede dar un negativo ínfimo por cancelación y
     // OptionQuote exige mid >= 0.
     double mid = Math.max(0, valuation.price());
