@@ -8,6 +8,7 @@ import com.simulator.domain.engine.SeededRandomProvider;
 import com.simulator.domain.engine.TradingCalendar;
 import com.simulator.domain.model.PriceModelSettings;
 import com.simulator.domain.model.SimulatedPath;
+import com.simulator.domain.rates.RateCurve;
 import com.simulator.support.TestOptionSeries;
 import com.simulator.support.TestSimulations;
 import java.time.DayOfWeek;
@@ -33,6 +34,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 class OptionChainsTest {
 
   private static final double R = BlackScholes.DEFAULT_RISK_FREE_RATE;
+  private static final RateCurve FLAT = RateCurve.flat(R);
+  private static final double SHORT_RATE = 0.02;
+  private static final RateCurve CURVE =
+      RateCurve.of(List.of(new RateCurve.Node(0.25, SHORT_RATE), new RateCurve.Node(5.0, 0.06)));
   private static final int DAYS = 600;
   private static final int[] SESSIONS = {252, 300, 450, 599};
   private static final UUID ID = TestSimulations.ID;
@@ -93,11 +98,15 @@ class OptionChainsTest {
   }
 
   private static List<OptionChain> allChains(ImpliedVolatilitySurfaces surfaces) {
+    return allChains(surfaces, FLAT);
+  }
+
+  private static List<OptionChain> allChains(ImpliedVolatilitySurfaces surfaces, RateCurve rates) {
     var chains = chains(surfaces);
     var result = new ArrayList<OptionChain>();
     for (var path : paths()) {
       for (int session : SESSIONS) {
-        result.add(chains.at(ID, path, session, R, List.of()));
+        result.add(chains.at(ID, path, session, rates, List.of()));
       }
     }
     return result;
@@ -111,7 +120,7 @@ class OptionChainsTest {
         var date = dateOf(path, session);
         double spot = closeOf(path, session);
 
-        var chain = chains.at(ID, path, session, R, List.of());
+        var chain = chains.at(ID, path, session, FLAT, List.of());
 
         assertThat(chain.session()).isEqualTo(date);
         assertThat(chain.spot()).isEqualTo(spot);
@@ -136,7 +145,7 @@ class OptionChainsTest {
     double spot = closeOf(path, 300);
     var surface = SURFACES.at(path.candles(), 300, List.of());
 
-    var chain = chains().at(ID, path, 300, R, List.of());
+    var chain = chains().at(ID, path, 300, FLAT, List.of());
 
     for (var expiry : chain.expiries()) {
       for (var strike : expiry.strikes()) {
@@ -203,10 +212,93 @@ class OptionChainsTest {
     }
   }
 
+  @Test
+  void each_expiry_uses_its_own_rate() {
+    var chains = chains();
+    var flatTwoPercent = chains(SURFACES);
+    for (var path : paths()) {
+      for (int session : SESSIONS) {
+        var chain = chains.at(ID, path, session, CURVE, List.of());
+        var expiries = chain.expiries();
+        assertThat(expiries.get(0).years()).isLessThan(0.25);
+        assertThat(expiries.get(expiries.size() - 1).years()).isGreaterThan(1.0);
+        double spot = chain.spot();
+        for (var expiry : expiries) {
+          double discount = Math.exp(-CURVE.rate(expiry.years()) * expiry.years());
+          for (var strike : expiry.strikes()) {
+            assertThat(strike.call().mid() - strike.put().mid())
+                .isCloseTo(spot - strike.strike() * discount, within(1e-8 * spot));
+          }
+        }
+
+        var single = flatTwoPercent.at(ID, path, session, RateCurve.flat(SHORT_RATE), List.of());
+        var last = expiries.size() - 1;
+        var curvePuts = expiries.get(last).strikes();
+        var flatPuts = single.expiries().get(last).strikes();
+        double maxDifference = 0;
+        for (int i = 0; i < curvePuts.size(); i++) {
+          maxDifference =
+              Math.max(
+                  maxDifference,
+                  Math.abs(curvePuts.get(i).put().mid() - flatPuts.get(i).put().mid()));
+        }
+        assertThat(maxDifference).isGreaterThan(1e-6);
+      }
+    }
+  }
+
+  @Test
+  void parity_with_rate_curve_and_dividend() {
+    for (var chain : allChains(DIVIDEND_SURFACES, CURVE)) {
+      double spot = chain.spot();
+      for (var expiry : chain.expiries()) {
+        double forward = spot * Math.exp(-Q * expiry.years());
+        double discount = Math.exp(-CURVE.rate(expiry.years()) * expiry.years());
+        for (var strike : expiry.strikes()) {
+          assertThat(strike.call().mid() - strike.put().mid())
+              .isCloseTo(forward - strike.strike() * discount, within(1e-8 * spot));
+        }
+      }
+    }
+  }
+
+  @Test
+  void flat_curve_is_identical_to_a_single_rate() {
+    var path = garchPath();
+    var surface = SURFACES.at(path.candles(), 300, List.of());
+
+    var chain = chains().at(ID, path, 300, RateCurve.flat(R), List.of());
+
+    for (var expiry : chain.expiries()) {
+      for (var strike : expiry.strikes()) {
+        for (var type : OptionType.values()) {
+          double iv = surface.volatility(chain.spot(), strike.strike(), expiry.expiry(), 0);
+          var expected =
+              BlackScholes.value(type, chain.spot(), strike.strike(), expiry.years(), iv, R, 0.0);
+
+          assertThat(quote(strike, type).valuation()).isEqualTo(expected);
+        }
+      }
+    }
+  }
+
+  @Test
+  void chain_reports_the_short_end_rate() {
+    var chain = chains().at(ID, garchPath(), 300, CURVE, List.of());
+
+    assertThat(chain.riskFreeRate()).isEqualTo(CURVE.rate(0));
+    assertThat(chain.riskFreeRate()).isEqualTo(SHORT_RATE);
+  }
+
+  static Stream<Arguments> dividendsAndRates() {
+    return Stream.of(0.0, Q)
+        .flatMap(q -> Stream.of(FLAT, CURVE).map(rates -> Arguments.of(q, rates)));
+  }
+
   @ParameterizedTest
-  @ValueSource(doubles = {0.0, Q})
-  void quotes_are_consistent(double dividend) {
-    for (var chain : allChains(surfacesWith(dividend))) {
+  @MethodSource("dividendsAndRates")
+  void quotes_are_consistent(double dividend, RateCurve rates) {
+    for (var chain : allChains(surfacesWith(dividend), rates)) {
       for (var expiry : chain.expiries()) {
         for (var strike : expiry.strikes()) {
           for (var type : OptionType.values()) {
@@ -227,18 +319,18 @@ class OptionChainsTest {
   }
 
   @ParameterizedTest
-  @ValueSource(doubles = {0.0, Q})
-  void implied_volatility_stays_within_bounds(double dividend) {
+  @MethodSource("dividendsAndRates")
+  void implied_volatility_stays_within_bounds(double dividend, RateCurve rates) {
     var surfaces = surfacesWith(dividend);
     var chains = chains(surfaces);
     var flat = TestOptionSeries.fromLogReturns(new double[300]);
     var extreme = TestOptionSeries.constantMagnitude(8.0, 300, 42);
-    var all = new ArrayList<>(allChains(surfaces));
+    var all = new ArrayList<>(allChains(surfaces, rates));
     var flatChains = new ArrayList<OptionChain>();
     var extremeChains = new ArrayList<OptionChain>();
     for (int session : new int[] {252, 300}) {
-      flatChains.add(chains.at(ID, new SimulatedPath(0, flat), session, R, List.of()));
-      extremeChains.add(chains.at(ID, new SimulatedPath(0, extreme), session, R, List.of()));
+      flatChains.add(chains.at(ID, new SimulatedPath(0, flat), session, rates, List.of()));
+      extremeChains.add(chains.at(ID, new SimulatedPath(0, extreme), session, rates, List.of()));
     }
     all.addAll(flatChains);
     all.addAll(extremeChains);
@@ -329,20 +421,20 @@ class OptionChainsTest {
   }
 
   @ParameterizedTest
-  @ValueSource(doubles = {0.0, Q})
-  void same_inputs_same_chain(double dividend) {
+  @MethodSource("dividendsAndRates")
+  void same_inputs_same_chain(double dividend, RateCurve rates) {
     var surfaces = surfacesWith(dividend);
     var path = garchPath();
-    var fresh = chains(surfaces).at(ID, path, 450, R, List.of());
+    var fresh = chains(surfaces).at(ID, path, 450, rates, List.of());
 
     var otherChains = chains(surfaces);
     for (int session = 252; session < 450; session += 10) {
-      otherChains.at(ID, enginePath(garch(), 1), session, R, List.of());
+      otherChains.at(ID, enginePath(garch(), 1), session, rates, List.of());
     }
-    var warmed = otherChains.at(ID, enginePath(garch(), 1), 450, R, List.of());
+    var warmed = otherChains.at(ID, enginePath(garch(), 1), 450, rates, List.of());
 
     assertThat(warmed).isEqualTo(fresh);
-    assertThat(chains(surfaces).at(ID, path, 450, R, List.of())).isEqualTo(fresh);
+    assertThat(chains(surfaces).at(ID, path, 450, rates, List.of())).isEqualTo(fresh);
   }
 
   @Test
@@ -350,10 +442,10 @@ class OptionChainsTest {
     var path = garchPath();
     var otherId = new UUID(5, 9);
     var otherPath = new SimulatedPath(3, path.candles());
-    var reference = chains().at(ID, path, 450, R, List.of());
+    var reference = chains().at(ID, path, 450, FLAT, List.of());
 
-    var otherAsset = chains().at(otherId, path, 450, R, List.of());
-    var otherIndex = chains().at(ID, otherPath, 450, R, List.of());
+    var otherAsset = chains().at(otherId, path, 450, FLAT, List.of());
+    var otherIndex = chains().at(ID, otherPath, 450, FLAT, List.of());
 
     assertThat(TestOptionSeries.valuationOnly(otherAsset))
         .isEqualTo(TestOptionSeries.valuationOnly(reference));
@@ -371,17 +463,17 @@ class OptionChainsTest {
         new SimulatedPath(
             path.index(), TestOptionSeries.withDifferentFuture(path.candles(), 300, truncate));
 
-    assertThat(chains().at(ID, other, 300, R, List.of()))
-        .isEqualTo(chains().at(ID, path, 300, R, List.of()));
+    assertThat(chains().at(ID, other, 300, FLAT, List.of()))
+        .isEqualTo(chains().at(ID, path, 300, FLAT, List.of()));
   }
 
   @Test
   void filters_one_expiry() {
     var path = garchPath();
-    var full = chains().at(ID, path, 300, R, List.of());
+    var full = chains().at(ID, path, 300, FLAT, List.of());
 
     for (var expiry : full.expiries()) {
-      var filtered = chains().at(ID, path, 300, R, expiry.expiry(), List.of());
+      var filtered = chains().at(ID, path, 300, FLAT, expiry.expiry(), List.of());
 
       assertThat(filtered.expiries()).containsExactly(expiry);
       assertThat(filtered.session()).isEqualTo(full.session());
@@ -416,7 +508,7 @@ class OptionChainsTest {
     var requested = request.apply(dateOf(path, 300));
     var chains = chains();
 
-    assertThatThrownBy(() -> chains.at(ID, path, 300, R, requested, List.of()))
+    assertThatThrownBy(() -> chains.at(ID, path, 300, FLAT, requested, List.of()))
         .isInstanceOf(InvalidOptionParametersException.class)
         .hasMessageContaining(requested.toString())
         .hasMessageContaining("vencimiento");
@@ -428,7 +520,7 @@ class OptionChainsTest {
     var path = garchPath();
     var chains = chains();
 
-    assertThatThrownBy(() -> chains.at(ID, path, session, R, List.of()))
+    assertThatThrownBy(() -> chains.at(ID, path, session, FLAT, List.of()))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
@@ -438,15 +530,15 @@ class OptionChainsTest {
     var chains = chains();
     var expiry = dateOf(path, 300);
 
-    assertThatThrownBy(() -> chains.at(null, path, 300, R, List.of()))
+    assertThatThrownBy(() -> chains.at(null, path, 300, FLAT, List.of()))
         .isInstanceOf(NullPointerException.class);
-    assertThatThrownBy(() -> chains.at(ID, null, 300, R, List.of()))
+    assertThatThrownBy(() -> chains.at(ID, null, 300, FLAT, List.of()))
         .isInstanceOf(NullPointerException.class);
-    assertThatThrownBy(() -> chains.at(ID, path, 300, R, null, List.of()))
+    assertThatThrownBy(() -> chains.at(ID, path, 300, FLAT, null, List.of()))
         .isInstanceOf(NullPointerException.class);
-    assertThatThrownBy(() -> chains.at(null, path, 300, R, expiry, List.of()))
+    assertThatThrownBy(() -> chains.at(null, path, 300, FLAT, expiry, List.of()))
         .isInstanceOf(NullPointerException.class);
-    assertThatThrownBy(() -> chains.at(ID, null, 300, R, expiry, List.of()))
+    assertThatThrownBy(() -> chains.at(ID, null, 300, FLAT, expiry, List.of()))
         .isInstanceOf(NullPointerException.class);
   }
 
@@ -472,12 +564,15 @@ class OptionChainsTest {
   }
 
   @Test
-  void rejects_a_nan_risk_free_rate() {
+  void rejects_null_rates() {
     var path = garchPath();
     var chains = chains();
+    var expiry = dateOf(path, 300);
 
-    assertThatThrownBy(() -> chains.at(ID, path, 300, Double.NaN, List.of()))
-        .isInstanceOf(InvalidOptionParametersException.class);
+    assertThatThrownBy(() -> chains.at(ID, path, 300, (RateCurve) null, List.of()))
+        .isInstanceOf(NullPointerException.class);
+    assertThatThrownBy(() -> chains.at(ID, path, 300, null, expiry, List.of()))
+        .isInstanceOf(NullPointerException.class);
   }
 
   private static final double EVENT_MOVE = 0.05;
@@ -485,7 +580,7 @@ class OptionChainsTest {
   private static final Percentage VARIANCE_TOLERANCE = Percentage.withPercentage(1e-7);
 
   private static OptionChain chainWith(List<ScheduledEventMove> events) {
-    return chains().at(ID, garchPath(), 300, R, events);
+    return chains().at(ID, garchPath(), 300, FLAT, events);
   }
 
   private static List<ScheduledEventMove> eventsAt(LocalDate date, double... moves) {
@@ -586,7 +681,7 @@ class OptionChainsTest {
     var full = chainWith(events);
 
     for (var expiry : full.expiries()) {
-      var filtered = chains().at(ID, garchPath(), 300, R, expiry.expiry(), events);
+      var filtered = chains().at(ID, garchPath(), 300, FLAT, expiry.expiry(), events);
 
       assertThat(filtered.expiries()).containsExactly(expiry);
     }
@@ -598,9 +693,9 @@ class OptionChainsTest {
     var chains = chains();
     var expiry = dateOf(path, 300);
 
-    assertThatThrownBy(() -> chains.at(ID, path, 300, R, (List<ScheduledEventMove>) null))
+    assertThatThrownBy(() -> chains.at(ID, path, 300, FLAT, (List<ScheduledEventMove>) null))
         .isInstanceOf(NullPointerException.class);
-    assertThatThrownBy(() -> chains.at(ID, path, 300, R, expiry, null))
+    assertThatThrownBy(() -> chains.at(ID, path, 300, FLAT, expiry, null))
         .isInstanceOf(NullPointerException.class);
   }
 

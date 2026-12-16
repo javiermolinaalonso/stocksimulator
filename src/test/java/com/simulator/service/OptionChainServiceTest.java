@@ -2,6 +2,7 @@ package com.simulator.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 
 import com.simulator.domain.engine.SeededRandomProvider;
 import com.simulator.domain.engine.TradingCalendar;
@@ -26,6 +27,8 @@ import com.simulator.domain.option.OptionChains;
 import com.simulator.domain.option.OptionExpiryCalendar;
 import com.simulator.domain.option.OptionSpreadParameters;
 import com.simulator.domain.port.SimulationRepository;
+import com.simulator.domain.rates.RateCurve;
+import com.simulator.domain.rates.RateSeries;
 import com.simulator.persistence.InMemorySimulationRepository;
 import com.simulator.service.exceptions.InvalidOptionChainRequestException;
 import com.simulator.service.exceptions.ScenarioNotFoundException;
@@ -33,6 +36,7 @@ import com.simulator.service.exceptions.SimulationNotFoundException;
 import com.simulator.service.properties.OptionChainProperties;
 import com.simulator.service.properties.SimulationProperties;
 import com.simulator.support.FakeEventCalendarRepository;
+import com.simulator.support.FakeRateCurveRepository;
 import com.simulator.support.TestMarketData;
 import com.simulator.support.TestOptionSeries;
 import com.simulator.support.TestSimulations;
@@ -57,6 +61,7 @@ class OptionChainServiceTest {
   private static final int SESSION_INDEX = 260;
   private static final int HISTORY = CandleVolatility.HISTORY_SESSIONS;
   private static final double R = BlackScholes.DEFAULT_RISK_FREE_RATE;
+  private static final RateCurve FLAT = RateCurve.flat(R);
   private static final SimulationConfig CONFIG =
       TestSimulations.config(
           2, DAYS, TestSimulations.gbm(0.08, 0.30).withAssetProfile("global-index"));
@@ -108,15 +113,31 @@ class OptionChainServiceTest {
 
   private static OptionChainService service(
       SimulationService simulations, OptionChainProperties properties) {
+    return service(simulations, properties, new FakeRateCurveRepository());
+  }
+
+  private static OptionChainService service(
+      SimulationService simulations,
+      OptionChainProperties properties,
+      FakeRateCurveRepository rates) {
     return new OptionChainService(
         simulations,
         chains(),
-        properties,
-        new ScheduledEventService(
-            simulations,
-            new FakeEventCalendarRepository(),
-            baseCalendar(),
-            TestMarketData.sequentialIds()));
+        new RateCurveService(rates, properties),
+        scheduledEvents(simulations));
+  }
+
+  private static OptionChainService transitionalService(
+      SimulationService simulations, OptionChainProperties properties) {
+    return new OptionChainService(simulations, chains(), properties, scheduledEvents(simulations));
+  }
+
+  private static ScheduledEventService scheduledEvents(SimulationService simulations) {
+    return new ScheduledEventService(
+        simulations,
+        new FakeEventCalendarRepository(),
+        baseCalendar(),
+        TestMarketData.sequentialIds());
   }
 
   private static BaseEventCalendar baseCalendar() {
@@ -173,7 +194,7 @@ class OptionChainServiceTest {
 
     assertThat(report.chain())
         .isEqualTo(
-            chains.at(simulation.id(), simulation.paths().get(1), SESSION_INDEX, R, List.of()));
+            chains.at(simulation.id(), simulation.paths().get(1), SESSION_INDEX, FLAT, List.of()));
     assertThat(report.simulationId()).isEqualTo(simulation.id());
     assertThat(report.ticker()).isEqualTo("ACME");
     assertThat(report.pathIndex()).isEqualTo(1);
@@ -293,7 +314,8 @@ class OptionChainServiceTest {
     assertThat(report.ticker()).isEqualTo("AAPL");
     assertThat(report.chain().spot()).isEqualTo(candles(0).get(SESSION_INDEX).close());
     assertThat(report.chain())
-        .isEqualTo(chains.at(imported.id(), imported.paths().get(0), SESSION_INDEX, R, List.of()));
+        .isEqualTo(
+            chains.at(imported.id(), imported.paths().get(0), SESSION_INDEX, FLAT, List.of()));
   }
 
   @Test
@@ -372,7 +394,11 @@ class OptionChainServiceTest {
       new ScheduledEventService(
           eventSimulations, eventRepository, base, TestMarketData.sequentialIds());
   private final OptionChainService eventService =
-      new OptionChainService(eventSimulations, chains(), new OptionChainProperties(null), events);
+      new OptionChainService(
+          eventSimulations,
+          chains(),
+          new RateCurveService(new FakeRateCurveRepository(), new OptionChainProperties(null)),
+          events);
 
   private SimulationResult simulatedWithProfile(String profileId) {
     return eventSimulations.simulate(
@@ -397,7 +423,7 @@ class OptionChainServiceTest {
   }
 
   private OptionChain withoutEvents(SimulationResult asset) {
-    return chains().at(asset.id(), asset.paths().getFirst(), EVENT_SESSION_INDEX, R, List.of());
+    return chains().at(asset.id(), asset.paths().getFirst(), EVENT_SESSION_INDEX, FLAT, List.of());
   }
 
   private static double atmVolatility(OptionChainExpiry expiry, double spot) {
@@ -482,8 +508,82 @@ class OptionChainServiceTest {
   void there_is_no_constructor_without_events() {
     var constructors = OptionChainService.class.getConstructors();
 
-    assertThat(constructors).hasSize(1);
-    var parameters = constructors[0].getParameterTypes();
-    assertThat(parameters[parameters.length - 1]).isEqualTo(ScheduledEventService.class);
+    assertThat(constructors).hasSize(2);
+    for (var constructor : constructors) {
+      var parameters = constructor.getParameterTypes();
+      assertThat(parameters[parameters.length - 1]).isEqualTo(ScheduledEventService.class);
+    }
+  }
+
+  @Test
+  void without_stored_rates_the_chain_is_unchanged() {
+    LocalDate session = sessionDate(1, SESSION_INDEX);
+    OptionChainService transitional =
+        transitionalService(simulations, new OptionChainProperties(null));
+
+    assertThat(service.chain(simulation.id(), 1, session))
+        .isEqualTo(transitional.chain(simulation.id(), 1, session));
+    assertThat(
+            service.chain(
+                simulation.id(),
+                1,
+                session,
+                firstMonthly(service.chain(simulation.id(), 1, session).chain()).expiry()))
+        .isEqualTo(
+            transitional.chain(
+                simulation.id(),
+                1,
+                session,
+                firstMonthly(service.chain(simulation.id(), 1, session).chain()).expiry()));
+  }
+
+  @Test
+  void uses_the_curve_of_the_session() {
+    LocalDate session = sessionDate(1, SESSION_INDEX);
+    var stored = new FakeRateCurveRepository();
+    var irx = RateSeries.IRX.point(session, 42.72);
+    var fvx = RateSeries.FVX.point(session, 46.73);
+    stored.saveAll(List.of(irx, fvx));
+    var curve =
+        RateCurve.of(
+            List.of(
+                new RateCurve.Node(irx.tenorYears(), irx.rate()),
+                new RateCurve.Node(fvx.tenorYears(), fvx.rate())));
+    OptionChainService withRates = service(simulations, new OptionChainProperties(null), stored);
+
+    OptionChain chain = withRates.chain(simulation.id(), 1, session).chain();
+
+    assertThat(chain.riskFreeRate()).isEqualTo(irx.rate());
+    assertThat(chain)
+        .isEqualTo(
+            chains.at(simulation.id(), simulation.paths().get(1), SESSION_INDEX, curve, List.of()));
+    assertThat(chain).isNotEqualTo(service.chain(simulation.id(), 1, session).chain());
+    OptionChainExpiry last = chain.expiries().getLast();
+    assertThat(last.years()).isGreaterThan(1.0);
+    double discount = Math.exp(-curve.rate(last.years()) * last.years());
+    for (OptionChainStrike strike : last.strikes()) {
+      assertThat(strike.call().mid() - strike.put().mid())
+          .isCloseTo(chain.spot() - strike.strike() * discount, within(1e-8 * chain.spot()));
+    }
+  }
+
+  @Test
+  void sessions_before_the_first_point_use_the_configured_rate() {
+    LocalDate session = sessionDate(1, SESSION_INDEX);
+    var stored = new FakeRateCurveRepository();
+    stored.saveAll(List.of(RateSeries.IRX.point(session.plusDays(1), 42.72)));
+    OptionChainService withRates = service(simulations, new OptionChainProperties(0.05), stored);
+
+    OptionChain chain = withRates.chain(simulation.id(), 1, session).chain();
+
+    assertThat(chain.riskFreeRate()).isEqualTo(0.05);
+    assertThat(chain)
+        .isEqualTo(
+            chains.at(
+                simulation.id(),
+                simulation.paths().get(1),
+                SESSION_INDEX,
+                RateCurve.flat(0.05),
+                List.of()));
   }
 }
