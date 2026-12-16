@@ -23,6 +23,7 @@ web/src/api/schema.d.ts
 
 # Arnés de agentes (estado local)
 .claude/harness/state/
+.claude/worktrees/
 __pycache__/
 
 # Base de datos local de SQLite (ADR 0007)

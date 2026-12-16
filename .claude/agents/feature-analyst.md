@@ -43,6 +43,11 @@ trabajo que no esté en GitHub ni amplíes el alcance por tu cuenta.
 - `files:` lista las rutas exactas de producción que el owner podrá tocar. **Minimiza los
   ficheros existentes** y justifica cada uno en "Código existente que se modifica". Nada de
   refactors oportunistas: la deuda va a "Riesgos", no a una tarea.
+- `contract:` declara si la tarea cambia la firma pública (clases, métodos, constructores, tipos
+  de retorno, DTOs, rutas) de algo que **ya existe** y que otras tareas o capas usan:
+  `unchanged` si solo añade código nuevo; `changes` si modifica o borra algo existente. Ante la
+  duda, `changes`. Solo las tareas `unchanged` con rutas disjuntas pueden ir en paralelo; las
+  `changes` van solas. No juntes tareas para evitarlo: separa lo que cambia firmas de lo que no.
 - Capas: domain-engineer → `domain/`, `service/`, `events*.yml`; api-engineer → `api/`,
   `config/`, `persistence/`, `application*.yml`, `docs/api/`; ui-designer → `web/src/`,
   `web/index.html` (sin tests).

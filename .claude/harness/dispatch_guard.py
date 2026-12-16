@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR", Path(__file__).parents[2])).resolve()
-STATE = ROOT / ".claude/harness/state/active-task.json"
+ACTIVE = ROOT / ".claude/harness/state/active"
 IMPLEMENTERS = {"domain-engineer", "api-engineer", "ui-designer"}
 HARNESS = IMPLEMENTERS | {"feature-analyst", "reviewer", "test-designer", "verifier"}
 
@@ -45,8 +45,9 @@ def fetch(number: int) -> dict:
 
 
 def require_phase(agent: str, number: int, phase: str) -> None:
-    state = json.loads(STATE.read_text()) if STATE.exists() else None
-    if not state or state["issue"] != number or state["phase"] != phase or state["role"] != agent:
+    path = ACTIVE / f"{number}.json"
+    state = json.loads(path.read_text()) if path.exists() else None
+    if not state or state["phase"] != phase or state["role"] != agent:
         deny(f"{agent} necesita la fase '{phase}' abierta sobre #{number} "
              f"(python3 .claude/harness/task.py start {number} {phase}).")
 

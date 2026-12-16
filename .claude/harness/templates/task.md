@@ -7,6 +7,7 @@ Parte de #<feature>
 feature: #<feature>
 owner: domain-engineer
 depends: []
+contract: unchanged   # unchanged = solo añade código nuevo; changes (o ausente) = cambia firmas públicas existentes
 criteria: [CA-1]
 tests:
   - src/test/java/com/simulator/domain/engine/ExampleTest.java
