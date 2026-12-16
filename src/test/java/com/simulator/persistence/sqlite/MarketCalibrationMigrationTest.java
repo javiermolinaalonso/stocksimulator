@@ -129,16 +129,16 @@ class MarketCalibrationMigrationTest {
     insertSnapshot(jdbc, "AAPL", null);
     insertSnapshot(jdbc, "MSFT", 0.0125);
 
-    Object missing =
+    List<Object> missing =
         jdbc.sql("SELECT dividend_yield FROM option_snapshot WHERE symbol = 'AAPL'")
             .query((rs, n) -> rs.getObject(1))
-            .single();
+            .list();
     Double present =
         jdbc.sql("SELECT dividend_yield FROM option_snapshot WHERE symbol = 'MSFT'")
             .query(Double.class)
             .single();
 
-    assertThat(missing).isNull();
+    assertThat(missing).containsExactly((Object) null);
     assertThat(present).isEqualTo(0.0125);
   }
 }
