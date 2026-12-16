@@ -10,18 +10,18 @@ import { correlogramTitle, histogramTitle } from "../statistics/report";
 import { formatVolatility } from "../format";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-const WIDTH = 560;
-const HEIGHT = 262;
-const MARGIN = { left: 56, right: 12, top: 14, bottom: 46 };
-const PLOT_WIDTH = WIDTH - MARGIN.left - MARGIN.right;
-const PLOT_HEIGHT = HEIGHT - MARGIN.top - MARGIN.bottom;
+export const WIDTH = 560;
+export const HEIGHT = 262;
+export const MARGIN = { left: 56, right: 12, top: 14, bottom: 46 };
+export const PLOT_WIDTH = WIDTH - MARGIN.left - MARGIN.right;
+export const PLOT_HEIGHT = HEIGHT - MARGIN.top - MARGIN.bottom;
 const NORMAL_LEGEND = "Normal de referencia";
 const MAX_LAG_LABELS = 10;
 const LAG_LABEL_STEP = 5;
 
 type Attributes = Record<string, string | number>;
 
-function svgElement<K extends keyof SVGElementTagNameMap>(
+export function svgElement<K extends keyof SVGElementTagNameMap>(
   name: K,
   attributes: Attributes = {},
   text?: string,
@@ -36,11 +36,17 @@ function svgElement<K extends keyof SVGElementTagNameMap>(
   return element;
 }
 
-function line(x1: number, y1: number, x2: number, y2: number, className: string): SVGLineElement {
+export function line(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  className: string,
+): SVGLineElement {
   return svgElement("line", { x1, y1, x2, y2, class: className });
 }
 
-function label(
+export function label(
   x: number,
   y: number,
   anchor: "start" | "middle" | "end",
@@ -53,7 +59,10 @@ function signed(value: number): string {
   return `${value < 0 ? MINUS : ""}${formatVolatility(Math.abs(value))}`;
 }
 
-function frame(title: string, description: string): { svg: SVGSVGElement; plot: SVGGElement } {
+export function frame(
+  title: string,
+  description: string,
+): { svg: SVGSVGElement; plot: SVGGElement } {
   const svg = svgElement("svg", {
     viewBox: `0 0 ${WIDTH} ${HEIGHT}`,
     class: "stat-chart",
@@ -66,7 +75,7 @@ function frame(title: string, description: string): { svg: SVGSVGElement; plot: 
   return { svg, plot };
 }
 
-function figure(title: string, svg: SVGSVGElement, legend: HTMLElement | null): HTMLElement {
+export function figure(title: string, svg: SVGSVGElement, legend: HTMLElement | null): HTMLElement {
   const element = document.createElement("figure");
   element.className = "stat-figure";
   const caption = document.createElement("figcaption");
@@ -78,7 +87,7 @@ function figure(title: string, svg: SVGSVGElement, legend: HTMLElement | null): 
   return element;
 }
 
-function legendItem(className: string, text: string): HTMLElement {
+export function legendItem(className: string, text: string): HTMLElement {
   const item = document.createElement("span");
   const swatch = document.createElement("i");
   swatch.className = className;
@@ -87,7 +96,7 @@ function legendItem(className: string, text: string): HTMLElement {
   return item;
 }
 
-function legend(...items: HTMLElement[]): HTMLElement {
+export function legend(...items: HTMLElement[]): HTMLElement {
   const element = document.createElement("p");
   element.className = "stat-legend";
   element.append(...items);

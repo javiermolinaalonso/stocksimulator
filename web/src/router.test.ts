@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_VIEW,
   hashFor,
+  optionsHash,
+  optionsRouteFromHash,
   reloadsOnHashChange,
   statisticsHash,
   statisticsRouteFromHash,
@@ -141,4 +143,140 @@ describe("reloadsOnHashChange", () => {
   ] as const)("reloads the app for %j only if it is a statistics route", (hash, reloads) => {
     expect(reloadsOnHashChange(false, hash)).toBe(reloads);
   });
+});
+
+describe("optionsRouteFromHash", () => {
+  const SESSION = "2026-03-02";
+  const EXPIRY = "2026-03-20";
+
+  it.each(["#/opciones/abc", "#/opciones/abc/"])(
+    "reads %j as the stock without session nor expiry",
+    (hash) => {
+      expect(optionsRouteFromHash(hash)).toEqual({ id: "abc", session: null, expiry: null });
+    },
+  );
+
+  it("reads the session", () => {
+    expect(optionsRouteFromHash(`#/opciones/abc/${SESSION}`)).toEqual({
+      id: "abc",
+      session: SESSION,
+      expiry: null,
+    });
+  });
+
+  it.each([`#/opciones/abc/${SESSION}/${EXPIRY}`, `#/opciones/abc/${SESSION}/${EXPIRY}/`])(
+    "reads %j as the session and the expiry",
+    (hash) => {
+      expect(optionsRouteFromHash(hash)).toEqual({ id: "abc", session: SESSION, expiry: EXPIRY });
+    },
+  );
+
+  it.each(["x", "2026-3-2", "20260302", "2026-03-02T00:00"])(
+    "ignores the invalid session %j and the expiry after it",
+    (session) => {
+      expect(optionsRouteFromHash(`#/opciones/abc/${session}/${EXPIRY}`)).toEqual({
+        id: "abc",
+        session: null,
+        expiry: null,
+      });
+    },
+  );
+
+  it.each(["x", "2026-3-20"])("ignores the invalid expiry %j", (expiry) => {
+    expect(optionsRouteFromHash(`#/opciones/abc/${SESSION}/${expiry}`)).toEqual({
+      id: "abc",
+      session: SESSION,
+      expiry: null,
+    });
+  });
+
+  it("keeps a well-formed date even if it is not a session", () => {
+    expect(optionsRouteFromHash("#/opciones/abc/2026-03-07")?.session).toBe("2026-03-07");
+  });
+
+  it("decodes the stock id", () => {
+    expect(optionsRouteFromHash("#/opciones/a%20b")).toEqual({
+      id: "a b",
+      session: null,
+      expiry: null,
+    });
+  });
+
+  it.each([
+    "#/opciones",
+    "#/opciones/",
+    "#/OPCIONES/abc",
+    "#/estadisticas/abc",
+    "#/acciones",
+    "",
+    "#/opciones/%E0%A4%A",
+  ])("is not an options route for %j", (hash) => {
+    expect(optionsRouteFromHash(hash)).toBeNull();
+  });
+});
+
+describe("optionsHash", () => {
+  it("builds the plain link of the stock", () => {
+    expect(optionsHash("abc", null, null)).toBe("#/opciones/abc");
+  });
+
+  it("appends the session", () => {
+    expect(optionsHash("abc", "2026-03-02", null)).toBe("#/opciones/abc/2026-03-02");
+  });
+
+  it("appends the session and the expiry", () => {
+    expect(optionsHash("abc", "2026-03-02", "2026-03-20")).toBe(
+      "#/opciones/abc/2026-03-02/2026-03-20",
+    );
+  });
+
+  it("drops an expiry without session", () => {
+    expect(optionsHash("abc", null, "2026-03-20")).toBe("#/opciones/abc");
+  });
+
+  it("encodes the stock id", () => {
+    expect(optionsHash("a b/c", null, null)).toBe(`#/opciones/${encodeURIComponent("a b/c")}`);
+  });
+
+  it.each([
+    ["abc", null, null],
+    ["abc", "2026-03-02", null],
+    ["abc", "2026-03-02", "2026-03-20"],
+    ["a b/c", "2026-03-02", "2026-06-19"],
+  ] as const)("round-trips %j, %j, %j through the hash", (id, session, expiry) => {
+    const hash = optionsHash(id, session, expiry);
+
+    const route = optionsRouteFromHash(hash);
+
+    expect(route).toEqual({ id, session, expiry });
+    expect(route === null ? null : optionsHash(route.id, route.session, route.expiry)).toBe(hash);
+  });
+});
+
+describe("options hash next to the existing routes", () => {
+  it("keeps the default view for an options hash", () => {
+    expect(viewFromHash("#/opciones/abc")).toBe(DEFAULT_VIEW);
+  });
+
+  it("is not a statistics route for an options hash", () => {
+    expect(statisticsRouteFromHash("#/opciones/abc")).toBeNull();
+  });
+});
+
+describe("reloadsOnHashChange with standalone pages", () => {
+  it.each([
+    ["#/opciones/abc", true],
+    ["#/opciones/abc/2026-03-02/2026-03-20", true],
+    ["#/opciones", false],
+    ["#/opciones/", false],
+  ] as const)("reloads the app for %j only if it is a standalone route", (hash, reloads) => {
+    expect(reloadsOnHashChange(false, hash)).toBe(reloads);
+  });
+
+  it.each(["#/opciones/abc/2026-03-03", "#/acciones"])(
+    "reloads the options page for any hash, %j included",
+    (hash) => {
+      expect(reloadsOnHashChange(true, hash)).toBe(true);
+    },
+  );
 });

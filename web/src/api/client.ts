@@ -57,6 +57,12 @@ export type StatisticsSection = DeepRequired<Schemas["StatisticsSectionDto"]>;
 export type StatisticsBin = DeepRequired<Schemas["StatisticsBinDto"]>;
 export type Correlogram = DeepRequired<Schemas["CorrelogramDto"]>;
 
+export type OptionChain = DeepRequired<Schemas["OptionChainDto"]>;
+export type OptionExpiry = DeepRequired<Schemas["OptionExpiryDto"]>;
+export type OptionStrike = DeepRequired<Schemas["OptionStrikeDto"]>;
+export type OptionContract = DeepRequired<Schemas["OptionContractDto"]>;
+export type OptionTenor = OptionExpiry["tenor"];
+
 export class ApiError extends Error {
   readonly status: number;
   readonly parameter?: string;
@@ -154,6 +160,15 @@ export function getStatistics(id: string, pathIndex: number | null): Promise<Sta
   const base = `/api/v1/simulations/${encodeURIComponent(id)}`;
   const url = pathIndex === null ? `${base}/statistics` : `${base}/paths/${pathIndex}/statistics`;
   return request<StatisticsReport>(url);
+}
+
+export function getOptionChain(
+  id: string,
+  pathIndex: number,
+  session: string,
+): Promise<OptionChain> {
+  const base = `/api/v1/simulations/${encodeURIComponent(id)}/paths/${pathIndex}/option-chain`;
+  return request<OptionChain>(`${base}?session=${encodeURIComponent(session)}`);
 }
 
 export function createSimulation(body: SimulationRequest): Promise<SimulationResponse> {
