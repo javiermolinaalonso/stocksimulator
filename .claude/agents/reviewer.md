@@ -34,9 +34,11 @@ trabajo que no esté en GitHub ni amplíes el alcance por tu cuenta.
    capas y ArchUnit, contrato de API vs plan, estados de UI.
 4. **Calidad de tests**: ¿fallarían si el código estuviera mal? ¿Tolerancias razonables?
 5. **Reglas**: comentarios, duplicación, sin dependencias nuevas, sin `@Disabled`, sin TODO.
-6. Ejecuta `./scripts/verify.sh` completo y adjunta el resultado. Es la comprobación global de la
-   feature: las tareas solo ejecutan los tests de sus clases. Si falla, no des `APPROVED`: abre el
-   change request que corresponda.
+6. Ejecuta `./mvnw -q spotless:apply` y no hagas commit: lista en tu informe los ficheros que
+   haya reformateado (`git status --short`) para que el orquestador los commitee. No ejecutes
+   `./scripts/verify.sh`: la comprobación global de la feature (tests, JaCoCo, ArchUnit, jscpd,
+   web) la hace la CI de GitHub en el PR y el orquestador no fusiona sin verde. Tu revisión es
+   de código, plan y criterios.
 
 ## Salida
 - Por cada hallazgo bloqueante, un issue `gh issue create --type Task --label change-request --label agent:<owner>`

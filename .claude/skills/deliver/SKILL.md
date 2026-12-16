@@ -50,6 +50,7 @@ Serie: para cada `#N`:
 4. `gh issue close N --comment "<evidencia de RED, GREEN y VERIFY>"`.
 5. Commit en la rama de F solo con los ficheros de la tarea (`tests:` y `files:`), en
    Conventional Commits con `Refs #F, closes #N`.
+6. Push de la rama de F (la CI de GitHub verifica en segundo plano, ver §4) y siguiente tarea.
 
 Si un subagente dice que necesita tocar algo fuera de su alcance o que un test está mal, **no
 amplíes el alcance tú ni crees issues**: anótalo y sigue; lo resolverá el reviewer.
@@ -78,15 +79,33 @@ ni tareas con rutas solapadas. Cada tarea del grupo trabaja en su propio worktre
 Un fallo en una tarea no detiene a las demás del grupo: reabre solo la fase de la que falla.
 
 ## 3. Revisión
-- **reviewer** con "Revisa la feature #F, ronda n". El reviewer ejecuta `./scripts/verify.sh`
-  completo, que es la única vez que se corre por feature y ronda; si falla, no da `APPROVED`.
+- **reviewer** con "Revisa la feature #F, ronda n". Revisa código, plan y criterios y ejecuta
+  `./mvnw -q spotless:apply` (sin commit); no ejecuta `./scripts/verify.sh`: la CI de GitHub lo
+  hace en el PR. Si el reviewer dejó ficheros reformateados, commitéalos tú (`style: ...`).
 - `APPROVED` → paso 4.
 - `CHANGES_REQUESTED` → ejecuta los issues `change-request` que haya creado con el ciclo del paso 2 y
   vuelve a revisar. Máximo 2 rondas.
 - `ESCALATE` o 3.ª ronda → para y presenta el problema al usuario.
 
-## 4. Cierre
-- El `./scripts/verify.sh` en verde ya lo ha comprobado el reviewer en su `APPROVED`; no se repite.
+## 4. CI en GitHub
+`./scripts/verify.sh --ci` solo corre en GitHub (en cada PR y en `main`; no se toca la CI).
+- **PR en borrador desde la primera tarea:** tras el primer commit de la feature, haz push y abre
+  un PR en borrador (base: la rama de la que cuelga la feature). La CI corre en cada push al PR.
+- **Sin esperar:** tras cada tarea o grupo integrado, haz push y empieza la siguiente sin esperar a
+  la CI.
+- **Mira la CI antes de cada tarea y al final** (`gh pr checks <PR>`). Si una ejecución falló
+  (`gh run view <id> --log-failed`): formato → `./mvnw -q spotless:apply` y commit `style:`;
+  cualquier otro fallo → crea un issue Type Task con la etiqueta `change-request` y el bloque
+  harness mínimo (plantilla `.claude/harness/templates/task.md`) y ejecútalo con el ciclo del
+  paso 2 antes de seguir. Nunca se arregla código sin issue.
+- **Main nunca se rompe:** no se fusiona sin la CI en verde sobre el último commit del PR.
+
+## 5. Cierre
+- Con `APPROVED` del reviewer y la CI en verde en el último commit: marca el PR como listo
+  (`gh pr ready`), fusiónalo en `main` con merge commit y cierra la feature.
+- Excepciones, en las que paras y preguntas antes de fusionar: migraciones de Flyway nuevas sobre
+  datos reales (regla 10), ADRs nuevos o cambios de ADR (regla 7), cambios de la CI, dependencias
+  nuevas y todo lo que el reviewer marque `status:blocked`.
 - Resume al usuario: criterios cubiertos, issues cerrados, ficheros nuevos y existentes
-  modificados (`.claude/harness/state/features/F/changes.log`) y los commits de la rama.
-  No hagas push, PR ni cierres F sin que te lo pida.
+  modificados (`.claude/harness/state/features/F/changes.log`), los commits de la rama y lo que
+  quede para revisión humana (UI en navegador, etc.).

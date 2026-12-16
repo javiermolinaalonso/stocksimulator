@@ -125,4 +125,5 @@ y se elimina.
 
 - Conventional Commits: `feat:`, `fix:`, `test:`, `docs:`, `refactor:`, `chore:`.
 - Un cambio lógico por commit. No mezcles refactor y feature.
-- Antes de commit: `./scripts/verify.sh`.
+- Antes de commit: `./mvnw -q spotless:apply` y los tests de lo que cambias. `./scripts/verify.sh`
+  lo ejecuta la CI en cada PR y debe estar en verde antes de fusionar.

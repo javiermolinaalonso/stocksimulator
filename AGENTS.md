@@ -30,7 +30,10 @@ Spring Boot 4 (Spring MVC) y frontend Vite + TypeScript.
 
 ## Comandos
 
-- `./scripts/verify.sh` — **obligatorio antes de terminar**. Formatea, compila, testea y analiza.
+- `./scripts/verify.sh` — formatea, compila, testea y analiza. **Lo ejecuta la CI de GitHub en cada PR
+  (`--ci`) y debe estar en verde antes de fusionar**; no se ejecuta en local en el ciclo de
+  `/deliver`. Antes de dar una tarea por terminada, en local: `./mvnw -q spotless:apply` y los tests
+  de la tarea (`./mvnw -q test -Dtest=...`), sin contextos de Spring salvo los de la propia tarea.
 - `./scripts/api-docs.sh` — regenera `docs/api/openapi.json` y los tipos TS tras cambiar la API.
 - `./mvnw spring-boot:run` — backend en `http://localhost:8080`.
 - `npm --prefix web run dev` — frontend en `http://localhost:5173` (proxy `/api` → `:8080`).
@@ -77,7 +80,8 @@ Spring Boot 4 (Spring MVC) y frontend Vite + TypeScript.
 
 ## Definition of Done
 
-- [ ] `./scripts/verify.sh` en verde.
+- [ ] `./mvnw -q spotless:apply` ejecutado y los tests de la tarea en verde.
+- [ ] CI de GitHub (`./scripts/verify.sh --ci`) en verde en el PR antes de fusionar.
 - [ ] Tests unitarios deterministas para toda la lógica nueva; cobertura JaCoCo en verde.
 - [ ] Si cambia la API: `./scripts/api-docs.sh` ejecutado y snapshot revisado.
 - [ ] Sin duplicación nueva (jscpd).
