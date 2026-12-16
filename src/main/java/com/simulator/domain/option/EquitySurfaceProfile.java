@@ -2,7 +2,11 @@ package com.simulator.domain.option;
 
 /** Perfil único de superficie para cualquier acción, simulada o real. */
 public record EquitySurfaceProfile(
-    double volatilityRiskPremium, double meanReversionSpeed, double minSkew, double maxSkew) {
+    double volatilityRiskPremium,
+    double meanReversionSpeed,
+    double minSkew,
+    double maxSkew,
+    double dividendYield) {
 
   public EquitySurfaceProfile {
     VolatilitySurfaceParameters.requireNonNegative(
@@ -16,13 +20,15 @@ public record EquitySurfaceProfile(
       throw new IllegalArgumentException(
           "El skew máximo debe ser finito y no menor que el mínimo (" + minSkew + "): " + maxSkew);
     }
+    VolatilitySurfaceParameters.requireNonNegative(dividendYield, "El dividendo continuo");
   }
 
   // Valores iniciales, se calibrarán con #60. La prima y κ son las del antiguo perfil large cap
   // (vida media de la reversión de unas 7 semanas); el máximo es el skew del índice global y el
-  // mínimo 0 deja plana la sonrisa de una serie con caídas y subidas simétricas.
+  // mínimo 0 deja plana la sonrisa de una serie con caídas y subidas simétricas. El dividendo 0 es
+  // el valor por defecto cuando la instantánea de mercado no trae el suyo.
   public static EquitySurfaceProfile standard() {
-    return new EquitySurfaceProfile(0.02, 5.0, 0.0, 0.30);
+    return new EquitySurfaceProfile(0.02, 5.0, 0.0, 0.30, 0.0);
   }
 
   public VolatilitySurfaceParameters parametersFor(double semideviationRatio) {
