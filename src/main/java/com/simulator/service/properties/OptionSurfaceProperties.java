@@ -5,7 +5,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "simulator.options.surface")
 public record OptionSurfaceProperties(
-    Double volatilityRiskPremium, Double meanReversionSpeed, Double minSkew, Double maxSkew) {
+    Double volatilityRiskPremium,
+    Double meanReversionSpeed,
+    Double minSkew,
+    Double maxSkew,
+    Double dividendYield) {
 
   // Los valores por defecto viven solo en el dominio; aquí se heredan en vez de duplicarlos.
   // Construir el perfil hace que una configuración inválida falle al arrancar.
@@ -23,10 +27,15 @@ public record OptionSurfaceProperties(
     if (maxSkew == null) {
       maxSkew = standard.maxSkew();
     }
-    new EquitySurfaceProfile(volatilityRiskPremium, meanReversionSpeed, minSkew, maxSkew);
+    if (dividendYield == null) {
+      dividendYield = standard.dividendYield();
+    }
+    new EquitySurfaceProfile(
+        volatilityRiskPremium, meanReversionSpeed, minSkew, maxSkew, dividendYield);
   }
 
   public EquitySurfaceProfile profile() {
-    return new EquitySurfaceProfile(volatilityRiskPremium, meanReversionSpeed, minSkew, maxSkew);
+    return new EquitySurfaceProfile(
+        volatilityRiskPremium, meanReversionSpeed, minSkew, maxSkew, dividendYield);
   }
 }

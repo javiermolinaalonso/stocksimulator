@@ -8,6 +8,7 @@ import com.simulator.domain.option.OptionChains;
 import com.simulator.domain.option.OptionExpiryCalendar;
 import com.simulator.domain.option.OptionSpreadParameters;
 import com.simulator.service.OptionChainService;
+import com.simulator.service.RateCurveService;
 import com.simulator.service.ScheduledEventService;
 import com.simulator.service.SimulationService;
 import com.simulator.service.properties.OptionChainProperties;
@@ -45,8 +46,8 @@ public class OptionWiring {
   OptionChainService optionChainService(
       SimulationService simulations,
       OptionChains chains,
-      OptionChainProperties properties,
+      RateCurveService rates,
       ScheduledEventService events) {
-    return new OptionChainService(simulations, chains, properties, events);
+    return new OptionChainService(simulations, chains, rates, events);
   }
 }

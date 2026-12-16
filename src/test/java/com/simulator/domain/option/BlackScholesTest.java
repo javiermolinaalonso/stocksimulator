@@ -5,11 +5,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
 import java.util.stream.Stream;
+import org.assertj.core.data.Percentage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class BlackScholesTest {
 
@@ -23,7 +25,18 @@ class BlackScholesTest {
 
   private static OptionValuation value(
       OptionType type, double spot, double strike, double years, double vol, double rate) {
-    return BlackScholes.value(type, spot, strike, years, vol, rate);
+    return BlackScholes.value(type, spot, strike, years, vol, rate, 0.0);
+  }
+
+  private static OptionValuation value(
+      OptionType type,
+      double spot,
+      double strike,
+      double years,
+      double vol,
+      double rate,
+      double dividend) {
+    return BlackScholes.value(type, spot, strike, years, vol, rate, dividend);
   }
 
   private static double price(
@@ -267,7 +280,7 @@ class BlackScholesTest {
 
   @Test
   void rejects_null_type() {
-    assertThatThrownBy(() -> BlackScholes.value(null, 100, 100, 1, 0.2, 0.04))
+    assertThatThrownBy(() -> BlackScholes.value(null, 100, 100, 1, 0.2, 0.04, 0.0))
         .isInstanceOf(NullPointerException.class);
   }
 
@@ -285,5 +298,149 @@ class BlackScholesTest {
   void same_input_same_output() {
     assertThat(value(OptionType.PUT, 97, 100, 0.3, 0.25, 0.04))
         .isEqualTo(value(OptionType.PUT, 97, 100, 0.3, 0.25, 0.04));
+  }
+
+  @Test
+  void merton_index_option_example() {
+    assertThat(value(OptionType.CALL, 930, 900, 2.0 / 12, 0.20, 0.08, 0.03).price())
+        .isCloseTo(51.83, within(0.005));
+  }
+
+  @ParameterizedTest
+  @MethodSource("dividendParity")
+  void put_call_parity_with_dividend(
+      double spot,
+      double strike,
+      double years,
+      double vol,
+      double rate,
+      double dividend,
+      double expected) {
+    double call = value(OptionType.CALL, spot, strike, years, vol, rate, dividend).price();
+    double put = value(OptionType.PUT, spot, strike, years, vol, rate, dividend).price();
+
+    assertThat(call - put).isCloseTo(expected, within(1e-10));
+  }
+
+  static Stream<Arguments> dividendParity() {
+    return Stream.of(
+        Arguments.of(100.0, 100.0, 1.0, 0.25, 0.05, 0.02, 2.896924880604129),
+        Arguments.of(100.0, 95.0, 0.5, 0.30, 0.04, 0.02, 5.886109410775052));
+  }
+
+  // Referencia con las fórmulas previas al dividendo: con q = 0 el factor e^(-0·T) es 1 y el
+  // resultado debe coincidir bit a bit.
+  @ParameterizedTest
+  @EnumSource(OptionType.class)
+  void zero_dividend_is_identical_to_before(OptionType type) {
+    double[][] cases = {
+      {100, 100, 1, 0.20, 0.05},
+      {42, 40, 0.5, 0.20, 0.10},
+      {80, 100, 30 * DAY, 0.8, 0.0},
+      {125, 100, 2, 0.1, -0.01}
+    };
+    double sign = type == OptionType.CALL ? 1 : -1;
+    for (double[] c : cases) {
+      double spot = c[0];
+      double strike = c[1];
+      double years = c[2];
+      double vol = c[3];
+      double rate = c[4];
+      double sqrtYears = Math.sqrt(years);
+      double volRoot = vol * sqrtYears;
+      double d1 = (Math.log(spot / strike) + (rate + vol * vol / 2) * years) / volRoot;
+      double d2 = d1 - volRoot;
+      double discountedStrike = strike * Math.exp(-rate * years);
+      double density = StandardNormal.pdf(d1);
+      double nd1 = StandardNormal.cdf(sign * d1);
+      double nd2 = StandardNormal.cdf(sign * d2);
+      var expected =
+          new OptionValuation(
+              sign * (spot * nd1 - discountedStrike * nd2),
+              sign * nd1,
+              density / (spot * volRoot),
+              (-spot * density * vol / (2 * sqrtYears) - sign * rate * discountedStrike * nd2)
+                  / TimeToExpiry.DAYS_PER_YEAR,
+              spot * density * sqrtYears / 100);
+
+      assertThat(value(type, spot, strike, years, vol, rate, 0.0))
+          .as("%s S=%s K=%s T=%s", type, spot, strike, years)
+          .isEqualTo(expected);
+    }
+  }
+
+  @Test
+  void delta_parity_with_dividend() {
+    double dividend = 0.02;
+    double years = 0.5;
+    double call = value(OptionType.CALL, 100, 100, years, 0.25, 0.05, dividend).delta();
+    double put = value(OptionType.PUT, 100, 100, years, 0.25, 0.05, dividend).delta();
+
+    assertThat(call - put).isCloseTo(Math.exp(-dividend * years), within(1e-12));
+  }
+
+  @Test
+  void gamma_and_vega_are_equal_for_call_and_put() {
+    double dividend = 0.02;
+    double spot = 100;
+    double years = 0.5;
+    double vol = 0.25;
+    var call = value(OptionType.CALL, spot, 105, years, vol, 0.05, dividend);
+    var put = value(OptionType.PUT, spot, 105, years, vol, 0.05, dividend);
+    double d1 =
+        (Math.log(spot / 105) + (0.05 - dividend + vol * vol / 2) * years)
+            / (vol * Math.sqrt(years));
+    double vega =
+        spot * Math.exp(-dividend * years) * StandardNormal.pdf(d1) * Math.sqrt(years) / 100;
+
+    assertThat(call.gamma()).isCloseTo(put.gamma(), within(1e-12));
+    assertThat(call.vega()).isCloseTo(put.vega(), within(1e-12));
+    assertThat(call.vega()).isCloseTo(vega, within(1e-12));
+  }
+
+  @ParameterizedTest
+  @EnumSource(OptionType.class)
+  void theta_matches_the_finite_difference_in_time(OptionType type) {
+    double h = 1e-5;
+    double years = 0.5;
+    double later = value(type, 100, 100, years + h, 0.3, 0.05, 0.02).price();
+    double earlier = value(type, 100, 100, years - h, 0.3, 0.05, 0.02).price();
+
+    assertThat(value(type, 100, 100, years, 0.3, 0.05, 0.02).theta())
+        .isCloseTo(-(later - earlier) / (2 * h) / 365.0, Percentage.withPercentage(1e-3));
+  }
+
+  @Test
+  void higher_dividend_lowers_calls_and_raises_puts() {
+    double[] dividends = {0, 0.01, 0.03};
+    for (int i = 1; i < dividends.length; i++) {
+      assertThat(value(OptionType.CALL, 100, 100, 1, 0.25, 0.05, dividends[i]).price())
+          .isLessThan(value(OptionType.CALL, 100, 100, 1, 0.25, 0.05, dividends[i - 1]).price());
+      assertThat(value(OptionType.PUT, 100, 100, 1, 0.25, 0.05, dividends[i]).price())
+          .isGreaterThan(value(OptionType.PUT, 100, 100, 1, 0.25, 0.05, dividends[i - 1]).price());
+    }
+  }
+
+  @ParameterizedTest
+  @EnumSource(OptionType.class)
+  void at_expiry_dividend_is_irrelevant(OptionType type) {
+    for (double spot : new double[] {90, 100, 110}) {
+      assertThat(value(type, spot, 100, 0, 0.3, 0.04, 0.05))
+          .isEqualTo(value(type, spot, 100, 0, 0.3, 0.04, 0.0));
+    }
+    assertThat(value(OptionType.CALL, 110, 100, 0, 0.3, 0.04, 0.05).price()).isEqualTo(10.0);
+  }
+
+  @ParameterizedTest
+  @ValueSource(doubles = {Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY})
+  void rejects_a_non_finite_dividend_yield(double dividend) {
+    assertThatThrownBy(() -> value(OptionType.CALL, 100, 100, 1, 0.2, 0.04, dividend))
+        .isInstanceOf(InvalidOptionParametersException.class)
+        .hasMessageContaining("El dividendo");
+  }
+
+  @Test
+  void accepts_a_negative_finite_dividend_yield() {
+    assertThat(value(OptionType.CALL, 100, 100, 1, 0.2, 0.04, -0.01).price()).isPositive();
   }
 }

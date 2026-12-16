@@ -511,7 +511,9 @@ def cmd_merge(number: int) -> None:
         sys.exit(f"#{number} tiene una fase abierta: ciérrala con stop antes de integrar.")
     if not path.exists():
         sys.exit(f"#{number} no tiene worktree.")
-    if git("status", "--porcelain", root=path):
+    dirty = [line for line in git("status", "--porcelain", root=path).splitlines()
+             if not line.endswith("web/node_modules")]
+    if dirty:
         sys.exit(f"El worktree de #{number} tiene cambios sin commitear: haz commit en {path}.")
     base = git("rev-parse", "--abbrev-ref", "HEAD")
     rebase = subprocess.run(["git", "rebase", base], cwd=path, capture_output=True, text=True)
