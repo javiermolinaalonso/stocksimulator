@@ -1,6 +1,6 @@
 ---
 name: deliver
-description: Orquestador del arnés. Lleva un issue de GitHub de Type Feature aprobado hasta código revisado, coordinando a feature-analyst, test-designer, domain-engineer, api-engineer, ui-designer, verifier y reviewer con un ciclo TDD por issue de tarea. Úsalo con /deliver <número de issue>.
+description: Orquestador del arnés. Lleva un issue de GitHub de Type Feature aprobado hasta código revisado, coordinando a feature-analyst, test-designer, domain-engineer, api-engineer, ui-designer y reviewer con un ciclo TDD por issue de tarea. Úsalo con /deliver <número de issue>.
 argument-hint: "<número del issue de Type Feature>"
 ---
 
@@ -32,13 +32,17 @@ Atajo: `T="python3 .claude/harness/task.py"`.
 1. **RED** (si declara `tests:`): `$T start N red` → **test-designer** con "Fase RED del issue #N".
    Exige evidencia de que fallan por la razón esperada. `$T stop`.
 2. **GREEN**: `$T start N green` → el **owner** (`agent:*`) con "Fase GREEN del issue #N". `$T stop`.
-3. **VERIFY**: **verifier** con "Verifica el issue #N: <comando>", donde el comando ejecuta solo
-   las clases que toca la tarea, nunca `./scripts/verify.sh` completo: en Java,
-   `./mvnw -q test -Dtest=<clases de tests: y de files: del issue>`; en web, `lint`, `typecheck`,
+3. **VERIFY**: lo ejecuta el orquestador con Bash, sin lanzar un subagente. El comando ejecuta
+   solo las clases de la tarea, nunca `./scripts/verify.sh` completo: en Java,
+   `./mvnw -q test -Dtest=<clases de tests: del issue>`; en web, `lint`, `typecheck`,
    `format:check` y `test -- <ficheros>`. Maven compila todo, así que una rotura de compilación
-   en otra capa sí aparece. Si sale ROJO, reabre GREEN con el owner pasándole el resumen. Máximo 2
-   reintentos; después para y pregunta. Los encargos de RED y GREEN piden la misma ejecución
-   acotada, no el `verify` completo; el orquestador tampoco lo repite por tarea.
+   en otra capa sí aparece. Bucle rápido: nunca se lanzan suites amplias ni contextos de Spring
+   que la tarea no use (`com.simulator.api.**`, `config.**`, `*RestartTest`, `SimulatorApplicationTests`);
+   solo se corren los tests unitarios de la tarea y, si los propios `tests:` de la tarea arrancan
+   Spring (`@SpringBootTest`, `@WebMvcTest`), esos y nada más. Las suites amplias las corre el
+   reviewer con `./scripts/verify.sh`. Si sale ROJO, reabre GREEN con el owner pasándole el
+   resumen. Máximo 2 reintentos; después para y pregunta. Los encargos de RED y GREEN piden la
+   misma ejecución acotada, no el `verify` completo; el orquestador tampoco lo repite por tarea.
 4. `gh issue close N --comment "<evidencia de RED, GREEN y VERIFY>"`.
 5. Commit en la rama de F solo con los ficheros de la tarea (`tests:` y `files:`), en
    Conventional Commits con `Refs #F, closes #N`.
