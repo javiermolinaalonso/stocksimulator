@@ -43,29 +43,40 @@ public final class OptionChains {
     this.activity = new OptionActivity(activityParameters, randomFactory);
   }
 
-  public OptionChain at(UUID assetId, SimulatedPath path, int sessionIndex, double riskFreeRate) {
-    return assemble(assetId, path, sessionIndex, riskFreeRate, calendar::expiries);
+  public OptionChain at(
+      UUID assetId,
+      SimulatedPath path,
+      int sessionIndex,
+      double riskFreeRate,
+      List<ScheduledEventMove> events) {
+    return assemble(assetId, path, sessionIndex, riskFreeRate, calendar::expiries, events);
   }
 
   public OptionChain at(
-      UUID assetId, SimulatedPath path, int sessionIndex, double riskFreeRate, LocalDate expiry) {
+      UUID assetId,
+      SimulatedPath path,
+      int sessionIndex,
+      double riskFreeRate,
+      LocalDate expiry,
+      List<ScheduledEventMove> events) {
     Objects.requireNonNull(expiry, "El vencimiento");
     return assemble(
-        assetId, path, sessionIndex, riskFreeRate, session -> onlyListed(session, expiry));
+        assetId, path, sessionIndex, riskFreeRate, session -> onlyListed(session, expiry), events);
   }
 
-  // Sin estado ni caché: la cadena es función pura de las velas hasta la sesión y de la identidad
-  // del camino. La superficie se pide antes que la vela porque es ella quien valida el índice de
-  // sesión.
+  // Sin estado ni caché: la cadena es función pura de las velas hasta la sesión, de la identidad
+  // del camino y de los eventos vigentes. La superficie se pide antes que la vela porque es ella
+  // quien valida el índice de sesión.
   private OptionChain assemble(
       UUID assetId,
       SimulatedPath path,
       int sessionIndex,
       double riskFreeRate,
-      Function<LocalDate, List<LocalDate>> expiriesOf) {
+      Function<LocalDate, List<LocalDate>> expiriesOf,
+      List<ScheduledEventMove> events) {
     Objects.requireNonNull(assetId, "assetId");
     Objects.requireNonNull(path, "path");
-    ImpliedVolatilitySurface surface = surfaces.at(path.candles(), sessionIndex, List.of());
+    ImpliedVolatilitySurface surface = surfaces.at(path.candles(), sessionIndex, events);
     Candle candle = path.candles().get(sessionIndex);
     Market market =
         new Market(

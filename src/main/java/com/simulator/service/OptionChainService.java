@@ -6,30 +6,53 @@ import com.simulator.domain.model.SimulationResult;
 import com.simulator.domain.option.CandleVolatility;
 import com.simulator.domain.option.OptionChain;
 import com.simulator.domain.option.OptionChains;
+import com.simulator.domain.option.ScheduledEventMove;
 import com.simulator.service.exceptions.InvalidOptionChainRequestException;
 import com.simulator.service.exceptions.ScenarioNotFoundException;
 import com.simulator.service.properties.OptionChainProperties;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.IntStream;
 
 public class OptionChainService {
 
   @FunctionalInterface
   private interface ChainAt {
-    OptionChain at(UUID assetId, SimulatedPath path, int sessionIndex);
+    OptionChain at(
+        UUID assetId, SimulatedPath path, int sessionIndex, List<ScheduledEventMove> events);
   }
 
   private final SimulationService simulations;
   private final OptionChains chains;
   private final OptionChainProperties properties;
+  private final Function<SimulationResult, List<ScheduledEventMove>> eventsOf;
 
   public OptionChainService(
+      SimulationService simulations,
+      OptionChains chains,
+      OptionChainProperties properties,
+      ScheduledEventService events) {
+    this(simulations, chains, properties, asset -> events.calendarOf(asset).moves());
+  }
+
+  // Transitorio: OptionWiring sigue construyendo el servicio sin calendario hasta que #272 lo
+  // cablee; lo retira #274.
+  public OptionChainService(
       SimulationService simulations, OptionChains chains, OptionChainProperties properties) {
+    this(simulations, chains, properties, asset -> List.of());
+  }
+
+  private OptionChainService(
+      SimulationService simulations,
+      OptionChains chains,
+      OptionChainProperties properties,
+      Function<SimulationResult, List<ScheduledEventMove>> eventsOf) {
     this.simulations = simulations;
     this.chains = chains;
     this.properties = properties;
+    this.eventsOf = eventsOf;
   }
 
   public OptionChainReport chain(UUID simulationId, int pathIndex, LocalDate session) {
@@ -37,7 +60,8 @@ public class OptionChainService {
         simulationId,
         pathIndex,
         session,
-        (assetId, path, index) -> chains.at(assetId, path, index, properties.riskFreeRate()));
+        (assetId, path, index, events) ->
+            chains.at(assetId, path, index, properties.riskFreeRate(), events));
   }
 
   public OptionChainReport chain(
@@ -46,8 +70,8 @@ public class OptionChainService {
         simulationId,
         pathIndex,
         session,
-        (assetId, path, index) ->
-            chains.at(assetId, path, index, properties.riskFreeRate(), expiry));
+        (assetId, path, index, events) ->
+            chains.at(assetId, path, index, properties.riskFreeRate(), expiry, events));
   }
 
   private OptionChainReport report(
@@ -63,7 +87,7 @@ public class OptionChainService {
         simulationId,
         simulation.config().ticker(),
         pathIndex,
-        chainAt.at(simulation.id(), path, sessionIndex));
+        chainAt.at(simulation.id(), path, sessionIndex, eventsOf.apply(simulation)));
   }
 
   private static int sessionIndex(List<Candle> candles, LocalDate session) {

@@ -5,6 +5,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.simulator.domain.engine.SeededRandomProvider;
 import com.simulator.domain.engine.TradingCalendar;
+import com.simulator.domain.event.BaseEventCalendar;
+import com.simulator.domain.event.EarningsCalendarParameters;
+import com.simulator.domain.event.ScheduledEvent;
+import com.simulator.domain.event.ScheduledEventType;
 import com.simulator.domain.model.Candle;
 import com.simulator.domain.model.SimulationConfig;
 import com.simulator.domain.model.SimulationResult;
@@ -28,6 +32,7 @@ import com.simulator.service.exceptions.ScenarioNotFoundException;
 import com.simulator.service.exceptions.SimulationNotFoundException;
 import com.simulator.service.properties.OptionChainProperties;
 import com.simulator.service.properties.SimulationProperties;
+import com.simulator.support.FakeEventCalendarRepository;
 import com.simulator.support.TestMarketData;
 import com.simulator.support.TestOptionSeries;
 import com.simulator.support.TestSimulations;
@@ -151,7 +156,8 @@ class OptionChainServiceTest {
     OptionChainReport report = service.chain(simulation.id(), 1, session);
 
     assertThat(report.chain())
-        .isEqualTo(chains.at(simulation.id(), simulation.paths().get(1), SESSION_INDEX, R));
+        .isEqualTo(
+            chains.at(simulation.id(), simulation.paths().get(1), SESSION_INDEX, R, List.of()));
     assertThat(report.simulationId()).isEqualTo(simulation.id());
     assertThat(report.ticker()).isEqualTo("ACME");
     assertThat(report.pathIndex()).isEqualTo(1);
@@ -271,7 +277,7 @@ class OptionChainServiceTest {
     assertThat(report.ticker()).isEqualTo("AAPL");
     assertThat(report.chain().spot()).isEqualTo(candles(0).get(SESSION_INDEX).close());
     assertThat(report.chain())
-        .isEqualTo(chains.at(imported.id(), imported.paths().get(0), SESSION_INDEX, R));
+        .isEqualTo(chains.at(imported.id(), imported.paths().get(0), SESSION_INDEX, R, List.of()));
   }
 
   @Test
@@ -331,5 +337,126 @@ class OptionChainServiceTest {
 
     assertThatThrownBy(() -> service.chain(simulation.id(), 0, session, saturday))
         .isInstanceOf(InvalidOptionParametersException.class);
+  }
+
+  private static final int EVENT_DAYS = 600;
+  private static final int EVENT_SESSION_INDEX = 300;
+  private static final long IMPORTED_ID = 500;
+
+  private final BaseEventCalendar base =
+      new BaseEventCalendar(
+          EarningsCalendarParameters.standard(),
+          TradingCalendar.weekdays(),
+          new OptionExpiryCalendar(TradingCalendar.weekdays()));
+  private final FakeEventCalendarRepository eventRepository = new FakeEventCalendarRepository();
+  private final SimulationService eventSimulations = simulations(new CountingRepository());
+  private final ScheduledEventService events =
+      new ScheduledEventService(
+          eventSimulations, eventRepository, base, TestMarketData.sequentialIds());
+  private final OptionChainService eventService =
+      new OptionChainService(eventSimulations, chains(), new OptionChainProperties(null), events);
+
+  private SimulationResult simulatedWithProfile(String profileId) {
+    return eventSimulations.simulate(
+        TestSimulations.config(
+            1, EVENT_DAYS, TestSimulations.gbm(0.08, 0.25).withAssetProfile(profileId)));
+  }
+
+  private SimulationResult imported() {
+    return eventSimulations.storeImported(
+        TestMarketData.imported(
+            TestMarketData.id(IMPORTED_ID),
+            "AAPL",
+            TestOptionSeries.constantMagnitude(0.30, EVENT_DAYS, 7)));
+  }
+
+  private static LocalDate eventSession(SimulationResult asset) {
+    return asset.paths().getFirst().candles().get(EVENT_SESSION_INDEX).date();
+  }
+
+  private OptionChain served(SimulationResult asset) {
+    return eventService.chain(asset.id(), 0, eventSession(asset)).chain();
+  }
+
+  private OptionChain withoutEvents(SimulationResult asset) {
+    return chains().at(asset.id(), asset.paths().getFirst(), EVENT_SESSION_INDEX, R, List.of());
+  }
+
+  private static double atmVolatility(OptionChainExpiry expiry, double spot) {
+    return expiry.strikes().stream()
+        .min(Comparator.comparingDouble(strike -> Math.abs(strike.strike() - spot)))
+        .orElseThrow()
+        .call()
+        .impliedVolatility();
+  }
+
+  private static void assertAtmVolatilityAbove(
+      OptionChain actual, OptionChain reference, int firstAffected) {
+    for (int i = firstAffected; i < reference.expiries().size(); i++) {
+      assertThat(atmVolatility(actual.expiries().get(i), actual.spot()))
+          .isGreaterThan(atmVolatility(reference.expiries().get(i), reference.spot()));
+    }
+  }
+
+  @Test
+  void simulated_stock_chain_includes_its_base_earnings() {
+    var stock = simulatedWithProfile("large-cap");
+    var session = eventSession(stock);
+    var firstEarnings =
+        base.of(stock).events().stream()
+            .map(ScheduledEvent::date)
+            .filter(date -> date.isAfter(session))
+            .min(Comparator.naturalOrder())
+            .orElseThrow();
+    var reference = withoutEvents(stock);
+    var actual = served(stock);
+
+    var unaffected =
+        (int) reference.expiries().stream().filter(e -> e.expiry().isBefore(firstEarnings)).count();
+    assertThat(unaffected).isBetween(1, reference.expiries().size() - 1);
+    assertThat(actual.expiries().subList(0, unaffected))
+        .isEqualTo(reference.expiries().subList(0, unaffected));
+    assertAtmVolatilityAbove(actual, reference, unaffected);
+  }
+
+  @Test
+  void simulated_index_chain_has_no_event_premium() {
+    var index = simulatedWithProfile("global-index");
+
+    assertThat(served(index)).isEqualTo(withoutEvents(index));
+  }
+
+  @Test
+  void imported_ticker_chain_reflects_a_manual_event() {
+    var asset = imported();
+    var reference = withoutEvents(asset);
+    assertThat(served(asset)).isEqualTo(reference);
+
+    events.add(asset.id(), reference.expiries().get(1).expiry(), ScheduledEventType.NEWS, 0.08);
+
+    var actual = served(asset);
+    assertThat(actual.expiries().getFirst()).isEqualTo(reference.expiries().getFirst());
+    for (int i = 1; i < reference.expiries().size(); i++) {
+      assertThat(actual.expiries().get(i)).isNotEqualTo(reference.expiries().get(i));
+    }
+    assertAtmVolatilityAbove(actual, reference, 1);
+  }
+
+  @Test
+  void editing_and_deleting_recompute_the_chain() {
+    var asset = imported();
+    var reference = withoutEvents(asset);
+    var date = reference.expiries().get(1).expiry();
+    var added = events.add(asset.id(), date, ScheduledEventType.NEWS, 0.08);
+    var small = served(asset);
+
+    events.update(asset.id(), added.id(), date, ScheduledEventType.NEWS, 0.12);
+
+    var edited = served(asset);
+    assertAtmVolatilityAbove(edited, small, 1);
+
+    events.delete(asset.id(), added.id());
+
+    assertThat(served(asset)).isEqualTo(reference);
   }
 }
