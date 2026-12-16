@@ -3,6 +3,7 @@ package com.simulator.api.handlers;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.simulator.domain.engine.UnknownPriceModelException;
+import com.simulator.domain.event.InvalidScheduledEventException;
 import com.simulator.domain.market.MarketDataNotConfiguredException;
 import com.simulator.domain.market.MarketDataRateLimitedException;
 import com.simulator.domain.market.MarketDataUnavailableException;
@@ -13,11 +14,13 @@ import com.simulator.domain.strategy.InvalidStrategyParameterException;
 import com.simulator.service.exceptions.InvalidOptionChainRequestException;
 import com.simulator.service.exceptions.InvalidTickerImportException;
 import com.simulator.service.exceptions.ScenarioNotFoundException;
+import com.simulator.service.exceptions.ScheduledEventNotFoundException;
 import com.simulator.service.exceptions.SimulationLimitExceededException;
 import com.simulator.service.exceptions.SimulationNotFoundException;
 import com.simulator.service.exceptions.UnknownStrategyException;
 import com.simulator.support.TestSimulations;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Named;
@@ -195,6 +198,31 @@ class GlobalExceptionHandlerTest {
     assertThat(problem.getTitle()).isEqualTo("Parámetros de opción no válidos");
     assertThat(problem.getDetail()).isEqualTo("El vencimiento 2026-03-07 no está listado");
     assertHasNoParameter(problem);
+  }
+
+  @Test
+  void maps_scheduled_event_not_found_to_404() {
+    UUID eventId = UUID.fromString("00000000-0000-0000-0000-000000000077");
+    ScheduledEventNotFoundException exception = new ScheduledEventNotFoundException(eventId);
+
+    ProblemDetail problem = handler.handleScheduledEventNotFound(exception);
+
+    assertThat(problem.getStatus()).isEqualTo(HttpStatus.NOT_FOUND.value());
+    assertThat(problem.getTitle()).isEqualTo("Evento no encontrado");
+    assertThat(problem.getDetail()).isEqualTo(exception.getMessage());
+    assertThat(problem.getDetail()).contains(eventId.toString());
+  }
+
+  @Test
+  void maps_invalid_scheduled_event_to_400_with_parameter() {
+    ProblemDetail problem =
+        handler.handleInvalidScheduledEvent(
+            new InvalidScheduledEventException("expectedMove", "El salto esperado no es válido"));
+
+    assertThat(problem.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+    assertThat(problem.getTitle()).isEqualTo("Evento no válido");
+    assertThat(problem.getDetail()).isEqualTo("El salto esperado no es válido");
+    assertThat(problem.getProperties()).containsEntry("parameter", "expectedMove");
   }
 
   static Stream<Named<Function<GlobalExceptionHandler, ProblemDetail>>> marketErrorsWithReason() {

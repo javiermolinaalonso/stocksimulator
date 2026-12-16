@@ -16,6 +16,7 @@ import {
   type ChartOverlay,
 } from "../backtest/chart-overlay";
 import { equityAt, equityDomain, hasEquity } from "../backtest/equity";
+import { eventTooltip, type EventMarker } from "../events/calendar";
 import { indexToX, priceDomain, priceTicks, priceToY, yToPrice } from "./scale";
 
 const AXIS_WIDTH = 72;
@@ -47,6 +48,7 @@ interface Palette {
   buy: string;
   sell: string;
   contribution: string;
+  event: string;
   equity: string[];
 }
 
@@ -71,6 +73,7 @@ export interface CandlestickChart {
     volatilities?: readonly (number | null)[],
     referenceVolatility?: number,
     overlay?: ChartOverlay,
+    events?: readonly EventMarker[],
   ): void;
   redraw(): void;
   destroy(): void;
@@ -95,6 +98,7 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
   let volatilities: readonly (number | null)[] = [];
   let referenceVolatility = 0;
   let overlay: ChartOverlay = { lines: [], markers: [] };
+  let events: readonly EventMarker[] = [];
   let hoverIndex: number | null = null;
   let hoverY: number | null = null;
 
@@ -195,6 +199,7 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
     const layout = plotLayout();
     const domain = priceDomain(candles);
     drawGrid(layout, domain, palette);
+    drawEvents(layout, palette);
     drawCandles(layout, domain, palette);
     drawOverlayLines(layout, domain, palette);
     drawMarkers(layout, domain, palette);
@@ -254,6 +259,40 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
       const bodyHeight = Math.max(1, Math.abs(close - open));
       context.fillRect(x - bodyWidth / 2, bodyTop, bodyWidth, bodyHeight);
     }
+  }
+
+  function drawEvents(layout: Layout, palette: Palette): void {
+    const visible = events.filter((marker) => marker.index < candles.length);
+    if (visible.length === 0) {
+      return;
+    }
+    context.save();
+    context.strokeStyle = palette.event;
+    context.globalAlpha = 0.45;
+    context.lineWidth = 1;
+    context.setLineDash([2, 3]);
+    for (const marker of visible) {
+      const x = Math.round(indexToX(marker.index, candles.length, layout.left, layout.width)) + 0.5;
+      context.beginPath();
+      context.moveTo(x, layout.top);
+      context.lineTo(x, layout.top + layout.priceHeight);
+      context.stroke();
+    }
+    context.restore();
+
+    context.save();
+    context.fillStyle = palette.event;
+    context.font = "bold 11px ui-sans-serif, system-ui, sans-serif";
+    context.textAlign = "center";
+    context.textBaseline = "top";
+    for (const marker of visible) {
+      const x = indexToX(marker.index, candles.length, layout.left, layout.width);
+      // Pegada al borde para que una etiqueta ancha («R·M») no se salga del área del gráfico.
+      const half = context.measureText(marker.label).width / 2;
+      const clamped = Math.min(Math.max(x, layout.left + half), layout.left + layout.width - half);
+      context.fillText(marker.label, clamped, layout.top + 2);
+    }
+    context.restore();
   }
 
   function drawOverlayLines(
@@ -552,6 +591,11 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
         : `<dl class="chart-tooltip-grid chart-tooltip-equity" aria-label="Patrimonio">${equityRows
             .map((row) => `<div><dt>${row.label}</dt><dd>${row.value}</dd></div>`)
             .join("")}</dl>`;
+    const eventLabel = eventTooltip(events, index);
+    const eventHtml =
+      eventLabel === null
+        ? ""
+        : `<div class="chart-tooltip-event"><span>Eventos</span><span>${eventLabel}</span></div>`;
     tooltip.innerHTML = `
       <div class="chart-tooltip-date">${formatDate(candle.date)}</div>
       <dl class="chart-tooltip-grid">
@@ -564,6 +608,7 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
         }</dd></div>
       </dl>
       ${equityHtml}
+      ${eventHtml}
       <div class="chart-tooltip-footer">
         <span class="trend ${tone}">${formatPercent(change)}</span>
         <span>Volumen ${formatVolume(candle.volume)}</span>
@@ -600,6 +645,7 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
       buy: read("--chart-buy", "#34d399"),
       sell: read("--chart-sell", "#ff7a76"),
       contribution: read("--chart-contribution", "#38bdf8"),
+      event: read("--chart-event", "#fbbf24"),
       equity: [
         read("--chart-equity-strategy", "#34d399"),
         read("--chart-equity-dca", "#fbbf24"),
@@ -613,8 +659,10 @@ export function createCandlestickChart(host: HTMLElement, tooltip: HTMLElement):
     nextVolatilities: readonly (number | null)[] = [],
     nextReferenceVolatility = 0,
     nextOverlay: ChartOverlay = { lines: [], markers: [] },
+    nextEvents: readonly EventMarker[] = [],
   ): void {
     overlay = nextOverlay;
+    events = nextEvents;
     candles = next;
     volatilities = nextVolatilities;
     referenceVolatility = nextReferenceVolatility;

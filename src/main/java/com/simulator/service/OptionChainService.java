@@ -6,6 +6,7 @@ import com.simulator.domain.model.SimulationResult;
 import com.simulator.domain.option.CandleVolatility;
 import com.simulator.domain.option.OptionChain;
 import com.simulator.domain.option.OptionChains;
+import com.simulator.domain.option.ScheduledEventMove;
 import com.simulator.service.exceptions.InvalidOptionChainRequestException;
 import com.simulator.service.exceptions.ScenarioNotFoundException;
 import com.simulator.service.properties.OptionChainProperties;
@@ -18,18 +19,24 @@ public class OptionChainService {
 
   @FunctionalInterface
   private interface ChainAt {
-    OptionChain at(UUID assetId, SimulatedPath path, int sessionIndex);
+    OptionChain at(
+        UUID assetId, SimulatedPath path, int sessionIndex, List<ScheduledEventMove> events);
   }
 
   private final SimulationService simulations;
   private final OptionChains chains;
   private final OptionChainProperties properties;
+  private final ScheduledEventService events;
 
   public OptionChainService(
-      SimulationService simulations, OptionChains chains, OptionChainProperties properties) {
+      SimulationService simulations,
+      OptionChains chains,
+      OptionChainProperties properties,
+      ScheduledEventService events) {
     this.simulations = simulations;
     this.chains = chains;
     this.properties = properties;
+    this.events = events;
   }
 
   public OptionChainReport chain(UUID simulationId, int pathIndex, LocalDate session) {
@@ -37,7 +44,8 @@ public class OptionChainService {
         simulationId,
         pathIndex,
         session,
-        (assetId, path, index) -> chains.at(assetId, path, index, properties.riskFreeRate()));
+        (assetId, path, index, events) ->
+            chains.at(assetId, path, index, properties.riskFreeRate(), events));
   }
 
   public OptionChainReport chain(
@@ -46,8 +54,8 @@ public class OptionChainService {
         simulationId,
         pathIndex,
         session,
-        (assetId, path, index) ->
-            chains.at(assetId, path, index, properties.riskFreeRate(), expiry));
+        (assetId, path, index, events) ->
+            chains.at(assetId, path, index, properties.riskFreeRate(), expiry, events));
   }
 
   private OptionChainReport report(
@@ -63,7 +71,7 @@ public class OptionChainService {
         simulationId,
         simulation.config().ticker(),
         pathIndex,
-        chainAt.at(simulation.id(), path, sessionIndex));
+        chainAt.at(simulation.id(), path, sessionIndex, events.calendarOf(simulation).moves()));
   }
 
   private static int sessionIndex(List<Candle> candles, LocalDate session) {

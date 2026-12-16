@@ -1,5 +1,6 @@
 package com.simulator.support;
 
+import com.simulator.persistence.sqlite.SqliteEventCalendarStore;
 import com.simulator.persistence.sqlite.SqliteRealTickerStore;
 import java.nio.file.Path;
 import org.flywaydb.core.Flyway;
@@ -26,9 +27,20 @@ public final class TestDatabase {
   }
 
   public static TestDatabase open(Path directory) {
+    return openUpTo(directory, "latest");
+  }
+
+  // Deja la base en una versión anterior, como la de un usuario que aún no ha actualizado; un
+  // open() posterior sobre el mismo directorio aplica las migraciones que falten.
+  public static TestDatabase openUpTo(Path directory, String version) {
     DriverManagerDataSource dataSource =
         new DriverManagerDataSource("jdbc:sqlite:" + directory.resolve(FILE_NAME));
-    Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").load().migrate();
+    Flyway.configure()
+        .dataSource(dataSource)
+        .locations("classpath:db/migration")
+        .target(version)
+        .load()
+        .migrate();
     return new TestDatabase(dataSource);
   }
 
@@ -42,6 +54,10 @@ public final class TestDatabase {
 
   public SqliteRealTickerStore store() {
     return new SqliteRealTickerStore(jdbc, transactions);
+  }
+
+  public SqliteEventCalendarStore eventStore() {
+    return new SqliteEventCalendarStore(jdbc, transactions);
   }
 
   public long countRows(String table) {

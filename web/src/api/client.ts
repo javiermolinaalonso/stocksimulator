@@ -63,6 +63,11 @@ export type OptionStrike = DeepRequired<Schemas["OptionStrikeDto"]>;
 export type OptionContract = DeepRequired<Schemas["OptionContractDto"]>;
 export type OptionTenor = OptionExpiry["tenor"];
 
+export type ScheduledEvent = DeepRequired<Schemas["ScheduledEventDto"]>;
+export type ScheduledEventCalendar = DeepRequired<Schemas["ScheduledEventCalendarDto"]>;
+export type ScheduledEventRequest = Schemas["ScheduledEventRequestDto"];
+export type ScheduledEventType = ScheduledEvent["type"];
+
 export class ApiError extends Error {
   readonly status: number;
   readonly parameter?: string;
@@ -86,6 +91,9 @@ async function request<T>(input: string, init?: RequestInit): Promise<T> {
     const message = problem.detail ?? problem.title ?? `HTTP ${response.status}`;
     const parameter = typeof problem.parameter === "string" ? problem.parameter : undefined;
     throw new ApiError(message, response.status, parameter);
+  }
+  if (response.status === 204) {
+    return undefined as T;
   }
   return (await response.json()) as T;
 }
@@ -169,6 +177,45 @@ export function getOptionChain(
 ): Promise<OptionChain> {
   const base = `/api/v1/simulations/${encodeURIComponent(id)}/paths/${pathIndex}/option-chain`;
   return request<OptionChain>(`${base}?session=${encodeURIComponent(session)}`);
+}
+
+function eventsPath(simulationId: string): string {
+  return `/api/v1/simulations/${encodeURIComponent(simulationId)}/events`;
+}
+
+function sendEvent(
+  method: "POST" | "PUT",
+  url: string,
+  body: ScheduledEventRequest,
+): Promise<ScheduledEvent> {
+  return request<ScheduledEvent>(url, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function listScheduledEvents(id: string): Promise<ScheduledEventCalendar> {
+  return request<ScheduledEventCalendar>(eventsPath(id));
+}
+
+export function createScheduledEvent(
+  id: string,
+  body: ScheduledEventRequest,
+): Promise<ScheduledEvent> {
+  return sendEvent("POST", eventsPath(id), body);
+}
+
+export function updateScheduledEvent(
+  id: string,
+  eventId: string,
+  body: ScheduledEventRequest,
+): Promise<ScheduledEvent> {
+  return sendEvent("PUT", `${eventsPath(id)}/${encodeURIComponent(eventId)}`, body);
+}
+
+export function deleteScheduledEvent(id: string, eventId: string): Promise<void> {
+  return request<void>(`${eventsPath(id)}/${encodeURIComponent(eventId)}`, { method: "DELETE" });
 }
 
 export function createSimulation(body: SimulationRequest): Promise<SimulationResponse> {

@@ -21,6 +21,8 @@ import { DEFAULT_VIEW, hashFor, optionsHash } from "../router";
 import type { OptionsRoute } from "../router";
 import { candlesAt } from "../series";
 import { MISSING_MESSAGE, isStockId } from "../statistics/report";
+import { createEventsPanel } from "./events-panel";
+import type { EventsPanel } from "./events-panel";
 import { createChainTable, revealAtmRow } from "./option-chain-table";
 import { createSmileChart, createTermStructureChart } from "./options-charts";
 
@@ -107,6 +109,7 @@ export function mountOptionsPage(root: HTMLElement, route: OptionsRoute): void {
   let chain: OptionChain | null = null;
   let expirySelect: HTMLSelectElement;
   let data: HTMLElement;
+  let eventsPanel: EventsPanel;
 
   function showState(text: string, kind: StateKind, onRetry: (() => void) | null = null): void {
     content.replaceChildren(stateElement(text, kind, onRetry));
@@ -164,6 +167,7 @@ export function mountOptionsPage(root: HTMLElement, route: OptionsRoute): void {
     fillSelect(sessionSelect, sessionOptions(chainSessions(dates)), initialSession);
     sessionSelect.addEventListener("change", () => {
       session = sessionSelect.value;
+      eventsPanel.setSession(session);
       void loadChain();
     });
     expirySelect.addEventListener("change", () => {
@@ -181,7 +185,12 @@ export function mountOptionsPage(root: HTMLElement, route: OptionsRoute): void {
     header.append(controls);
     data = document.createElement("div");
     data.className = "opt-data";
-    content.replaceChildren(header, data);
+    eventsPanel = createEventsPanel({
+      id,
+      session: initialSession,
+      onChange: () => void loadChain(),
+    });
+    content.replaceChildren(header, eventsPanel.element, data);
   }
 
   function syncUrl(expiry: OptionExpiry): void {

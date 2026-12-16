@@ -14,12 +14,14 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
+import org.assertj.core.data.Percentage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -81,7 +83,7 @@ class OptionChainsTest {
     var result = new ArrayList<OptionChain>();
     for (var path : paths()) {
       for (int session : SESSIONS) {
-        result.add(chains.at(ID, path, session, R));
+        result.add(chains.at(ID, path, session, R, List.of()));
       }
     }
     return result;
@@ -95,7 +97,7 @@ class OptionChainsTest {
         var date = dateOf(path, session);
         double spot = closeOf(path, session);
 
-        var chain = chains.at(ID, path, session, R);
+        var chain = chains.at(ID, path, session, R, List.of());
 
         assertThat(chain.session()).isEqualTo(date);
         assertThat(chain.spot()).isEqualTo(spot);
@@ -120,7 +122,7 @@ class OptionChainsTest {
     double spot = closeOf(path, 300);
     var surface = SURFACES.at(path.candles(), 300, List.of());
 
-    var chain = chains().at(ID, path, 300, R);
+    var chain = chains().at(ID, path, 300, R, List.of());
 
     for (var expiry : chain.expiries()) {
       for (var strike : expiry.strikes()) {
@@ -195,8 +197,8 @@ class OptionChainsTest {
     var flatChains = new ArrayList<OptionChain>();
     var extremeChains = new ArrayList<OptionChain>();
     for (int session : new int[] {252, 300}) {
-      flatChains.add(chains.at(ID, new SimulatedPath(0, flat), session, R));
-      extremeChains.add(chains.at(ID, new SimulatedPath(0, extreme), session, R));
+      flatChains.add(chains.at(ID, new SimulatedPath(0, flat), session, R, List.of()));
+      extremeChains.add(chains.at(ID, new SimulatedPath(0, extreme), session, R, List.of()));
     }
     all.addAll(flatChains);
     all.addAll(extremeChains);
@@ -289,16 +291,16 @@ class OptionChainsTest {
   @Test
   void same_inputs_same_chain() {
     var path = garchPath();
-    var fresh = chains().at(ID, path, 450, R);
+    var fresh = chains().at(ID, path, 450, R, List.of());
 
     var otherChains = chains();
     for (int session = 252; session < 450; session += 10) {
-      otherChains.at(ID, enginePath(garch(), 1), session, R);
+      otherChains.at(ID, enginePath(garch(), 1), session, R, List.of());
     }
-    var warmed = otherChains.at(ID, enginePath(garch(), 1), 450, R);
+    var warmed = otherChains.at(ID, enginePath(garch(), 1), 450, R, List.of());
 
     assertThat(warmed).isEqualTo(fresh);
-    assertThat(chains().at(ID, path, 450, R)).isEqualTo(fresh);
+    assertThat(chains().at(ID, path, 450, R, List.of())).isEqualTo(fresh);
   }
 
   @Test
@@ -306,10 +308,10 @@ class OptionChainsTest {
     var path = garchPath();
     var otherId = new UUID(5, 9);
     var otherPath = new SimulatedPath(3, path.candles());
-    var reference = chains().at(ID, path, 450, R);
+    var reference = chains().at(ID, path, 450, R, List.of());
 
-    var otherAsset = chains().at(otherId, path, 450, R);
-    var otherIndex = chains().at(ID, otherPath, 450, R);
+    var otherAsset = chains().at(otherId, path, 450, R, List.of());
+    var otherIndex = chains().at(ID, otherPath, 450, R, List.of());
 
     assertThat(TestOptionSeries.valuationOnly(otherAsset))
         .isEqualTo(TestOptionSeries.valuationOnly(reference));
@@ -327,16 +329,17 @@ class OptionChainsTest {
         new SimulatedPath(
             path.index(), TestOptionSeries.withDifferentFuture(path.candles(), 300, truncate));
 
-    assertThat(chains().at(ID, other, 300, R)).isEqualTo(chains().at(ID, path, 300, R));
+    assertThat(chains().at(ID, other, 300, R, List.of()))
+        .isEqualTo(chains().at(ID, path, 300, R, List.of()));
   }
 
   @Test
   void filters_one_expiry() {
     var path = garchPath();
-    var full = chains().at(ID, path, 300, R);
+    var full = chains().at(ID, path, 300, R, List.of());
 
     for (var expiry : full.expiries()) {
-      var filtered = chains().at(ID, path, 300, R, expiry.expiry());
+      var filtered = chains().at(ID, path, 300, R, expiry.expiry(), List.of());
 
       assertThat(filtered.expiries()).containsExactly(expiry);
       assertThat(filtered.session()).isEqualTo(full.session());
@@ -371,7 +374,7 @@ class OptionChainsTest {
     var requested = request.apply(dateOf(path, 300));
     var chains = chains();
 
-    assertThatThrownBy(() -> chains.at(ID, path, 300, R, requested))
+    assertThatThrownBy(() -> chains.at(ID, path, 300, R, requested, List.of()))
         .isInstanceOf(InvalidOptionParametersException.class)
         .hasMessageContaining(requested.toString())
         .hasMessageContaining("vencimiento");
@@ -383,7 +386,7 @@ class OptionChainsTest {
     var path = garchPath();
     var chains = chains();
 
-    assertThatThrownBy(() -> chains.at(ID, path, session, R))
+    assertThatThrownBy(() -> chains.at(ID, path, session, R, List.of()))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
@@ -393,14 +396,15 @@ class OptionChainsTest {
     var chains = chains();
     var expiry = dateOf(path, 300);
 
-    assertThatThrownBy(() -> chains.at(null, path, 300, R))
+    assertThatThrownBy(() -> chains.at(null, path, 300, R, List.of()))
         .isInstanceOf(NullPointerException.class);
-    assertThatThrownBy(() -> chains.at(ID, null, 300, R)).isInstanceOf(NullPointerException.class);
-    assertThatThrownBy(() -> chains.at(ID, path, 300, R, null))
+    assertThatThrownBy(() -> chains.at(ID, null, 300, R, List.of()))
         .isInstanceOf(NullPointerException.class);
-    assertThatThrownBy(() -> chains.at(null, path, 300, R, expiry))
+    assertThatThrownBy(() -> chains.at(ID, path, 300, R, null, List.of()))
         .isInstanceOf(NullPointerException.class);
-    assertThatThrownBy(() -> chains.at(ID, null, 300, R, expiry))
+    assertThatThrownBy(() -> chains.at(null, path, 300, R, expiry, List.of()))
+        .isInstanceOf(NullPointerException.class);
+    assertThatThrownBy(() -> chains.at(ID, null, 300, R, expiry, List.of()))
         .isInstanceOf(NullPointerException.class);
   }
 
@@ -430,7 +434,138 @@ class OptionChainsTest {
     var path = garchPath();
     var chains = chains();
 
-    assertThatThrownBy(() -> chains.at(ID, path, 300, Double.NaN))
+    assertThatThrownBy(() -> chains.at(ID, path, 300, Double.NaN, List.of()))
         .isInstanceOf(InvalidOptionParametersException.class);
+  }
+
+  private static final double EVENT_MOVE = 0.05;
+  // Identidad algebraica de la superficie: solo queda el error de redondeo de dobles.
+  private static final Percentage VARIANCE_TOLERANCE = Percentage.withPercentage(1e-7);
+
+  private static OptionChain chainWith(List<ScheduledEventMove> events) {
+    return chains().at(ID, garchPath(), 300, R, events);
+  }
+
+  private static List<ScheduledEventMove> eventsAt(LocalDate date, double... moves) {
+    return Arrays.stream(moves).mapToObj(move -> new ScheduledEventMove(date, move)).toList();
+  }
+
+  private static LocalDate expiryDate(OptionChain chain, int index) {
+    return chain.expiries().get(index).expiry();
+  }
+
+  private static boolean unbounded(double volatility) {
+    return volatility > ImpliedVolatilitySurface.MIN_VOLATILITY
+        && volatility < ImpliedVolatilitySurface.MAX_VOLATILITY;
+  }
+
+  private static double atmVolatility(OptionChain chain, int expiryIndex) {
+    return chain.expiries().get(expiryIndex).strikes().stream()
+        .min(Comparator.comparingDouble(strike -> Math.abs(strike.strike() - chain.spot())))
+        .orElseThrow()
+        .call()
+        .impliedVolatility();
+  }
+
+  private static void assertAddedVariance(
+      OptionChain without, OptionChain with, int firstAffected, double addedVariance) {
+    for (int i = firstAffected; i < without.expiries().size(); i++) {
+      var plain = without.expiries().get(i);
+      var shocked = with.expiries().get(i);
+      for (int s = 0; s < plain.strikes().size(); s++) {
+        double sigma0 = plain.strikes().get(s).call().impliedVolatility();
+        double sigmaE = shocked.strikes().get(s).call().impliedVolatility();
+        if (unbounded(sigma0) && unbounded(sigmaE)) {
+          double delta = sigmaE * sigmaE * plain.years() - sigma0 * sigma0 * plain.years();
+          assertThat(delta).isCloseTo(addedVariance, VARIANCE_TOLERANCE);
+        }
+      }
+      assertThat(atmVolatility(with, i)).isGreaterThan(atmVolatility(without, i));
+    }
+  }
+
+  @Test
+  void event_variance_enters_only_expiries_on_or_after_the_event() {
+    var without = chainWith(List.of());
+    var event = eventsAt(expiryDate(without, 2), EVENT_MOVE);
+
+    var with = chainWith(event);
+
+    for (int i = 0; i < 2; i++) {
+      assertThat(with.expiries().get(i).strikes()).isEqualTo(without.expiries().get(i).strikes());
+    }
+    assertAddedVariance(without, with, 2, EVENT_MOVE * EVENT_MOVE);
+  }
+
+  @Test
+  void event_on_or_before_the_session_is_ignored() {
+    var session = dateOf(garchPath(), 300);
+    var events =
+        List.of(
+            new ScheduledEventMove(session, EVENT_MOVE),
+            new ScheduledEventMove(dateOf(garchPath(), 295), EVENT_MOVE));
+
+    assertThat(chainWith(events)).isEqualTo(chainWith(List.of()));
+  }
+
+  @Test
+  void event_after_the_last_expiry_is_ignored() {
+    var without = chainWith(List.of());
+    var last = expiryDate(without, without.expiries().size() - 1);
+
+    assertThat(chainWith(eventsAt(last.plusDays(1), EVENT_MOVE))).isEqualTo(without);
+  }
+
+  @Test
+  void event_on_the_last_expiry_changes_only_that_expiry() {
+    var without = chainWith(List.of());
+    int last = without.expiries().size() - 1;
+
+    var with = chainWith(eventsAt(expiryDate(without, last), EVENT_MOVE));
+
+    assertThat(with.expiries().subList(0, last)).isEqualTo(without.expiries().subList(0, last));
+    assertThat(with.expiries().get(last)).isNotEqualTo(without.expiries().get(last));
+  }
+
+  @Test
+  void two_events_add_their_variances() {
+    var without = chainWith(List.of());
+    var date = expiryDate(without, 2);
+
+    var with = chainWith(eventsAt(date, 0.03, 0.04));
+
+    assertAddedVariance(without, with, 2, 0.03 * 0.03 + 0.04 * 0.04);
+  }
+
+  @Test
+  void single_expiry_overload_passes_the_events() {
+    var without = chainWith(List.of());
+    var events = eventsAt(expiryDate(without, 2), EVENT_MOVE);
+    var full = chainWith(events);
+
+    for (var expiry : full.expiries()) {
+      var filtered = chains().at(ID, garchPath(), 300, R, expiry.expiry(), events);
+
+      assertThat(filtered.expiries()).containsExactly(expiry);
+    }
+  }
+
+  @Test
+  void rejects_null_events() {
+    var path = garchPath();
+    var chains = chains();
+    var expiry = dateOf(path, 300);
+
+    assertThatThrownBy(() -> chains.at(ID, path, 300, R, (List<ScheduledEventMove>) null))
+        .isInstanceOf(NullPointerException.class);
+    assertThatThrownBy(() -> chains.at(ID, path, 300, R, expiry, null))
+        .isInstanceOf(NullPointerException.class);
+  }
+
+  @Test
+  void same_inputs_same_chain_with_events() {
+    var events = eventsAt(expiryDate(chainWith(List.of()), 2), EVENT_MOVE);
+
+    assertThat(chainWith(events)).isEqualTo(chainWith(events));
   }
 }

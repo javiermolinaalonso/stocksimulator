@@ -3,10 +3,12 @@ import {
   createSimulation,
   getSimulation,
   importTicker,
+  listScheduledEvents,
   listSimulations,
   listStrategies,
   runBacktest,
   type BacktestRequest,
+  type ScheduledEvent,
   type SimulationRequest,
   type SimulationResponse,
   type SimulationSummary,
@@ -25,6 +27,7 @@ import {
   resultFailed,
   resultShown,
 } from "./backtest/session";
+import { eventMarkers } from "./events/calendar";
 import { createBacktestResults } from "./components/backtest-results";
 import { createChartPanel } from "./components/chart-panel";
 import { createCreateForm } from "./components/create-form";
@@ -115,6 +118,7 @@ export function mountApp(root: HTMLElement): void {
   let selectedId: string | null = null;
   let catalog: StrategyDescriptor[] = [];
   let currentDetail: SimulationResponse | null = null;
+  let calendarEvents: readonly ScheduledEvent[] = [];
   let activePath = 0;
   let toastTimer: number | undefined;
   let session: BacktestSession = emptySession();
@@ -385,10 +389,29 @@ export function mountApp(root: HTMLElement): void {
     }
     currentDetail = detail;
     activePath = 0;
+    calendarEvents = [];
     if (sameAsset) {
       followScenario(0);
     }
     renderActive();
+    void loadCalendar(detail.id);
+  }
+
+  async function loadCalendar(id: string): Promise<void> {
+    try {
+      const calendar = await listScheduledEvents(id);
+      if (currentDetail?.id === id) {
+        calendarEvents = calendar.events;
+        renderEventMarks();
+      }
+    } catch {
+      // Sin calendario el gráfico se ve igual que antes: es el contenido principal.
+    }
+  }
+
+  function renderEventMarks(): void {
+    const paths = currentDetail?.paths ?? [];
+    chartPanel.setEvents(eventMarkers(candlesAt(paths, activePath), calendarEvents));
   }
 
   function renderActive(): void {
@@ -397,6 +420,7 @@ export function mountApp(root: HTMLElement): void {
     optionsButton.disabled = currentDetail === null;
     renderHero(currentDetail, activePath);
     chartPanel.render(currentDetail, activePath);
+    renderEventMarks();
   }
 
   function renderHero(detail: SimulationResponse | null, pathIndex: number): void {

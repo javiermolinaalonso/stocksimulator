@@ -3,6 +3,7 @@ import { type ChartOverlay, OVERLAY_PALETTE_SIZE, sliceOverlay } from "../backte
 import { chartTitle, isReal, referenceVolatility, sourceBadge } from "../asset/source";
 import { hasEquity } from "../backtest/equity";
 import { createCandlestickChart } from "../chart/candlestick";
+import { type EventMarker, sliceEventMarkers } from "../events/calendar";
 import { query } from "../dom";
 import { formatDate, formatPercent } from "../format";
 import { candlesAt, seriesStats } from "../series";
@@ -23,6 +24,7 @@ export interface ChartPanel {
   element: HTMLElement;
   render(detail: SimulationResponse | null, pathIndex: number): void;
   setOverlay(overlay: ChartOverlay): void;
+  setEvents(markers: readonly EventMarker[]): void;
   setEmptyMessage(text: string): void;
   redraw(): void;
 }
@@ -66,6 +68,7 @@ export function createChartPanel(onPathChange: (index: number) => void): ChartPa
       <span class="legend-item"><i class="dot down"></i>Bajista</span>
       <span class="legend-item"><i class="line volatility"></i>Vol. anualizada 21s</span>
       <span class="legend-item"><i class="line reference"></i><span data-role="reference-label">Vol. del modelo</span></span>
+      <span class="legend-item" data-role="event-legend" hidden><span class="legend-marker event" aria-hidden="true">R</span>Evento</span>
       <span data-role="overlay-legend" class="legend-overlay" hidden></span>
       <span class="legend-note" data-role="note">${SIMULATED_NOTE}</span>
     </footer>
@@ -82,9 +85,11 @@ export function createChartPanel(onPathChange: (index: number) => void): ChartPa
   const pathWrap = query<HTMLElement>(element, "[data-role='path-wrap']");
   const pathSelect = query<HTMLSelectElement>(element, "[data-role='path']");
   const overlayLegend = query<HTMLElement>(element, "[data-role='overlay-legend']");
+  const eventLegend = query<HTMLElement>(element, "[data-role='event-legend']");
   const chart = createCandlestickChart(host, tooltip);
 
   let overlay: ChartOverlay = NO_OVERLAY;
+  let events: readonly EventMarker[] = [];
   let candles: Candle[] = [];
   let volatilities: (number | null)[] = [];
   let reference = 0;
@@ -121,7 +126,16 @@ export function createChartPanel(onPathChange: (index: number) => void): ChartPa
       volatilities.slice(start),
       reference,
       sliceOverlay(overlay, start),
+      sliceEventMarkers(events, start),
     );
+  }
+
+  function setEvents(next: readonly EventMarker[]): void {
+    events = next;
+    eventLegend.hidden = next.length === 0;
+    if (candles.length > 0) {
+      applyRange();
+    }
   }
 
   function setOverlay(next: ChartOverlay): void {
@@ -232,6 +246,7 @@ export function createChartPanel(onPathChange: (index: number) => void): ChartPa
     element,
     render,
     setOverlay,
+    setEvents,
     setEmptyMessage: (text) => {
       empty.textContent = text;
     },

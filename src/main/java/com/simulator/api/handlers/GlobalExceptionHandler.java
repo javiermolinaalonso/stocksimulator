@@ -1,6 +1,7 @@
 package com.simulator.api.handlers;
 
 import com.simulator.domain.engine.UnknownPriceModelException;
+import com.simulator.domain.event.InvalidScheduledEventException;
 import com.simulator.domain.market.MarketDataNotConfiguredException;
 import com.simulator.domain.market.MarketDataRateLimitedException;
 import com.simulator.domain.market.MarketDataUnavailableException;
@@ -11,6 +12,7 @@ import com.simulator.domain.strategy.InvalidStrategyParameterException;
 import com.simulator.service.exceptions.InvalidOptionChainRequestException;
 import com.simulator.service.exceptions.InvalidTickerImportException;
 import com.simulator.service.exceptions.ScenarioNotFoundException;
+import com.simulator.service.exceptions.ScheduledEventNotFoundException;
 import com.simulator.service.exceptions.SimulationLimitExceededException;
 import com.simulator.service.exceptions.SimulationNotFoundException;
 import com.simulator.service.exceptions.UnknownStrategyException;
@@ -147,6 +149,19 @@ public class GlobalExceptionHandler {
   ProblemDetail handleInvalidOptionParameters(InvalidOptionParametersException exception) {
     return problem(
         HttpStatus.BAD_REQUEST, "Parámetros de opción no válidos", exception.getMessage());
+  }
+
+  @ExceptionHandler(ScheduledEventNotFoundException.class)
+  ProblemDetail handleScheduledEventNotFound(ScheduledEventNotFoundException exception) {
+    return problem(HttpStatus.NOT_FOUND, "Evento no encontrado", exception.getMessage());
+  }
+
+  @ExceptionHandler(InvalidScheduledEventException.class)
+  ProblemDetail handleInvalidScheduledEvent(InvalidScheduledEventException exception) {
+    ProblemDetail problem =
+        problem(HttpStatus.BAD_REQUEST, "Evento no válido", exception.getMessage());
+    problem.setProperty("parameter", exception.field());
+    return problem;
   }
 
   private static ProblemDetail problem(HttpStatus status, String title, String detail) {
