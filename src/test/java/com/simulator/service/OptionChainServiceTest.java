@@ -127,11 +127,6 @@ class OptionChainServiceTest {
         scheduledEvents(simulations));
   }
 
-  private static OptionChainService transitionalService(
-      SimulationService simulations, OptionChainProperties properties) {
-    return new OptionChainService(simulations, chains(), properties, scheduledEvents(simulations));
-  }
-
   private static ScheduledEventService scheduledEvents(SimulationService simulations) {
     return new ScheduledEventService(
         simulations,
@@ -508,7 +503,7 @@ class OptionChainServiceTest {
   void there_is_no_constructor_without_events() {
     var constructors = OptionChainService.class.getConstructors();
 
-    assertThat(constructors).hasSize(2);
+    assertThat(constructors).hasSize(1);
     for (var constructor : constructors) {
       var parameters = constructor.getParameterTypes();
       assertThat(parameters[parameters.length - 1]).isEqualTo(ScheduledEventService.class);
@@ -518,23 +513,21 @@ class OptionChainServiceTest {
   @Test
   void without_stored_rates_the_chain_is_unchanged() {
     LocalDate session = sessionDate(1, SESSION_INDEX);
-    OptionChainService transitional =
-        transitionalService(simulations, new OptionChainProperties(null));
+    OptionChainService empty =
+        service(simulations, new OptionChainProperties(null), new FakeRateCurveRepository());
+    var path = simulation.paths().get(1);
+    LocalDate expiry = firstMonthly(service.chain(simulation.id(), 1, session).chain()).expiry();
 
-    assertThat(service.chain(simulation.id(), 1, session))
-        .isEqualTo(transitional.chain(simulation.id(), 1, session));
-    assertThat(
-            service.chain(
-                simulation.id(),
-                1,
-                session,
-                firstMonthly(service.chain(simulation.id(), 1, session).chain()).expiry()))
+    OptionChainReport report = empty.chain(simulation.id(), 1, session);
+
+    assertThat(report.chain().riskFreeRate()).isEqualTo(0.04);
+    assertThat(report.chain())
         .isEqualTo(
-            transitional.chain(
-                simulation.id(),
-                1,
-                session,
-                firstMonthly(service.chain(simulation.id(), 1, session).chain()).expiry()));
+            chains.at(simulation.id(), path, SESSION_INDEX, RateCurve.flat(0.04), List.of()));
+    assertThat(empty.chain(simulation.id(), 1, session, expiry).chain())
+        .isEqualTo(
+            chains.at(
+                simulation.id(), path, SESSION_INDEX, RateCurve.flat(0.04), expiry, List.of()));
   }
 
   @Test
