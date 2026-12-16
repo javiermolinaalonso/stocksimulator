@@ -147,6 +147,9 @@ class ArchitectureTest {
             .resideInAPackage("com.simulator.service.properties..")
             .and()
             .haveSimpleNameNotEndingWith("package-info")
+            .and()
+            // Los records anidados forman parte de la clase anotada que Spring enlaza.
+            .areTopLevelClasses()
             .should()
             .beAnnotatedWith(ConfigurationProperties.class);
 
