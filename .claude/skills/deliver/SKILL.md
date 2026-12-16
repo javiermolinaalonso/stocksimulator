@@ -103,9 +103,10 @@ Un fallo en una tarea no detiene a las demás del grupo: reabre solo la fase de 
 ## 5. Cierre
 - Con `APPROVED` del reviewer y la CI en verde en el último commit: marca el PR como listo
   (`gh pr ready`), fusiónalo en `main` con merge commit y cierra la feature.
-- Excepciones, en las que paras y preguntas antes de fusionar: migraciones de Flyway nuevas sobre
-  datos reales (regla 10), ADRs nuevos o cambios de ADR (regla 7), cambios de la CI, dependencias
-  nuevas y todo lo que el reviewer marque `status:blocked`.
+- Excepciones, en las que paras y preguntas antes de fusionar: migraciones de Flyway que borren o
+  reescriban datos existentes (regla 10; las que solo añaden o cambian el esquema no necesitan
+  aprobación durante el piloto), ADRs nuevos o cambios de ADR (regla 7), cambios de la CI,
+  dependencias nuevas y todo lo que el reviewer marque `status:blocked`.
 - Resume al usuario: criterios cubiertos, issues cerrados, ficheros nuevos y existentes
   modificados (`.claude/harness/state/features/F/changes.log`), los commits de la rama y lo que
   quede para revisión humana (UI en navegador, etc.).
