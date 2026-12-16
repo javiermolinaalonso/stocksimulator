@@ -15,11 +15,13 @@ import {
   NO_EXPIRIES_MESSAGE,
   NO_SESSIONS_MESSAGE,
   NO_STRIKES_MESSAGE,
-  REAL_TICKER_MESSAGE,
+  MIN_PRIOR_SESSIONS,
   atmStrike,
   chainFacts,
   chainRows,
+  chainSessions,
   expiryOptions,
+  insufficientHistoryMessage,
   optionsFailure,
   resolveExpiry,
   resolveSession,
@@ -30,6 +32,13 @@ import {
 const DATES = ["2026-01-02", "2026-01-05", "2026-01-06"];
 const SIMULATION_ID = "00000000-0000-0000-0000-000000000001";
 const MINUS = "−";
+
+function sessionDates(count: number): string[] {
+  const start = Date.UTC(2024, 0, 1);
+  return Array.from({ length: count }, (_, i) =>
+    new Date(start + i * 86_400_000).toISOString().slice(0, 10),
+  );
+}
 
 const BASE_CONTRACT: OptionContract = {
   bid: 1,
@@ -81,12 +90,65 @@ const Q = expiry("2026-03-20", "QUARTERLY", 73, STRIKES);
 describe("messages", () => {
   it("fixes the user-facing constants", () => {
     expect(LOADING_MESSAGE).toBe("Calculando la cadena de opciones…");
-    expect(REAL_TICKER_MESSAGE).toBe("La cadena de opciones solo existe para acciones simuladas.");
     expect(NO_SESSIONS_MESSAGE).toBe("Esta acción no tiene sesiones.");
     expect(NO_EXPIRIES_MESSAGE).toBe("No hay vencimientos listados en esta sesión.");
     expect(NO_STRIKES_MESSAGE).toBe("Este vencimiento no tiene strikes cotizados.");
     expect(GENERIC_ERROR).toBe("No se pudo calcular la cadena de opciones. Inténtalo de nuevo.");
     expect(NETWORK_ERROR).toBe("No se pudo conectar con el servidor. Inténtalo de nuevo.");
+  });
+});
+
+describe("chainSessions", () => {
+  it("requires 252 prior sessions", () => {
+    expect(MIN_PRIOR_SESSIONS).toBe(252);
+  });
+
+  it("keeps only the last date when there are exactly 253", () => {
+    const dates = sessionDates(253);
+    expect(chainSessions(dates)).toEqual([dates[252]]);
+  });
+
+  it.each([252, 0])("returns no sessions for %i dates", (count) => {
+    expect(chainSessions(sessionDates(count))).toEqual([]);
+  });
+
+  it("returns dates 252 to 299 in chronological order without mutating the input", () => {
+    const dates = sessionDates(300);
+    const copy = [...dates];
+    expect(chainSessions(dates)).toEqual(dates.slice(252));
+    expect(chainSessions(dates)).toHaveLength(48);
+    expect(dates).toEqual(copy);
+  });
+});
+
+describe("insufficientHistoryMessage", () => {
+  it("mentions the required and available sessions in plain Spanish", () => {
+    const message = insufficientHistoryMessage(4);
+    expect(message).toContain("252");
+    expect(message).toContain("4");
+    expect(message).toMatch(/sesiones/);
+    expect(message).not.toMatch(/lookback|warm-?up|candles|undefined/i);
+  });
+});
+
+describe("resolveSession over eligible sessions", () => {
+  const all = sessionDates(300);
+
+  it("keeps an eligible requested session", () => {
+    expect(resolveSession(chainSessions(all), all[270] ?? null)).toBe(all[270]);
+  });
+
+  it.each([0, 251])("falls back to the last eligible session for ineligible index %i", (index) => {
+    expect(resolveSession(chainSessions(all), all[index] ?? null)).toBe(all[299]);
+  });
+});
+
+describe("sessionOptions over eligible sessions", () => {
+  it("lists the most recent first and only eligible ones", () => {
+    const dates = sessionDates(255);
+    const values = sessionOptions(chainSessions(dates)).map((option) => option.value);
+    expect(values).toEqual([dates[254], dates[253], dates[252]]);
+    expect(values).not.toContain(dates[251]);
   });
 });
 
@@ -305,16 +367,10 @@ describe("optionsFailure", () => {
     });
   });
 
-  it("treats a rejected simulationId as an empty state for real tickers", () => {
-    expect(optionsFailure(new ApiError("x", 400, "simulationId"))).toEqual({
-      kind: "empty",
-      message: REAL_TICKER_MESSAGE,
-    });
-  });
-
   it.each([
     new ApiError("detalle interno", 400, "session"),
     new ApiError("x", 400),
+    new ApiError("x", 400, "simulationId"),
     new ApiError("x", 500),
   ])("hides the backend detail of %o behind the generic error", (error) => {
     const failure = optionsFailure(error);

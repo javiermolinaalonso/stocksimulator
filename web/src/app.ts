@@ -36,7 +36,6 @@ import { createStrategySimulationView } from "./components/strategy-simulation-v
 import { DESIGNS, loadDesign, saveDesign, type DesignId } from "./designs";
 import { query } from "./dom";
 import { formatDate, formatPercent, formatPrice, formatVolatility, trendClass } from "./format";
-import { REAL_TICKER_MESSAGE } from "./options/chain";
 import { hashFor, optionsHash, statisticsHash, viewFromHash, type ViewId } from "./router";
 import { candlesAt, seriesStats } from "./series";
 
@@ -395,13 +394,7 @@ export function mountApp(root: HTMLElement): void {
   function renderActive(): void {
     strategyButton.disabled = currentDetail === null;
     statisticsButton.disabled = currentDetail === null;
-    const realTicker = currentDetail !== null && isReal(currentDetail);
-    optionsButton.disabled = currentDetail === null || realTicker;
-    if (realTicker) {
-      optionsButton.title = REAL_TICKER_MESSAGE;
-    } else {
-      optionsButton.removeAttribute("title");
-    }
+    optionsButton.disabled = currentDetail === null;
     renderHero(currentDetail, activePath);
     chartPanel.render(currentDetail, activePath);
   }

@@ -11,11 +11,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.simulator.domain.model.Candle;
+import com.simulator.domain.model.SimulationResult;
+import com.simulator.service.SimulationService;
 import com.simulator.support.OfflineMarketData;
 import com.simulator.support.TestMarketData;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -51,7 +55,10 @@ class OptionChainControllerTest {
     "openInterest"
   };
 
+  private static final int SESSION_INDEX = 260;
+
   @Autowired private MockMvc mockMvc;
+  @Autowired private SimulationService simulations;
 
   private String simulationId;
   private String simulationBody;
@@ -61,7 +68,7 @@ class OptionChainControllerTest {
   void createSimulation() throws Exception {
     String request =
         """
-        {"ticker":"CHAIN","startDate":"2026-01-02","days":60,"paths":2,"seed":42,\
+        {"ticker":"CHAIN","startDate":"2026-01-02","days":300,"paths":2,"seed":42,\
         "initialPrice":100.0,"model":{"modelId":"gbm",\
         "parameters":{"annualDrift":"0.08","annualVolatility":"0.30"}}}
         """;
@@ -73,7 +80,7 @@ class OptionChainControllerTest {
                     .andExpect(status().isCreated())),
             "$.id");
     simulationBody = simulationBody();
-    session = candleDate(1, 20);
+    session = candleDate(1, SESSION_INDEX);
   }
 
   private String simulationBody() throws Exception {
@@ -112,7 +119,7 @@ class OptionChainControllerTest {
 
   @Test
   void returns_the_chain_of_a_session() throws Exception {
-    Number close = JsonPath.read(simulationBody, "$.paths[1].candles[20].close");
+    Number close = JsonPath.read(simulationBody, "$.paths[1].candles[260].close");
 
     String body =
         okBody(
@@ -177,10 +184,10 @@ class OptionChainControllerTest {
     String first = okBody(chain(simulationId, 1, session));
 
     assertThat(okBody(chain(simulationId, 1, session))).isEqualTo(first);
-    okBody(chain(simulationId, 1, candleDate(1, 10)));
-    okBody(chain(simulationId, 1, candleDate(1, 30)));
-    okBody(chain(simulationId, 1, candleDate(1, 40)));
-    okBody(chain(simulationId, 0, candleDate(0, 20)));
+    okBody(chain(simulationId, 1, candleDate(1, 255)));
+    okBody(chain(simulationId, 1, candleDate(1, 270)));
+    okBody(chain(simulationId, 1, candleDate(1, 280)));
+    okBody(chain(simulationId, 0, candleDate(0, 265)));
     assertThat(okBody(chain(simulationId, 1, session))).isEqualTo(first);
   }
 
@@ -206,9 +213,9 @@ class OptionChainControllerTest {
         .andExpect(jsonPath("$.detail").value(containsString(SATURDAY)));
   }
 
-  // 2026-01-04 es domingo y anterior a la primera vela; 2026-12-31 es posterior a la última.
+  // 2026-01-04 es domingo; 2027-12-31 es posterior a la última de las 300 velas.
   @ParameterizedTest
-  @ValueSource(strings = {SATURDAY, "2026-01-04", "2026-12-31"})
+  @ValueSource(strings = {SATURDAY, "2026-01-04", "2027-12-31"})
   void rejects_dates_that_are_not_sessions(String date) throws Exception {
     chain(simulationId, 1, date)
         .andExpect(status().isBadRequest())
@@ -234,8 +241,39 @@ class OptionChainControllerTest {
         .andExpect(jsonPath("$.title").value("Escenario no encontrado"));
   }
 
+  // La fuente falsa solo da 4 sesiones, así que el ticker real largo se guarda con el servicio.
   @Test
-  void imported_ticker_is_400() throws Exception {
+  void imported_ticker_returns_the_same_format() throws Exception {
+    List<Candle> candles =
+        simulations.findById(UUID.fromString(simulationId)).paths().get(1).candles();
+    SimulationResult imported =
+        simulations.storeImported(
+            TestMarketData.imported(TestMarketData.id(70), "CHAINREAL", candles));
+
+    chain(imported.id().toString(), 0, candleDate(1, SESSION_INDEX))
+        .andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith(APPLICATION_JSON))
+        .andExpect(jsonPath("$.simulationId").value(imported.id().toString()))
+        .andExpect(jsonPath("$.ticker").value("CHAINREAL"))
+        .andExpect(jsonPath("$.pathIndex").value(0))
+        .andExpect(jsonPath("$.session").value(session))
+        .andExpect(jsonPath("$.spot").isNumber())
+        .andExpect(jsonPath("$.riskFreeRate").value(0.04))
+        .andDo(result -> {
+          String body = result.getResponse().getContentAsString();
+          List<Map<String, Map<String, Object>>> strikes =
+              JsonPath.read(body, "$.expiries[*].strikes[*]");
+          assertThat(strikes).isNotEmpty();
+          assertThat(strikes)
+              .allSatisfy(strike -> {
+                assertThat(strike.get("call")).containsKeys(CONTRACT_FIELDS);
+                assertThat(strike.get("put")).containsKeys(CONTRACT_FIELDS);
+              });
+        });
+  }
+
+  @Test
+  void short_history_is_400_session() throws Exception {
     String request =
         """
         {"ticker":"CHAINIMP","from":"%s","to":"%s"}
@@ -256,7 +294,14 @@ class OptionChainControllerTest {
         .andExpect(status().isBadRequest())
         .andExpect(content().contentTypeCompatibleWith(APPLICATION_PROBLEM_JSON))
         .andExpect(jsonPath("$.title").value(CHAIN_TITLE))
-        .andExpect(jsonPath("$.parameter").value("simulationId"));
+        .andExpect(jsonPath("$.parameter").value("session"))
+        .andExpect(jsonPath("$.detail").value(containsString("252")));
+
+    chain(simulationId, 1, candleDate(1, 100))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value(CHAIN_TITLE))
+        .andExpect(jsonPath("$.parameter").value("session"));
   }
 
   @Test
@@ -271,7 +316,7 @@ class OptionChainControllerTest {
     String listBefore = listBody();
 
     String full = okBody(chain(simulationId, 1, session));
-    okBody(chain(simulationId, 0, candleDate(0, 5)));
+    okBody(chain(simulationId, 0, candleDate(0, 290)));
     okBody(chainWithExpiry(JsonPath.read(full, "$.expiries[1].expiry")));
 
     List<Object> before = JsonPath.read(listBefore, "$");

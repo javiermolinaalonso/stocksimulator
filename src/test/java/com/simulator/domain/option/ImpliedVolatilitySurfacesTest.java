@@ -4,19 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
-import com.simulator.domain.engine.AssetProfiles;
-import com.simulator.domain.engine.GeometricBrownianMotion;
-import com.simulator.domain.engine.GjrGarchModel;
-import com.simulator.domain.engine.PriceModels;
 import com.simulator.domain.engine.TradingCalendar;
-import com.simulator.domain.model.PathWithVolatility;
-import com.simulator.domain.model.PriceModelSettings;
-import com.simulator.domain.model.SimulationConfig;
+import com.simulator.domain.model.Candle;
+import com.simulator.support.TestOptionSeries;
 import com.simulator.support.TestSimulations;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -24,132 +18,191 @@ import org.junit.jupiter.params.provider.ValueSource;
 class ImpliedVolatilitySurfacesTest {
 
   private static final double TOLERANCE = 1e-12;
-  private static final double SQRT_YEAR =
-      Math.sqrt(GeometricBrownianMotion.DEFAULT_TRADING_DAYS_PER_YEAR);
+  private static final double PREMIUM = 0.02;
   private static final double THIRTY_DAYS = 30.0 / 365;
+  private static final EquitySurfaceProfile PROFILE = EquitySurfaceProfile.standard();
 
-  private static final ImpliedVolatilitySurfaces SURFACES =
-      new ImpliedVolatilitySurfaces(PriceModels.standard(), VolatilitySurfaceProfiles.standard());
+  private static final ImpliedVolatilitySurfaces SURFACES = new ImpliedVolatilitySurfaces(PROFILE);
   private static final OptionExpiryCalendar EXPIRIES =
       new OptionExpiryCalendar(TradingCalendar.weekdays());
 
-  private static PriceModelSettings largeCap() {
-    return PriceModels.standard().settings("gjr-garch-t", Map.of());
+  private static List<Candle> gbm(double volatility, int days) {
+    var config = TestSimulations.config(1, days, TestSimulations.gbm(0.08, volatility));
+    return TestSimulations.engine().simulatePath(config, 0).candles();
   }
 
-  private static PriceModelSettings globalIndex() {
-    return PriceModels.standard()
-        .settings("gjr-garch-t", new GjrGarchModel().profileValues(AssetProfiles.GLOBAL_INDEX));
+  private static double atm(List<Candle> candles, int session, double years) {
+    return SURFACES.at(candles, session, List.of()).atmVolatility(years);
   }
 
-  private static PathWithVolatility trace(SimulationConfig config, int pathIndex) {
-    return TestSimulations.engine().tracePath(config, pathIndex);
+  private static LocalDate dateOf(List<Candle> candles, int session) {
+    return candles.get(session).date();
   }
 
-  private static LocalDate dateOf(PathWithVolatility path, int session) {
-    return path.path().candles().get(session).date();
-  }
-
-  private static double closeOf(PathWithVolatility path, int session) {
-    return path.path().candles().get(session).close();
-  }
-
-  private static double atm(
-      SimulationConfig config, PathWithVolatility path, int session, double years) {
-    return SURFACES.at(config, path, session, List.of()).atmVolatility(years);
+  private static double closeOf(List<Candle> candles, int session) {
+    return candles.get(session).close();
   }
 
   @Test
-  void short_atm_is_annualized_conditional_volatility_plus_premium() {
-    var config = TestSimulations.config(1, 300, largeCap());
-    var path = trace(config, 0);
+  void surface_combines_the_candle_estimate_and_the_profile() {
+    var candles = gbm(0.30, 600);
 
-    for (int session : new int[] {0, 1, 150, 299}) {
-      double conditional = path.forecastDailyLogVolatilities().get(session) * SQRT_YEAR;
+    for (int session : new int[] {252, 400, 599}) {
+      var estimate = CandleVolatility.at(candles, session);
+      var expected =
+          new ImpliedVolatilitySurface(
+              dateOf(candles, session),
+              estimate.shortTermVolatility(),
+              estimate.longRunVolatility(),
+              PROFILE.parametersFor(estimate.semideviationRatio()),
+              List.of());
 
-      assertThat(atm(config, path, session, 0)).isCloseTo(conditional + 0.02, within(TOLERANCE));
+      assertThat(fingerprint(SURFACES.at(candles, session, List.of()), candles, session))
+          .containsExactly(fingerprint(expected, candles, session));
     }
   }
 
   @Test
-  void short_atm_uses_the_premium_of_the_asset_profile() {
-    var config = TestSimulations.config(1, 300, globalIndex());
-    var path = trace(config, 0);
+  void short_atm_is_short_term_volatility_plus_premium() {
+    var candles = gbm(0.30, 600);
 
-    for (int session : new int[] {0, 1, 150, 299}) {
-      double conditional = path.forecastDailyLogVolatilities().get(session) * SQRT_YEAR;
+    for (int session : new int[] {252, 400, 599}) {
+      double shortTerm = CandleVolatility.at(candles, session).shortTermVolatility();
 
-      assertThat(atm(config, path, session, 0)).isCloseTo(conditional + 0.03, within(TOLERANCE));
+      assertThat(atm(candles, session, 0)).isCloseTo(shortTerm + PREMIUM, within(TOLERANCE));
     }
   }
 
+  @Test
+  void long_end_reverts_to_long_run_plus_premium() {
+    var candles = gbm(0.30, 600);
+
+    for (int session : new int[] {252, 400, 599}) {
+      double longRun = CandleVolatility.at(candles, session).longRunVolatility();
+
+      assertThat(atm(candles, session, 1000)).isCloseTo(longRun + PREMIUM, within(1e-3));
+    }
+  }
+
+  // v0 = 0,30 exacto y θ = 0,30 ± 1 % en una serie de magnitud constante; la prima suma
+  // 0,02 / 0,30 = 6,7 %, así que el total queda por debajo del 8 % y dentro del 15 %.
   @ParameterizedTest
-  @ValueSource(doubles = {0, 1.0 / 365, 1, 30})
-  void gbm_without_profile_is_flat_at_the_long_run_volatility_plus_premium(double years) {
-    var config = TestSimulations.config(1, 5, TestSimulations.gbm(0.08, 0.30));
-    var path = trace(config, 0);
+  @ValueSource(doubles = {0, 1.0 / 365, 30.0 / 365, 0.25, 1, 2})
+  void recovers_a_constant_volatility_of_thirty_percent(double years) {
+    var candles = TestOptionSeries.constantMagnitude(0.30, 300, 42);
 
-    assertThat(atm(config, path, 0, years)).isCloseTo(0.32, within(TOLERANCE));
+    for (int session : new int[] {252, 300}) {
+      assertThat(atm(candles, session, years)).isCloseTo(0.30, within(0.15 * 0.30));
+    }
+  }
+
+  // Sesgo +6,7 % (prima) - 1 % (Jensen de la raíz) y error típico de la media de 2,6 %: el techo de
+  // 6,7 + 3 * 2,6 = 14,5 % cabe en el 15 % con la semilla fija.
+  @Test
+  void recovers_on_average_a_gbm_of_thirty_percent() {
+    var candles = gbm(0.30, 1000);
+
+    for (double years : new double[] {THIRTY_DAYS, 1}) {
+      double sum = 0;
+      for (int session = 252; session < 1000; session++) {
+        sum += atm(candles, session, years);
+      }
+
+      assertThat(sum / (1000 - 252)).isCloseTo(0.30, within(0.15 * 0.30));
+    }
   }
 
   @Test
-  void garch_long_end_reverts_to_the_model_long_run_volatility() {
-    var model = TestSimulations.gjr(Map.of("longRunVolatility", "0.40"));
-    var config = TestSimulations.config(1, 20, model);
-    var path = trace(config, 0);
+  void recent_turbulence_inverts_the_term_structure() {
+    var calm = TestOptionSeries.regimeShift(0.15, 280, 0.60, 20);
+    var last = calm.size() - 1;
+    assertThat(atm(calm, last, 7.0 / 365)).isGreaterThan(atm(calm, last, 1));
 
-    assertThat(atm(config, path, 0, 1000)).isCloseTo(0.42, within(1e-3));
+    var settled = TestOptionSeries.regimeShift(0.60, 280, 0.15, 20);
+    assertThat(atm(settled, last, 7.0 / 365)).isLessThan(atm(settled, last, 1));
+  }
+
+  @Test
+  void heavier_falls_lift_puts_above_calls() {
+    var candles = TestOptionSeries.asymmetric(0.010, 0.0115, 300);
+    int last = candles.size() - 1;
+    var surface = SURFACES.at(candles, last, List.of());
+    double spot = closeOf(candles, last);
+    LocalDate expiry = firstMonthly(dateOf(candles, last));
+
+    double put = surface.volatility(spot, spot * Math.exp(-0.1), expiry, 0);
+    double call = surface.volatility(spot, spot * Math.exp(0.1), expiry, 0);
+
+    assertThat(put).isGreaterThan(call);
+  }
+
+  @Test
+  void symmetric_series_has_a_flat_smile() {
+    var candles = TestOptionSeries.asymmetric(0.01, 0.01, 300);
+    int last = candles.size() - 1;
+    var surface = SURFACES.at(candles, last, List.of());
+    double spot = closeOf(candles, last);
+    LocalDate expiry = firstMonthly(dateOf(candles, last));
+
+    double put = surface.volatility(spot, spot * Math.exp(-0.1), expiry, 0);
+    double call = surface.volatility(spot, spot * Math.exp(0.1), expiry, 0);
+
+    assertThat(put).isCloseTo(call, within(TOLERANCE));
+  }
+
+  @Test
+  void skew_is_capped_at_the_profile_maximum() {
+    var candles = TestOptionSeries.asymmetric(0.005, 0.05, 300);
+    int last = candles.size() - 1;
+    var estimate = CandleVolatility.at(candles, last);
+    var capped =
+        new ImpliedVolatilitySurface(
+            dateOf(candles, last),
+            estimate.shortTermVolatility(),
+            estimate.longRunVolatility(),
+            new VolatilitySurfaceParameters(PREMIUM, 0.30, 5.0),
+            List.of());
+
+    assertThat(fingerprint(SURFACES.at(candles, last, List.of()), candles, last))
+        .containsExactly(fingerprint(capped, candles, last));
   }
 
   @Test
   void atm_rises_after_a_large_drop() {
-    var config = TestSimulations.config(1, 2000, largeCap());
-    var path = trace(config, 0);
-    var candles = path.path().candles();
-    var forecasts = path.forecastDailyLogVolatilities();
+    var calm = TestOptionSeries.constantMagnitude(0.20, 300, 42);
+    var candles = new ArrayList<>(calm);
+    Candle previous = calm.get(calm.size() - 1);
+    double close = previous.close() * Math.exp(-0.08);
+    candles.add(
+        new Candle(
+            TradingCalendar.weekdays().nextTradingDay(previous.date()),
+            previous.close(),
+            previous.close(),
+            close,
+            close,
+            previous.volume()));
+    int drop = candles.size() - 1;
 
-    int drops = 0;
-    for (int c = 1; c < candles.size(); c++) {
-      double logReturn = Math.log(candles.get(c).close() / candles.get(c - 1).close());
-      if (logReturn < -3 * forecasts.get(c - 1)) {
-        drops++;
-        double before = atm(config, path, c - 1, THIRTY_DAYS);
+    assertThat(atm(candles, drop, THIRTY_DAYS)).isGreaterThan(atm(candles, drop - 1, THIRTY_DAYS));
+  }
 
-        assertThat(atm(config, path, c, THIRTY_DAYS)).isGreaterThan(before);
-        if (c + 1 < candles.size()) {
-          assertThat(atm(config, path, c + 1, THIRTY_DAYS)).isGreaterThan(before);
-        }
-      }
-    }
-    assertThat(drops).isPositive();
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void ignores_candles_after_the_session(boolean truncate) {
+    var candles = gbm(0.30, 600);
+    int session = 400;
+    var other = TestOptionSeries.withDifferentFuture(candles, session, truncate);
+
+    assertThat(fingerprint(SURFACES.at(other, session, List.of()), other, session))
+        .containsExactly(fingerprint(SURFACES.at(candles, session, List.of()), candles, session));
   }
 
   @Test
-  void same_session_same_surface_whatever_was_computed_before() {
-    var config = TestSimulations.config(3, 800, largeCap());
-    var other = TestSimulations.config(5, 800, largeCap());
-    var cold = TestSimulations.engine();
-    var warm = TestSimulations.engine();
-
-    long[] expected = fingerprint(config, cold.tracePath(config, 2), 700);
-
-    var warmPath = warm.tracePath(config, 2);
-    for (int session = 0; session < 700; session++) {
-      atm(config, warmPath, session, THIRTY_DAYS);
-    }
-
-    assertThat(fingerprint(config, warmPath, 700)).containsExactly(expected);
-    assertThat(fingerprint(other, warm.tracePath(other, 2), 700)).containsExactly(expected);
-    assertThat(fingerprint(config, warm.tracePath(config, 1), 700)).isNotEqualTo(expected);
-  }
-
-  @Test
-  void uses_the_session_date_of_the_path() {
-    var config = TestSimulations.config(1, 30, largeCap());
-    var path = trace(config, 0);
-    var surface = SURFACES.at(config, path, 10, List.of());
-    double spot = closeOf(path, 10);
-    LocalDate date = dateOf(path, 10);
+  void uses_the_session_date_of_the_candles() {
+    var candles = gbm(0.30, 300);
+    var surface = SURFACES.at(candles, 260, List.of());
+    double spot = closeOf(candles, 260);
+    LocalDate date = dateOf(candles, 260);
 
     assertThat(surface.volatility(spot, spot, date, 0)).isPositive();
     assertThatThrownBy(() -> surface.volatility(spot, spot, date.minusDays(1), 0))
@@ -158,51 +211,55 @@ class ImpliedVolatilitySurfacesTest {
 
   @Test
   void passes_scheduled_events_through() {
-    var config = TestSimulations.config(1, 30, largeCap());
-    var path = trace(config, 0);
-    LocalDate date = dateOf(path, 10);
+    var candles = gbm(0.30, 300);
+    LocalDate date = dateOf(candles, 260);
     LocalDate eventDate = date.plusDays(10);
     LocalDate expiry =
         EXPIRIES.expiries(date).stream()
             .filter(e -> !e.isBefore(eventDate))
             .findFirst()
             .orElseThrow();
-    double spot = closeOf(path, 10);
+    double spot = closeOf(candles, 260);
 
-    var withEvent = SURFACES.at(config, path, 10, List.of(new ScheduledEventMove(eventDate, 0.05)));
-    var without = SURFACES.at(config, path, 10, List.of());
+    var withEvent = SURFACES.at(candles, 260, List.of(new ScheduledEventMove(eventDate, 0.05)));
+    var without = SURFACES.at(candles, 260, List.of());
 
     assertThat(withEvent.volatility(spot, spot, expiry, 0))
         .isGreaterThan(without.volatility(spot, spot, expiry, 0));
   }
 
   @ParameterizedTest
-  @ValueSource(ints = {-1, 30})
-  void rejects_a_session_outside_the_path(int session) {
-    var config = TestSimulations.config(1, 30, largeCap());
-    var path = trace(config, 0);
+  @ValueSource(ints = {-1, 0, 251, 300})
+  void rejects_a_session_without_enough_history(int session) {
+    var candles = gbm(0.30, 300);
 
-    assertThatThrownBy(() -> SURFACES.at(config, path, session, List.of()))
+    assertThatThrownBy(() -> SURFACES.at(candles, session, List.of()))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
   void rejects_null_arguments() {
-    var config = TestSimulations.config(1, 30, largeCap());
-    var path = trace(config, 0);
+    var candles = gbm(0.30, 300);
 
-    assertThatThrownBy(() -> SURFACES.at(null, path, 0, List.of()))
+    assertThatThrownBy(() -> SURFACES.at(null, 260, List.of()))
         .isInstanceOf(NullPointerException.class);
-    assertThatThrownBy(() -> SURFACES.at(config, null, 0, List.of()))
+    assertThatThrownBy(() -> SURFACES.at(candles, 260, null))
         .isInstanceOf(NullPointerException.class);
-    assertThatThrownBy(() -> SURFACES.at(config, path, 0, null))
+    assertThatThrownBy(() -> new ImpliedVolatilitySurfaces((EquitySurfaceProfile) null))
         .isInstanceOf(NullPointerException.class);
   }
 
-  private static long[] fingerprint(SimulationConfig config, PathWithVolatility path, int session) {
-    var surface = SURFACES.at(config, path, session, List.of());
-    LocalDate date = dateOf(path, session);
-    double spot = closeOf(path, session);
+  private static LocalDate firstMonthly(LocalDate session) {
+    return EXPIRIES.expiries(session).stream()
+        .filter(expiry -> ExpiryTenor.of(session, expiry) == ExpiryTenor.MONTHLY)
+        .findFirst()
+        .orElseThrow();
+  }
+
+  private static long[] fingerprint(
+      ImpliedVolatilitySurface surface, List<Candle> candles, int session) {
+    LocalDate date = dateOf(candles, session);
+    double spot = closeOf(candles, session);
     List<Long> bits = new ArrayList<>();
     for (LocalDate expiry : EXPIRIES.expiries(date)) {
       for (double strike : OptionStrikeGrid.strikes(spot, date, expiry)) {

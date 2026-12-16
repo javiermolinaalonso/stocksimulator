@@ -9,6 +9,7 @@ import com.simulator.support.FixedRandom;
 import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -180,6 +181,34 @@ class OptionActivityTest {
     }
 
     assertThat(seeds).hasSize(10_000);
+  }
+
+  @Test
+  void scenario_seed_is_a_pure_function_of_asset_and_path() {
+    UUID asset = new UUID(7, 11);
+    long base = OptionActivity.scenarioSeed(asset, 0);
+
+    assertThat(OptionActivity.scenarioSeed(new UUID(7, 11), 0)).isEqualTo(base);
+    assertThat(OptionActivity.scenarioSeed(asset, 1)).isNotEqualTo(base);
+    assertThat(OptionActivity.scenarioSeed(new UUID(8, 11), 0)).isNotEqualTo(base);
+    assertThat(OptionActivity.scenarioSeed(new UUID(7, 12), 0)).isNotEqualTo(base);
+    assertThat(OptionActivity.scenarioSeed(new UUID(11, 7), 0)).isNotEqualTo(base);
+
+    Set<Long> seeds = new HashSet<>();
+    for (long high = 0; high < 10; high++) {
+      for (long low = 0; low < 10; low++) {
+        for (int path = 0; path < 10; path++) {
+          seeds.add(OptionActivity.scenarioSeed(new UUID(high, low), path));
+        }
+      }
+    }
+    assertThat(seeds).hasSize(1000);
+  }
+
+  @Test
+  void scenario_seed_rejects_a_null_asset() {
+    assertThatThrownBy(() -> OptionActivity.scenarioSeed(null, 0))
+        .isInstanceOf(NullPointerException.class);
   }
 
   @Test

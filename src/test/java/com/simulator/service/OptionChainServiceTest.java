@@ -3,14 +3,14 @@ package com.simulator.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.simulator.domain.engine.PriceModels;
 import com.simulator.domain.engine.SeededRandomProvider;
-import com.simulator.domain.engine.SimulationEngine;
 import com.simulator.domain.engine.TradingCalendar;
 import com.simulator.domain.model.Candle;
 import com.simulator.domain.model.SimulationConfig;
 import com.simulator.domain.model.SimulationResult;
 import com.simulator.domain.option.BlackScholes;
+import com.simulator.domain.option.CandleVolatility;
+import com.simulator.domain.option.EquitySurfaceProfile;
 import com.simulator.domain.option.ExpiryTenor;
 import com.simulator.domain.option.ImpliedVolatilitySurfaces;
 import com.simulator.domain.option.InvalidOptionParametersException;
@@ -21,7 +21,6 @@ import com.simulator.domain.option.OptionChainStrike;
 import com.simulator.domain.option.OptionChains;
 import com.simulator.domain.option.OptionExpiryCalendar;
 import com.simulator.domain.option.OptionSpreadParameters;
-import com.simulator.domain.option.VolatilitySurfaceProfiles;
 import com.simulator.domain.port.SimulationRepository;
 import com.simulator.persistence.InMemorySimulationRepository;
 import com.simulator.service.exceptions.InvalidOptionChainRequestException;
@@ -30,11 +29,13 @@ import com.simulator.service.exceptions.SimulationNotFoundException;
 import com.simulator.service.properties.OptionChainProperties;
 import com.simulator.service.properties.SimulationProperties;
 import com.simulator.support.TestMarketData;
+import com.simulator.support.TestOptionSeries;
 import com.simulator.support.TestSimulations;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -47,8 +48,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 @Timeout(value = 120, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class OptionChainServiceTest {
 
-  private static final int DAYS = 120;
-  private static final int SESSION_INDEX = 60;
+  private static final int DAYS = 300;
+  private static final int SESSION_INDEX = 260;
+  private static final int HISTORY = CandleVolatility.HISTORY_SESSIONS;
   private static final double R = BlackScholes.DEFAULT_RISK_FREE_RATE;
   private static final SimulationConfig CONFIG =
       TestSimulations.config(2, DAYS, TestSimulations.gbm(0.08, 0.30));
@@ -76,7 +78,6 @@ class OptionChainServiceTest {
   }
 
   private final CountingRepository repository = new CountingRepository();
-  private final SimulationEngine engine = TestSimulations.engine();
   private final OptionChains chains = chains();
   private final SimulationService simulations = simulations(repository);
   private final SimulationResult simulation = simulations.simulate(CONFIG);
@@ -85,7 +86,7 @@ class OptionChainServiceTest {
   private static OptionChains chains() {
     return new OptionChains(
         new OptionExpiryCalendar(TradingCalendar.weekdays()),
-        new ImpliedVolatilitySurfaces(PriceModels.standard(), VolatilitySurfaceProfiles.standard()),
+        new ImpliedVolatilitySurfaces(EquitySurfaceProfile.standard()),
         OptionSpreadParameters.standard(),
         OptionActivityParameters.standard(),
         SeededRandomProvider::new);
@@ -101,7 +102,7 @@ class OptionChainServiceTest {
 
   private static OptionChainService service(
       SimulationService simulations, OptionChainProperties properties) {
-    return new OptionChainService(simulations, TestSimulations.engine(), chains(), properties);
+    return new OptionChainService(simulations, chains(), properties);
   }
 
   private List<Candle> candles(int pathIndex) {
@@ -150,7 +151,7 @@ class OptionChainServiceTest {
     OptionChainReport report = service.chain(simulation.id(), 1, session);
 
     assertThat(report.chain())
-        .isEqualTo(chains.at(CONFIG, engine.tracePath(CONFIG, 1), SESSION_INDEX, R));
+        .isEqualTo(chains.at(simulation.id(), simulation.paths().get(1), SESSION_INDEX, R));
     assertThat(report.simulationId()).isEqualTo(simulation.id());
     assertThat(report.ticker()).isEqualTo("ACME");
     assertThat(report.pathIndex()).isEqualTo(1);
@@ -195,7 +196,7 @@ class OptionChainServiceTest {
 
     assertThat(service.chain(simulation.id(), 1, session).chain()).isEqualTo(first);
 
-    IntStream.iterate(0, index -> index < DAYS, index -> index + 7)
+    IntStream.iterate(HISTORY, index -> index < DAYS, index -> index + 7)
         .forEach(index -> {
           service.chain(simulation.id(), 1, sessionDate(1, index));
           service.chain(simulation.id(), 0, sessionDate(0, index));
@@ -257,19 +258,70 @@ class OptionChainServiceTest {
             });
   }
 
-  @ParameterizedTest
-  @ValueSource(ints = {0, 5})
-  void rejects_imported_tickers(int pathIndex) {
+  // Sustituye a rejects_imported_tickers: el origen ya no cambia el resultado.
+  @Test
+  void imported_ticker_with_enough_history_has_a_chain() {
     SimulationResult imported =
-        simulations.storeImported(TestMarketData.imported(TestMarketData.id(50), "AAPL"));
+        simulations.storeImported(
+            TestMarketData.imported(TestMarketData.id(50), "AAPL", candles(0)));
+    LocalDate session = sessionDate(0, SESSION_INDEX);
 
-    assertThatThrownBy(() -> service.chain(imported.id(), pathIndex, LocalDate.of(2020, 1, 1)))
+    OptionChainReport report = service.chain(imported.id(), 0, session);
+
+    assertThat(report.ticker()).isEqualTo("AAPL");
+    assertThat(report.chain().spot()).isEqualTo(candles(0).get(SESSION_INDEX).close());
+    assertThat(report.chain())
+        .isEqualTo(chains.at(imported.id(), imported.paths().get(0), SESSION_INDEX, R));
+  }
+
+  @Test
+  void same_candles_same_valuation_whatever_the_model_and_seed() {
+    SimulationConfig otherConfig =
+        new SimulationConfig(
+            "OTHER", TestSimulations.START, DAYS, 2, 7L, 100.0, TestSimulations.gjr(Map.of()));
+    SimulationResult other =
+        new SimulationResult(TestMarketData.id(60), otherConfig, simulation.paths());
+    repository.save(other);
+    LocalDate session = sessionDate(1, SESSION_INDEX);
+
+    OptionChain original = service.chain(simulation.id(), 1, session).chain();
+    OptionChain sameCandles = service.chain(other.id(), 1, session).chain();
+
+    assertThat(TestOptionSeries.valuationOnly(sameCandles))
+        .isEqualTo(TestOptionSeries.valuationOnly(original));
+  }
+
+  @Test
+  void rejects_a_session_without_252_previous_sessions() {
+    LocalDate tooEarly = sessionDate(0, HISTORY - 1);
+    LocalDate firstEligible = sessionDate(0, HISTORY);
+
+    assertThatThrownBy(() -> service.chain(simulation.id(), 0, tooEarly))
         .isInstanceOfSatisfying(
             InvalidOptionChainRequestException.class,
             error -> {
-              assertThat(error.parameter()).isEqualTo("simulationId");
-              assertThat(error.getMessage()).contains("AAPL");
+              assertThat(error.parameter()).isEqualTo("session");
+              assertThat(error.getMessage())
+                  .contains(tooEarly.toString(), "252", firstEligible.toString());
             });
+    assertThat(service.chain(simulation.id(), 0, firstEligible).chain().session())
+        .isEqualTo(firstEligible);
+  }
+
+  @Test
+  void rejects_a_short_imported_ticker() {
+    SimulationResult imported =
+        simulations.storeImported(TestMarketData.imported(TestMarketData.id(51), "AAPL"));
+
+    assertThatThrownBy(() -> service.chain(imported.id(), 0, TestMarketData.FROM))
+        .isInstanceOfSatisfying(
+            InvalidOptionChainRequestException.class,
+            error -> {
+              assertThat(error.parameter()).isEqualTo("session");
+              assertThat(error.getMessage()).contains("4", "252");
+            });
+    assertThatThrownBy(() -> service.chain(imported.id(), 5, TestMarketData.FROM))
+        .isInstanceOf(ScenarioNotFoundException.class);
   }
 
   @Test

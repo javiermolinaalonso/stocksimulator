@@ -3,6 +3,7 @@ package com.simulator.domain.option;
 import com.simulator.domain.engine.RandomProvider;
 import java.time.LocalDate;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.function.LongFunction;
 
 final class OptionActivity {
@@ -38,6 +39,16 @@ final class OptionActivity {
     double atmVolume = underlyingVolume * parameters.volumeRatio() * tenorDecay * volumeNoise;
     double atmOpenInterest = underlyingVolume * parameters.openInterestRatio() * openInterestNoise;
     return new ActivityLevels(atmVolume, atmOpenInterest, parameters.distanceDecay());
+  }
+
+  // La identidad es la del activo y el camino, no la del modelo que lo generó: un ticker real
+  // conserva su id al reimportarse. Cada parte se mezcla antes de sumar la siguiente por la misma
+  // razón que en contractSeed.
+  static long scenarioSeed(UUID assetId, int pathIndex) {
+    Objects.requireNonNull(assetId, "El id del activo");
+    long mixed = mix(assetId.getMostSignificantBits());
+    mixed = mix(mixed + assetId.getLeastSignificantBits());
+    return mix(mixed + pathIndex);
   }
 
   // La semilla se mezcla antes de sumar la sesión: sumando directamente, (semilla + 1, sesión) y
