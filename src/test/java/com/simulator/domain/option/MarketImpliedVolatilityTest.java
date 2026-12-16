@@ -65,10 +65,11 @@ class MarketImpliedVolatilityTest {
 
   @Test
   void bounds_with_dividend() {
-    double callLower = 2.896924880604129;
     double callUpper = BOUND_SPOT * Math.exp(-BOUND_DIVIDEND);
     double discountedStrike = BOUND_STRIKE * Math.exp(-BOUND_RATE * BOUND_YEARS);
+    double callLower = callUpper - discountedStrike;
 
+    assertThat(callLower).isCloseTo(2.896924880604129, within(1e-12));
     assertThat(callWithin(2.8)).isFalse();
     assertThat(callWithin(callLower)).isFalse();
     assertThat(callWithin(3.0)).isTrue();
@@ -124,6 +125,19 @@ class MarketImpliedVolatilityTest {
     double price = BlackScholes.value(type, 100, 100, 1, 6.0, 0.05, 0.02).price();
 
     assertThat(MarketImpliedVolatility.solve(type, price, 100, 100, 1, 0.05, 0.02)).isEmpty();
+  }
+
+  // Strike en el forward (S·e^((r−q)T)): con d1 ≈ 0 el precio con σ = 0,0005 sigue por encima de la
+  // cota inferior (0) y por debajo del precio con σ = 0,001.
+  @ParameterizedTest
+  @EnumSource(OptionType.class)
+  void price_inside_bounds_below_the_solver_range_is_empty(OptionType type) {
+    double strike = 100 * Math.exp((0.05 - 0.02) * 1);
+    double price = BlackScholes.value(type, 100, strike, 1, 0.0005, 0.05, 0.02).price();
+
+    assertThat(MarketImpliedVolatility.withinBounds(type, price, 100, strike, 1, 0.05, 0.02))
+        .isTrue();
+    assertThat(MarketImpliedVolatility.solve(type, price, 100, strike, 1, 0.05, 0.02)).isEmpty();
   }
 
   @Test
