@@ -49,7 +49,7 @@ class SurfaceComparisonTest {
         TestMarketSnapshots.withContracts(
             snapshot,
             new MarketOptionQuote(OptionType.CALL, spot, date.minusDays(3), 1.0, 1.1),
-            new MarketOptionQuote(OptionType.PUT, spot, date.plusDays(30), 0.0, 0.0));
+            new MarketOptionQuote(OptionType.PUT, spot, date.plusDays(31), 0.0, 0.0));
     return MarketQuotes.prepare(snapshot, CURVE, defaultDividend, SCREEN);
   }
 
