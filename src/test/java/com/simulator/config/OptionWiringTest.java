@@ -222,11 +222,12 @@ class OptionWiringTest {
     optionOnlyRunner()
         .withPropertyValues(
             "simulator.options.surface.max-skew=0.2",
-            "simulator.options.surface.volatility-risk-premium=0.03")
+            "simulator.options.surface.volatility-risk-premium=0.03",
+            "simulator.options.surface.dividend-yield=0.013")
         .run(ctx -> {
           assertThat(ctx).hasNotFailed();
           assertThat(ctx.getBean(OptionSurfaceProperties.class).profile())
-              .isEqualTo(new EquitySurfaceProfile(0.03, 5.0, 0.0, 0.2));
+              .isEqualTo(new EquitySurfaceProfile(0.03, 5.0, 0.0, 0.2, 0.013));
         });
   }
 
