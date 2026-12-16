@@ -27,7 +27,11 @@ Atajo: `T="python3 .claude/harness/task.py"`.
 - Bloqueos (dependencia, ADR): para y pregunta.
 
 ## 2. Ciclo TDD por issue de tarea
-`$T list F` y recorre los issues abiertos en orden de dependencias. Para cada `#N`:
+`$T list F` y `$T ready F` te dan los issues abiertos con dependencias cerradas y qué grupo puede ir
+en paralelo (`contract: unchanged` y rutas disjuntas); el resto va en serie. Recorre las tareas
+por rondas: lanza el grupo paralelo si hay al menos dos y, si no, la siguiente tarea en serie.
+
+Serie: para cada `#N`:
 
 1. **RED** (si declara `tests:`): `$T start N red` → **test-designer** con "Fase RED del issue #N".
    Exige evidencia de que fallan por la razón esperada. `$T stop`.
@@ -49,6 +53,29 @@ Atajo: `T="python3 .claude/harness/task.py"`.
 
 Si un subagente dice que necesita tocar algo fuera de su alcance o que un test está mal, **no
 amplíes el alcance tú ni crees issues**: anótalo y sigue; lo resolverá el reviewer.
+
+### Grupos en paralelo
+Solo se paraleliza lo que `$T ready F` marca «en paralelo»: nunca tareas que cambian firmas
+públicas existentes (`contract: changes` o ausente), porque romperían la compilación de las demás,
+ni tareas con rutas solapadas. Cada tarea del grupo trabaja en su propio worktree
+(`.claude/worktrees/task-N`, rama `task/N`), con su `target/` y su estado en
+`state/active/N.json`.
+
+1. RED de todo el grupo: `$T start N red --worktree` por tarea y un **test-designer** por tarea,
+   lanzados en el mismo mensaje. Cada encargo dice la ruta absoluta de su worktree
+   («trabajas en <ruta>; todas las rutas son absolutas bajo ella; ejecuta Maven con
+   `cd <ruta> && ./mvnw ...`»). `$T stop N` al terminar cada uno. Haz commit de los tests en
+   el worktree de la tarea (`git -C <ruta> add/commit`).
+2. GREEN de todo el grupo igual (`$T start N green --worktree`, un owner por tarea), `$T stop N`.
+3. VERIFY de cada tarea con Bash dentro de su worktree. Commit en su rama (`Refs #F, closes #N`).
+4. Integración, tarea a tarea: `$T merge N` rebasa `task/N` sobre la rama de la feature y la
+   integra en fast-forward; con conflictos, resuélvelos tú en el worktree
+   (`git add` y `git rebase --continue`) y repite `merge`. Tras integrar todo el grupo, compila y
+   pasa los tests de las tareas del grupo ya mezcladas en la rama de la feature
+   (`./mvnw -q test -Dtest=<todas las clases del grupo>`); si algo falla por la mezcla, trátalo
+   como un fallo de GREEN de la tarea que lo causa. Después `gh issue close` de cada una y
+   `$T finish N` para borrar worktree y rama.
+Un fallo en una tarea no detiene a las demás del grupo: reabre solo la fase de la que falla.
 
 ## 3. Revisión
 - **reviewer** con "Revisa la feature #F, ronda n". El reviewer ejecuta `./scripts/verify.sh`

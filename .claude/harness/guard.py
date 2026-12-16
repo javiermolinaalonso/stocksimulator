@@ -9,6 +9,8 @@ Ediciones de ficheros, en orden:
   2. Cada agente solo escribe en las capas de su rol (ROLE_GLOBS).
   3. Solo con una fase abierta por task.py sobre un issue de GitHub válido, si es el turno de
      ese agente (red → test-designer, green → owner) y si la ruta está en el alcance del issue.
+     Con fases en paralelo cada tarea tiene su worktree: la tarea de una edición se deduce de
+     en qué worktree cae la ruta, y un worktree sin fase abierta no se puede editar.
 Shell:
   4. Nada de modificar ficheros por shell (sed -i, rm, mv, redirecciones, git reset...).
   5. GitHub: lectura libre; crear issues solo analyst (Type Task) y reviewer (Type Task +
@@ -27,7 +29,8 @@ from pathlib import Path
 
 ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR", Path(__file__).parents[2])).resolve()
 STATE_DIR = ROOT / ".claude/harness/state"
-STATE = STATE_DIR / "active-task.json"
+ACTIVE = STATE_DIR / "active"
+WORKTREES = ROOT / ".claude/worktrees"
 JAVA = "src/main/java/com/simulator"
 
 PROTECTED = [
@@ -86,12 +89,31 @@ def relative(file_path: str) -> str:
         return p.as_posix()
 
 
-def load_task():
-    return json.loads(STATE.read_text()) if STATE.exists() else None
+def active_states() -> list:
+    if not ACTIVE.exists():
+        return []
+    return [json.loads(f.read_text()) for f in sorted(ACTIVE.glob("*.json"))]
+
+
+def locate(file_path: str):
+    """Devuelve (ruta relativa, tarea) según el worktree que contiene el fichero."""
+    p = Path(file_path)
+    if not p.is_absolute():
+        p = ROOT / p
+    p = p.resolve()
+    for state in active_states():
+        root = Path(state["root"]).resolve() if "root" in state else None
+        if root and p.is_relative_to(root):
+            return p.relative_to(root).as_posix(), state
+    if p.is_relative_to(WORKTREES.resolve()):
+        deny(f"{p} está en un worktree sin fase abierta. Solo el orquestador (/deliver) abre fases.")
+    states = [s for s in active_states() if "root" not in s]
+    return relative(file_path), (states[0] if states else None)
 
 
 def log_change(task, agent: str, tool: str, rel: str) -> None:
-    status = "existing" if (ROOT / rel).exists() else "new"
+    root = Path(task.get("root", ROOT))
+    status = "existing" if (root / rel).exists() else "new"
     folder = STATE_DIR / "features" / str(task["feature"])
     folder.mkdir(parents=True, exist_ok=True)
     line = "\t".join([datetime.now().isoformat(timespec="seconds"), f"#{task['issue']}",
@@ -100,14 +122,14 @@ def log_change(task, agent: str, tool: str, rel: str) -> None:
         fh.write(line + "\n")
 
 
-def check_edit(agent: str, tool: str, rel: str) -> None:
+def check_edit(agent: str, tool: str, file_path: str) -> None:
+    rel, task = locate(file_path)
     if rel.startswith("/") or rel.startswith(".."):
         return
     if any_match(rel, PROTECTED):
         deny(f"{rel} está protegido. Requiere aprobación humana (y ADR si aplica).")
     if not any_match(rel, ROLE_GLOBS.get(agent, [])) or any_match(rel, ROLE_DENY.get(agent, [])):
         deny(f"{agent} no puede escribir en {rel}: está fuera de su capa.")
-    task = load_task()
     if task is None:
         deny("no hay ninguna fase abierta sobre un issue de GitHub. Solo se trabaja sobre "
              "issues existentes y solo el orquestador (/deliver) abre fases.")
@@ -167,7 +189,7 @@ def main() -> None:
         return
     path = tool_input.get("file_path") or tool_input.get("notebook_path")
     if path:
-        check_edit(agent, tool, relative(path))
+        check_edit(agent, tool, path)
 
 
 if __name__ == "__main__":
