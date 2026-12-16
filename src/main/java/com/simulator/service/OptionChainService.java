@@ -10,7 +10,6 @@ import com.simulator.domain.option.ScheduledEventMove;
 import com.simulator.domain.rates.RateCurve;
 import com.simulator.service.exceptions.InvalidOptionChainRequestException;
 import com.simulator.service.exceptions.ScenarioNotFoundException;
-import com.simulator.service.properties.OptionChainProperties;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -39,26 +38,9 @@ public class OptionChainService {
       OptionChains chains,
       RateCurveService rates,
       ScheduledEventService events) {
-    this(simulations, chains, rates::at, events);
-  }
-
-  // Transitorio: lo retira la tarea posterior al cableado de RateCurveService en OptionWiring.
-  public OptionChainService(
-      SimulationService simulations,
-      OptionChains chains,
-      OptionChainProperties properties,
-      ScheduledEventService events) {
-    this(simulations, chains, session -> RateCurve.flat(properties.riskFreeRate()), events);
-  }
-
-  private OptionChainService(
-      SimulationService simulations,
-      OptionChains chains,
-      Function<LocalDate, RateCurve> ratesOf,
-      ScheduledEventService events) {
     this.simulations = simulations;
     this.chains = chains;
-    this.ratesOf = ratesOf;
+    this.ratesOf = rates::at;
     this.events = events;
   }
 
