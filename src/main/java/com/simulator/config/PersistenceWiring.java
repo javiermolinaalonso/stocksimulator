@@ -1,8 +1,11 @@
 package com.simulator.config;
 
+import com.simulator.domain.port.EventCalendarRepository;
 import com.simulator.domain.port.SimulationRepository;
+import com.simulator.persistence.EventCalendarStore;
 import com.simulator.persistence.InMemorySimulationRepository;
 import com.simulator.persistence.WatchlistRepository;
+import com.simulator.persistence.sqlite.SqliteEventCalendarStore;
 import com.simulator.persistence.sqlite.SqliteRealTickerStore;
 import com.simulator.service.properties.DatabaseProperties;
 import java.io.IOException;
@@ -49,5 +52,18 @@ public class PersistenceWiring {
   @DependsOnDatabaseInitialization
   SimulationRepository simulationRepository(SqliteRealTickerStore realTickers) {
     return new WatchlistRepository(new InMemorySimulationRepository(), realTickers);
+  }
+
+  @Bean
+  @DependsOnDatabaseInitialization
+  SqliteEventCalendarStore sqliteEventCalendarStore(
+      JdbcClient jdbc, TransactionOperations transactions) {
+    return new SqliteEventCalendarStore(jdbc, transactions);
+  }
+
+  @Bean
+  @DependsOnDatabaseInitialization
+  EventCalendarRepository eventCalendarRepository(SqliteEventCalendarStore store) {
+    return new EventCalendarStore(store);
   }
 }
