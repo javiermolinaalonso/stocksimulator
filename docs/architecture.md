@@ -110,4 +110,7 @@ datos no toque la lógica.
   `./data/simulator.db` (ignorado por git) y se cargan en la watchlist al arrancar.
 - Los eventos programados de los tickers reales también se guardan en SQLite (ADR 0008, tabla
   `scheduled_event`); los calendarios de las simuladas viven en memoria.
+- La curva de tipos (`IRX` y `FVX`) y las instantáneas de cadenas de opciones de mercado, usadas para
+  valorar con r(T) y calibrar la superficie, también se guardan en SQLite (ADR 0009, migración V3).
+  Se cargan a mano desde ficheros CSV; la aplicación no se conecta a Interactive Brokers.
 - Solo `persistence` y `config` usan JDBC; ArchUnit lo verifica.
