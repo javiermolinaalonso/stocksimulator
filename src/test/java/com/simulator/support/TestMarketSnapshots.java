@@ -2,7 +2,11 @@ package com.simulator.support;
 
 import com.simulator.domain.calibration.MarketOptionQuote;
 import com.simulator.domain.calibration.MarketSnapshot;
+import com.simulator.domain.model.Candle;
 import com.simulator.domain.option.BlackScholes;
+import com.simulator.domain.option.EquitySurfaceProfile;
+import com.simulator.domain.option.ImpliedVolatilitySurface;
+import com.simulator.domain.option.ImpliedVolatilitySurfaces;
 import com.simulator.domain.option.OptionType;
 import com.simulator.domain.option.TimeToExpiry;
 import com.simulator.domain.rates.RateCurve;
@@ -54,6 +58,27 @@ public final class TestMarketSnapshots {
       }
     }
     return new MarketSnapshot(symbol, date, spot, snapshotDividend, contracts);
+  }
+
+  public static MarketSnapshot fromProfile(
+      String symbol,
+      List<Candle> candles,
+      int session,
+      EquitySurfaceProfile trueProfile,
+      RateCurve curve,
+      double pricingDividend,
+      Double snapshotDividend) {
+    ImpliedVolatilitySurface surface =
+        new ImpliedVolatilitySurfaces(trueProfile).at(candles, session, List.of());
+    double spot = candles.get(session).close();
+    return priced(
+        symbol,
+        spot,
+        candles.get(session).date(),
+        (strike, expiry) -> surface.volatility(spot, strike, expiry, 0),
+        curve,
+        pricingDividend,
+        snapshotDividend);
   }
 
   public static MarketSnapshot flatVolatility(
