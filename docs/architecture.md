@@ -108,4 +108,6 @@ datos no toque la lógica.
 - Los tickers reales importados se guardan en SQLite (ADR 0007), con Spring JDBC (`JdbcClient`) y
   migraciones de Flyway en `src/main/resources/db/migration`. El fichero por defecto es
   `./data/simulator.db` (ignorado por git) y se cargan en la watchlist al arrancar.
+- Los eventos programados de los tickers reales también se guardan en SQLite (ADR 0008, tabla
+  `scheduled_event`); los calendarios de las simuladas viven en memoria.
 - Solo `persistence` y `config` usan JDBC; ArchUnit lo verifica.
