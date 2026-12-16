@@ -56,6 +56,14 @@ class RateCurveTest {
     assertThat(c.rate(2.0)).isCloseTo(0.04452307044797341506, within(TOL));
   }
 
+  @Test
+  void interpolates_in_the_second_segment_of_a_three_node_curve() {
+    RateCurve c =
+        RateCurve.of(List.of(new Node(0.25, 0.04), new Node(1.0, 0.05), new Node(5.0, 0.06)));
+    assertThat(c.rate(3.0)).isCloseTo(0.05 + 0.01 * (2.0 / 4.0), within(TOL));
+    assertThat(c.rate(0.6)).isCloseTo(0.04 + 0.01 * (0.35 / 0.75), within(TOL));
+  }
+
   @ParameterizedTest
   @ValueSource(doubles = {0.0, 1.0 / 365.0, 1.0, 10.0})
   void flat_curve_is_the_same_rate_everywhere(double years) {
