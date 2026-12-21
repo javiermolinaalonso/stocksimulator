@@ -29,5 +29,11 @@ simulator:
     max-days: 5040
   options:
     risk-free-rate: 0.04
+    # Calibrado contra SPY/XLF/IWM del 21-12-2026 con una sola fecha; revisar con más fechas.
+    surface:
+      volatility-risk-premium: 0.0
+      mean-reversion-speed: 40.0
+      min-skew: 0.30
+      max-skew: 0.30
   twelve-data:
     api-key: ${TWELVEDATA_API_KEY:}
