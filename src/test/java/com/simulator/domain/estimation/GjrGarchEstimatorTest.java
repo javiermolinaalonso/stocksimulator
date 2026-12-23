@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.withinPercentage;
 
 import com.simulator.domain.engine.GeometricBrownianMotion;
+import com.simulator.domain.engine.GjrGarchParameters;
 import com.simulator.domain.engine.RandomProvider;
 import com.simulator.domain.engine.SeededRandomProvider;
 import com.simulator.domain.statistics.Moments;
@@ -83,6 +84,20 @@ class GjrGarchEstimatorTest {
 
     assertThat(second).isEqualTo(first);
     assertThat(returns).containsExactly(original);
+  }
+
+  // Sin reacción a los choques positivos y con mucha a los negativos, la búsqueda prueba puntos con
+  // gamma >= 1, que hay que descartar sin abortar la estimación.
+  @Test
+  void discards_candidates_with_gamma_out_of_range() {
+    GjrGarchParameters strongLeverage = new GjrGarchParameters(0.08, 0.25, 0.0, 0.5, 0.9, 6);
+    double[] returns = simulatedReturns(strongLeverage, 42, 600);
+
+    GjrGarchEstimate estimate = estimator.estimate(returns);
+
+    assertThat(estimate.parameters().gamma()).isBetween(0.5, 1.0);
+    assertThat(estimate.logLikelihood())
+        .isGreaterThanOrEqualTo(GjrGarchFilter.of(returns, strongLeverage).logLikelihood() - 1e-6);
   }
 
   // 0,001 no es exacto en binario: la media deja un ruido de redondeo que no es dispersión.

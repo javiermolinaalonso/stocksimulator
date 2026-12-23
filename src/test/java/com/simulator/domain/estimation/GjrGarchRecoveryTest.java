@@ -22,7 +22,11 @@ class GjrGarchRecoveryTest {
   private static final Map<Long, GjrGarchEstimate> ESTIMATES = new ConcurrentHashMap<>();
 
   static double[] simulatedReturns(long seed, int sessions) {
-    GjrGarchProcess process = new GjrGarchProcess(TRUTH);
+    return simulatedReturns(TRUTH, seed, sessions);
+  }
+
+  static double[] simulatedReturns(GjrGarchParameters parameters, long seed, int sessions) {
+    GjrGarchProcess process = new GjrGarchProcess(parameters);
     RandomProvider random = new SeededRandomProvider(seed);
     double[] returns = new double[sessions];
     for (int i = 0; i < sessions; i++) {
