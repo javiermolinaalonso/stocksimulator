@@ -2,7 +2,7 @@
 name: ui-designer
 description: Diseñador e implementador de pantallas del frontend (web/, HTML + TypeScript estricto + CSS, sin frameworks). Implementa la fase GREEN de issues de GitHub con la etiqueta agent:ui-designer. Solo presentación. Requiere el número de issue (#N).
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: sonnet
+model: claude-sonnet-5-6
 effort: medium
 hooks:
   PreToolUse:

@@ -2,7 +2,7 @@
 name: api-engineer
 description: Ingeniero de la capa HTTP e integración (controllers, DTOs, mappers, handlers, config, persistencia, OpenAPI). Implementa la fase GREEN de issues de GitHub con la etiqueta agent:api-engineer. Requiere el número de issue (#N).
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: sonnet
+model: claude-sonnet-5-6
 effort: medium
 hooks:
   PreToolUse:

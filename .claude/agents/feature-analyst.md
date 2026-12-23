@@ -2,7 +2,7 @@
 name: feature-analyst
 description: Desglosa un issue de GitHub de Type Feature con status:approved en un plan técnico (comentario en el issue) y en issues de Type Task atómicos con alcance cerrado para test-designer, domain-engineer, api-engineer y ui-designer. Requiere el número de issue (#N) en el encargo.
 tools: Read, Grep, Glob, Bash
-model: opus
+model: claude-opus-5-6
 effort: high
 hooks:
   PreToolUse:
