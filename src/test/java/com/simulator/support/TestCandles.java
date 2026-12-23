@@ -31,6 +31,20 @@ public final class TestCandles {
     return List.copyOf(candles);
   }
 
+  // Como of, con la fecha de cada vela explícita.
+  public static List<Candle> dated(List<LocalDate> dates, double[][] openClose) {
+    if (dates.size() != openClose.length) {
+      throw new IllegalArgumentException("one date per row is required");
+    }
+    List<Candle> shaped = of(openClose);
+    List<Candle> candles = new ArrayList<>(dates.size());
+    for (int i = 0; i < dates.size(); i++) {
+      Candle c = shaped.get(i);
+      candles.add(new Candle(dates.get(i), c.open(), c.high(), c.low(), c.close(), c.volume()));
+    }
+    return List.copyOf(candles);
+  }
+
   // Cada fila es {open, close, volume}; high/low se ajustan como en of.
   public static List<Candle> openCloseVolume(double[][] rows) {
     List<Candle> candles = new ArrayList<>(rows.length);
