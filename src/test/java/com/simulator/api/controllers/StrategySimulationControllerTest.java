@@ -17,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.hamcrest.Matcher;
 import org.junit.jupiter.api.Test;
@@ -817,5 +818,49 @@ class StrategySimulationControllerTest {
         .andExpect(content().contentTypeCompatibleWith(APPLICATION_PROBLEM_JSON))
         .andExpect(jsonPath("$.title").value(INVALID_PARAMETERS))
         .andExpect(jsonPath("$.parameter").value("peakWindow"));
+  }
+
+  private static String weekday(String parameters) {
+    return replacing("\"ma-crossover\"", "\"weekday\"")
+        .replace("\"parameters\":{}", "\"parameters\":" + parameters);
+  }
+
+  @Test
+  void simulates_weekday_scenarios() throws Exception {
+    String body = simulateOk(weekday("{}"));
+
+    assertThat((Integer) JsonPath.read(body, "$.scenarioCount")).isEqualTo(PATHS);
+    List<Integer> tradeCounts = JsonPath.read(body, "$.scenarios[*].metrics.tradeCount");
+    assertThat(tradeCounts).hasSize(PATHS).containsOnly(12);
+  }
+
+  @Test
+  void weekday_scenario_detail_trades_at_the_close() throws Exception {
+    String detail = scenarioOk(SCENARIO, weekday("{}"));
+
+    List<Map<String, Object>> candles = JsonPath.read(detail, "$.candles");
+    Map<Object, Object> closes =
+        candles.stream().collect(Collectors.toMap(c -> c.get("date"), c -> c.get("close")));
+    List<Map<String, Object>> trades = JsonPath.read(detail, "$.trades");
+    assertThat(trades)
+        .hasSize(12)
+        .allSatisfy(trade -> {
+          assertThat(trade.get("entryPrice")).isEqualTo(closes.get(trade.get("entryDate")));
+          assertThat(trade.get("exitPrice")).isEqualTo(closes.get(trade.get("exitDate")));
+        });
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(strings = {"", "/scenarios/0"})
+  void rejects_weekday_with_the_same_day(String endpoint) throws Exception {
+    mockMvc
+        .perform(
+            post(STRATEGY_SIMULATIONS + endpoint)
+                .contentType(APPLICATION_JSON)
+                .content(weekday("{\"sellDay\":\"Lunes\"}")))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value(INVALID_PARAMETERS))
+        .andExpect(jsonPath("$.parameter").value("sellDay"));
   }
 }
