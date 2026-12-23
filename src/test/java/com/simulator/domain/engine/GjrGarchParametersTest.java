@@ -26,6 +26,13 @@ class GjrGarchParametersTest {
   }
 
   @Test
+  void daily_drift_spreads_the_annual_drift_over_252_sessions() {
+    GjrGarchParameters parameters = new GjrGarchParameters(0.252, 0.25, 0.05, 0.88, 0.06, 7);
+
+    assertThat(parameters.dailyDrift()).isCloseTo(0.001, within(1e-15));
+  }
+
+  @Test
   void omega_pins_the_long_run_variance() {
     GjrGarchParameters parameters = defaults();
 

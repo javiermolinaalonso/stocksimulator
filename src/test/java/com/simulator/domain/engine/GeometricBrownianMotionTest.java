@@ -84,6 +84,17 @@ class GeometricBrownianMotionTest {
   }
 
   @Test
+  void annual_drift_recovers_the_mean_log_return() {
+    double meanDailyLogReturn = 0.0005;
+
+    double drift = GeometricBrownianMotion.annualDrift(meanDailyLogReturn, VOLATILITY);
+
+    assertThat(drift).isCloseTo(0.15725, within(TOLERANCE));
+    assertThat(new GeometricBrownianMotion(drift, VOLATILITY).logReturn(1, new FixedRandom(0.0)))
+        .isCloseTo(meanDailyLogReturn, within(1e-15));
+  }
+
+  @Test
   void accepts_a_full_day_fraction() {
     GeometricBrownianMotion process = new GeometricBrownianMotion(DRIFT, VOLATILITY);
 
