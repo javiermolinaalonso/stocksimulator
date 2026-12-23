@@ -33,6 +33,27 @@ class GjrGarchParametersTest {
         .isCloseTo(parameters.dailyLongRunVariance() * (1 - 0.96), within(1e-15));
   }
 
+  @Test
+  void next_variance_after_a_positive_shock_uses_alpha() {
+    double expected = defaults().omega() + 0.05 * 4e-4 + 0.88 * 1e-4;
+
+    assertThat(defaults().nextVariance(1e-4, 0.02)).isCloseTo(expected, within(expected * 1e-12));
+  }
+
+  @Test
+  void next_variance_after_a_negative_shock_adds_gamma() {
+    double expected = defaults().omega() + 0.11 * 4e-4 + 0.88 * 1e-4;
+
+    assertThat(defaults().nextVariance(1e-4, -0.02)).isCloseTo(expected, within(expected * 1e-12));
+  }
+
+  @Test
+  void next_variance_without_shock_ignores_gamma() {
+    double expected = defaults().omega() + 0.88 * 1e-4;
+
+    assertThat(defaults().nextVariance(1e-4, 0)).isCloseTo(expected, within(expected * 1e-12));
+  }
+
   @ParameterizedTest
   @CsvSource({
     "NaN, 0.25, 0.05, 0.88, 0.06, 7",
