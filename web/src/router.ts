@@ -19,6 +19,17 @@ export function viewFromHash(hash: string): ViewId {
   return DEFAULT_VIEW;
 }
 
+function decodedId(segment: string | undefined): string | null {
+  if (segment === undefined || segment === "") {
+    return null;
+  }
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return null;
+  }
+}
+
 export interface StatisticsRoute {
   id: string;
   pathIndex: number | null;
@@ -28,24 +39,23 @@ const STATISTICS_PREFIX = `${PREFIX}estadisticas/`;
 const MEAN_SEGMENT = "media";
 const PATH_INDEX = /^(0|[1-9]\d*)$/;
 
+function pathIndexOrFirst(segment: string | undefined): number {
+  return segment !== undefined && PATH_INDEX.test(segment) ? +segment : 0;
+}
+
 export function statisticsRouteFromHash(hash: string): StatisticsRoute | null {
   if (!hash.startsWith(STATISTICS_PREFIX)) {
     return null;
   }
   const [encodedId, selection] = hash.slice(STATISTICS_PREFIX.length).replace(/\/$/, "").split("/");
-  if (encodedId === undefined || encodedId === "") {
-    return null;
-  }
-  let id: string;
-  try {
-    id = decodeURIComponent(encodedId);
-  } catch {
+  const id = decodedId(encodedId);
+  if (id === null) {
     return null;
   }
   if (selection === MEAN_SEGMENT) {
     return { id, pathIndex: null };
   }
-  return { id, pathIndex: selection !== undefined && PATH_INDEX.test(selection) ? +selection : 0 };
+  return { id, pathIndex: pathIndexOrFirst(selection) };
 }
 
 export function statisticsHash(id: string, pathIndex: number | null): string {
@@ -77,13 +87,8 @@ export function optionsRouteFromHash(hash: string): OptionsRoute | null {
     .slice(OPTIONS_PREFIX.length)
     .replace(/\/$/, "")
     .split("/");
-  if (encodedId === undefined || encodedId === "") {
-    return null;
-  }
-  let id: string;
-  try {
-    id = decodeURIComponent(encodedId);
-  } catch {
+  const id = decodedId(encodedId);
+  if (id === null) {
     return null;
   }
   const session = isoDateOrNull(sessionSegment);
@@ -98,10 +103,56 @@ export function optionsHash(id: string, session: string | null, expiry: string |
   return expiry === null ? `${base}/${session}` : `${base}/${session}/${expiry}`;
 }
 
+export interface ForecastingRoute {
+  id: string | null;
+  pathIndex: number;
+  session: string | null;
+}
+
+const FORECASTING_PAGE = `${PREFIX}forecasting`;
+
+export function forecastingRouteFromHash(hash: string): ForecastingRoute | null {
+  const path = hash.replace(/\/$/, "");
+  if (path === FORECASTING_PAGE) {
+    return { id: null, pathIndex: 0, session: null };
+  }
+  if (!path.startsWith(`${FORECASTING_PAGE}/`)) {
+    return null;
+  }
+  const [encodedId, indexSegment, sessionSegment] = path
+    .slice(FORECASTING_PAGE.length + 1)
+    .split("/");
+  const id = decodedId(encodedId);
+  if (id === null) {
+    return null;
+  }
+  return {
+    id,
+    pathIndex: pathIndexOrFirst(indexSegment),
+    session: isoDateOrNull(sessionSegment),
+  };
+}
+
+export function forecastingHash(
+  id: string | null,
+  pathIndex: number,
+  session: string | null,
+): string {
+  if (id === null) {
+    return FORECASTING_PAGE;
+  }
+  const base = `${FORECASTING_PAGE}/${encodeURIComponent(id)}`;
+  if (session === null) {
+    return pathIndex === 0 ? base : `${base}/${pathIndex}`;
+  }
+  return `${base}/${pathIndex}/${session}`;
+}
+
 export function reloadsOnHashChange(onStandalonePage: boolean, hash: string): boolean {
   return (
     onStandalonePage ||
     statisticsRouteFromHash(hash) !== null ||
-    optionsRouteFromHash(hash) !== null
+    optionsRouteFromHash(hash) !== null ||
+    forecastingRouteFromHash(hash) !== null
   );
 }
