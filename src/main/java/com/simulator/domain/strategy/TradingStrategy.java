@@ -8,4 +8,8 @@ public interface TradingStrategy {
   StrategyDescriptor descriptor();
 
   StrategySignals evaluate(List<Candle> candles, StrategyParameters parameters);
+
+  default SignalExecution execution() {
+    return SignalExecution.NEXT_OPEN;
+  }
 }

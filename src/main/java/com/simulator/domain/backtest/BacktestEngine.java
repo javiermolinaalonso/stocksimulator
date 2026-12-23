@@ -2,6 +2,7 @@ package com.simulator.domain.backtest;
 
 import com.simulator.domain.model.Candle;
 import com.simulator.domain.strategy.Signal;
+import com.simulator.domain.strategy.SignalExecution;
 import com.simulator.domain.strategy.StrategyParameters;
 import com.simulator.domain.strategy.StrategySignals;
 import com.simulator.domain.strategy.TradingStrategy;
@@ -24,6 +25,7 @@ public final class BacktestEngine {
     if (signals.size() != candles.size()) {
       throw new IllegalArgumentException("strategy must return one signal per candle");
     }
+    SignalExecution execution = strategy.execution();
     Portfolio portfolio = new Portfolio(settings);
     // Mismo Portfolio que la estrategia con un BUY en cada apertura: sin fórmula de compra propia.
     Portfolio dca = new Portfolio(settings);
@@ -37,7 +39,7 @@ public final class BacktestEngine {
     int last = candles.size() - 1;
     for (int t = 0; t <= last; t++) {
       Candle candle = candles.get(t);
-      // El abono entra antes de las órdenes: un BUY de esta apertura ya puede invertirlo.
+      // El abono entra antes de las órdenes: un BUY de esta sesión ya puede invertirlo.
       double contribution = settings.contributionOn(candles, t);
       portfolio.deposit(contribution, candle.open());
       dca.deposit(contribution, candle.open());
@@ -49,11 +51,15 @@ public final class BacktestEngine {
       }
       dca.buy(candle.date(), candle.open());
       // La señal de t − 1 se decide con su cierre: la primera ejecución posible es esta apertura.
-      if (t > 0) {
+      if (execution == SignalExecution.NEXT_OPEN && t > 0) {
         execute(portfolio, signals.get(t - 1), candle.date(), candle.open());
       }
-      // La señal de la última vela no tiene apertura siguiente; lo que quede abierto se liquida al
-      // cierre para que la equity final sea efectivo neto de comisión.
+      // Antes de leer uninvestedCash y liquidar: una orden a este cierre aún cuenta.
+      if (execution == SignalExecution.SAME_CLOSE) {
+        execute(portfolio, signals.get(t), candle.date(), candle.close());
+      }
+      // Lo que quede abierto se liquida al último cierre para que la equity final sea efectivo neto
+      // de comisión.
       if (t == last) {
         uninvestedCash = portfolio.cash();
         portfolio.closeAtEnd(candle.date(), candle.close());
