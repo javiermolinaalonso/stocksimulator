@@ -891,4 +891,127 @@ class BacktestEngineTest {
     assertThat(runMonthly(script, CAPITAL, 1000.0)).isEqualTo(runMonthly(script, CAPITAL, 1000.0));
     assertThat(monthlyMetrics(script, 0.0, 500.0)).isEqualTo(monthlyMetrics(script, 0.0, 500.0));
   }
+
+  private BacktestResult runAtClose(String script, double commissionPercent) {
+    return run(BASE, ScriptedStrategy.atClose(script), commissionPercent);
+  }
+
+  private BacktestResult run(
+      List<Candle> candles, ScriptedStrategy strategy, BacktestSettings settings) {
+    return engine.run(candles, strategy, ScriptedStrategy.PARAMETERS, settings);
+  }
+
+  private BacktestResult runMonthlyAtClose(String script) {
+    return run(
+        MONTHLY, ScriptedStrategy.atClose(script), new BacktestSettings(CAPITAL, 0.0, 100.0));
+  }
+
+  @Test
+  void same_close_signals_execute_at_their_own_close() {
+    BacktestResult result = runAtClose(".B..S.", 0.0);
+
+    assertThat(result.trades()).hasSize(1);
+    Trade trade = result.trades().getFirst();
+    assertThat(trade.entryDate()).isEqualTo(BASE.get(1).date());
+    assertThat(trade.entryPrice()).isEqualTo(11.0);
+    assertThat(trade.exitDate()).isEqualTo(BASE.get(4).date());
+    assertThat(trade.exitPrice()).isEqualTo(15.0);
+    assertThat(trade.closedAtEnd()).isFalse();
+    assertThat(result.metrics().finalCapital())
+        .isCloseTo(CAPITAL * 15.0 / 11.0, withinPercentage(REL_PERCENT));
+  }
+
+  @Test
+  void same_close_execution_charges_commission_on_both_sides() {
+    BacktestResult result = runAtClose(".B..S.", 1.0);
+
+    assertThat(result.metrics().finalCapital())
+        .isCloseTo(CAPITAL * (15.0 * 0.99) / (11.0 * 1.01), withinPercentage(REL_PERCENT));
+  }
+
+  @Test
+  void same_close_equity_starts_moving_after_the_buy_close() {
+    List<Double> equity = runAtClose(".B..S.", 0.0).equity().strategy();
+
+    double[] expected = {1000, 1000, 13000.0 / 11, 14000.0 / 11, 15000.0 / 11, 15000.0 / 11};
+    assertThat(equity).hasSize(expected.length);
+    for (int t = 0; t < expected.length; t++) {
+      assertThat(equity.get(t)).isCloseTo(expected[t], withinPercentage(REL_PERCENT));
+    }
+  }
+
+  @Test
+  void same_close_buy_on_the_first_session_executes() {
+    Trade trade = runAtClose("B...S.", 0.0).trades().getFirst();
+
+    assertThat(trade.entryDate()).isEqualTo(BASE.get(0).date());
+    assertThat(trade.entryPrice()).isEqualTo(10.0);
+    assertThat(trade.exitDate()).isEqualTo(BASE.get(4).date());
+    assertThat(trade.exitPrice()).isEqualTo(15.0);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"B....S, false", "B....., true"})
+  void same_close_sell_on_the_last_session_is_not_a_forced_close(
+      String script, boolean closedAtEnd) {
+    BacktestResult result = runAtClose(script, 0.0);
+
+    assertThat(result.trades()).hasSize(1);
+    Trade trade = result.trades().getFirst();
+    assertThat(trade.exitDate()).isEqualTo(BASE.get(5).date());
+    assertThat(trade.exitPrice()).isEqualTo(16.0);
+    assertThat(trade.closedAtEnd()).isEqualTo(closedAtEnd);
+    assertThat(result.metrics().finalCapital()).isCloseTo(1600.0, withinPercentage(REL_PERCENT));
+  }
+
+  @Test
+  void same_close_buy_invests_the_contribution_of_that_session() {
+    BacktestResult result = runMonthlyAtClose(monthlyScript(30));
+
+    // (1000 + 100 + 100) / 8 = 150 participaciones, liquidadas a 9.
+    assertThat(result.trades()).hasSize(1);
+    assertThat(result.trades().getFirst().shares()).isCloseTo(150.0, withinPercentage(REL_PERCENT));
+    assertThat(result.metrics().finalCapital()).isCloseTo(1350.0, withinPercentage(REL_PERCENT));
+    assertThat(result.metrics().uninvestedCash()).isZero();
+  }
+
+  @Test
+  void same_close_contribution_waits_in_cash_while_invested() {
+    BacktestResult result = runMonthlyAtClose(monthlyScript(0));
+
+    // 1100 / 10 = 110 participaciones; el abono de la sesión 30 queda en efectivo.
+    assertThat(result.trades()).hasSize(1);
+    assertThat(result.metrics().uninvestedCash()).isCloseTo(100.0, withinPercentage(REL_PERCENT));
+    assertThat(result.metrics().finalCapital()).isCloseTo(1090.0, withinPercentage(REL_PERCENT));
+  }
+
+  @Test
+  void dca_does_not_depend_on_the_execution_mode() {
+    BacktestSettings settings = new BacktestSettings(CAPITAL, 0.1, 100.0);
+    String script = monthlyScript(0, 29);
+
+    BacktestResult nextOpen = run(MONTHLY, ScriptedStrategy.of(script), settings);
+    BacktestResult sameClose = run(MONTHLY, ScriptedStrategy.atClose(script), settings);
+
+    // Sin esta comprobación el test pasaría aunque el modo se ignorase.
+    assertThat(sameClose.trades()).isNotEqualTo(nextOpen.trades());
+    assertThat(sameClose.metrics().dcaFinalCapital())
+        .isEqualTo(nextOpen.metrics().dcaFinalCapital());
+    assertThat(sameClose.metrics().dcaMaxDrawdown()).isEqualTo(nextOpen.metrics().dcaMaxDrawdown());
+    assertThat(sameClose.metrics().dcaTradeCount()).isEqualTo(nextOpen.metrics().dcaTradeCount());
+    assertThat(sameClose.metrics().dcaWinningTrades())
+        .isEqualTo(nextOpen.metrics().dcaWinningTrades());
+    assertThat(sameClose.equity().dca()).isEqualTo(nextOpen.equity().dca());
+    assertThat(sameClose.equity().contributed()).isEqualTo(nextOpen.equity().contributed());
+    assertThat(sameClose.contributions()).isEqualTo(nextOpen.contributions());
+  }
+
+  @Test
+  void same_close_execution_is_deterministic() {
+    BacktestResult first = runAtClose(".B..S.", 1.0);
+    BacktestResult second = runAtClose(".B..S.", 1.0);
+
+    assertThat(first.trades()).isNotEmpty();
+    assertThat(second).isEqualTo(first);
+  }
 }

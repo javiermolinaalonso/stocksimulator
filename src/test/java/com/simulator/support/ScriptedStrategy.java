@@ -3,6 +3,7 @@ package com.simulator.support;
 import com.simulator.domain.model.Candle;
 import com.simulator.domain.strategy.IndicatorLine;
 import com.simulator.domain.strategy.Signal;
+import com.simulator.domain.strategy.SignalExecution;
 import com.simulator.domain.strategy.StrategyDescriptor;
 import com.simulator.domain.strategy.StrategyParameters;
 import com.simulator.domain.strategy.StrategySignals;
@@ -22,13 +23,23 @@ public final class ScriptedStrategy implements TradingStrategy {
 
   private final StrategyDescriptor descriptor;
   private final StrategySignals signals;
+  private final SignalExecution execution;
   private List<Candle> receivedCandles;
   private StrategyParameters receivedParameters;
 
   public ScriptedStrategy(
       StrategyDescriptor descriptor, List<Signal> signals, List<IndicatorLine> indicators) {
+    this(descriptor, signals, indicators, SignalExecution.NEXT_OPEN);
+  }
+
+  private ScriptedStrategy(
+      StrategyDescriptor descriptor,
+      List<Signal> signals,
+      List<IndicatorLine> indicators,
+      SignalExecution execution) {
     this.descriptor = descriptor;
     this.signals = new StrategySignals(signals, indicators);
+    this.execution = execution;
   }
 
   public ScriptedStrategy(List<Signal> signals, List<IndicatorLine> indicators) {
@@ -42,6 +53,10 @@ public final class ScriptedStrategy implements TradingStrategy {
   // Un carácter por vela: 'B' = BUY, 'S' = SELL y cualquier otro = NONE.
   public static ScriptedStrategy of(String script) {
     return new ScriptedStrategy(signals(script));
+  }
+
+  public static ScriptedStrategy atClose(String script) {
+    return new ScriptedStrategy(DESCRIPTOR, signals(script), List.of(), SignalExecution.SAME_CLOSE);
   }
 
   // Para catálogos con varias estrategias: cada una necesita su propio descriptor.
@@ -69,6 +84,11 @@ public final class ScriptedStrategy implements TradingStrategy {
   @Override
   public StrategyDescriptor descriptor() {
     return descriptor;
+  }
+
+  @Override
+  public SignalExecution execution() {
+    return execution;
   }
 
   @Override
