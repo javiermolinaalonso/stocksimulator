@@ -21,6 +21,12 @@ public record GeometricBrownianMotion(
     }
   }
 
+  // Inversa de la corrección de Itô de logReturn: E[r] = (μ − σ²/2) / 252.
+  public static double annualDrift(double meanDailyLogReturn, double annualVolatility) {
+    return DEFAULT_TRADING_DAYS_PER_YEAR * meanDailyLogReturn
+        + 0.5 * annualVolatility * annualVolatility;
+  }
+
   @Override
   public double logReturn(double dayFraction, RandomProvider random) {
     if (!(dayFraction > 0) || dayFraction > 1) {

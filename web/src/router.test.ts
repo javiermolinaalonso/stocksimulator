@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_VIEW,
+  forecastingHash,
+  forecastingRouteFromHash,
   hashFor,
   optionsHash,
   optionsRouteFromHash,
@@ -279,4 +281,124 @@ describe("reloadsOnHashChange with standalone pages", () => {
       expect(reloadsOnHashChange(true, hash)).toBe(true);
     },
   );
+});
+
+describe("forecastingRouteFromHash", () => {
+  const SESSION = "2026-03-02";
+
+  it.each(["#/forecasting", "#/forecasting/"])("reads %j as the page without a stock", (hash) => {
+    expect(forecastingRouteFromHash(hash)).toEqual({ id: null, pathIndex: 0, session: null });
+  });
+
+  it.each(["#/forecasting/abc", "#/forecasting/abc/"])(
+    "reads %j as the first path of the stock without session",
+    (hash) => {
+      expect(forecastingRouteFromHash(hash)).toEqual({ id: "abc", pathIndex: 0, session: null });
+    },
+  );
+
+  it.each(["#/forecasting/abc/3", "#/forecasting/abc/3/"])("reads the path index of %j", (hash) => {
+    expect(forecastingRouteFromHash(hash)).toEqual({ id: "abc", pathIndex: 3, session: null });
+  });
+
+  it.each([`#/forecasting/abc/3/${SESSION}`, `#/forecasting/abc/3/${SESSION}/`])(
+    "reads the cut session of %j",
+    (hash) => {
+      expect(forecastingRouteFromHash(hash)).toEqual({
+        id: "abc",
+        pathIndex: 3,
+        session: SESSION,
+      });
+    },
+  );
+
+  it.each(["x", "-1", "1.5"])(
+    "falls back to the first path for the invalid index %j and keeps the session",
+    (index) => {
+      expect(forecastingRouteFromHash(`#/forecasting/abc/${index}/${SESSION}`)).toEqual({
+        id: "abc",
+        pathIndex: 0,
+        session: SESSION,
+      });
+    },
+  );
+
+  it.each(["x", "2026-3-2", "20260302", "2026-03-02T00:00"])(
+    "ignores the invalid session %j",
+    (session) => {
+      expect(forecastingRouteFromHash(`#/forecasting/abc/3/${session}`)).toEqual({
+        id: "abc",
+        pathIndex: 3,
+        session: null,
+      });
+    },
+  );
+
+  it("decodes the stock id", () => {
+    expect(forecastingRouteFromHash("#/forecasting/a%20b")?.id).toBe("a b");
+  });
+
+  it.each([
+    "",
+    "#/acciones",
+    "#/FORECASTING",
+    "#/forecastings",
+    "#/opciones/abc",
+    "#/forecasting/%E0%A4%A",
+  ])("is not a forecasting route for %j", (hash) => {
+    expect(forecastingRouteFromHash(hash)).toBeNull();
+  });
+});
+
+describe("forecastingHash", () => {
+  it.each([
+    [null, 0, null, "#/forecasting"],
+    ["abc", 0, null, "#/forecasting/abc"],
+    ["abc", 2, null, "#/forecasting/abc/2"],
+    ["abc", 0, "2026-03-02", "#/forecasting/abc/0/2026-03-02"],
+    ["abc", 2, "2026-03-02", "#/forecasting/abc/2/2026-03-02"],
+  ] as const)("builds the link of %j, path %j, session %j", (id, pathIndex, session, hash) => {
+    expect(forecastingHash(id, pathIndex, session)).toBe(hash);
+  });
+
+  it("encodes the stock id", () => {
+    expect(forecastingHash("a b/c", 0, null)).toBe(`#/forecasting/${encodeURIComponent("a b/c")}`);
+  });
+
+  it.each([
+    [null, 0, null],
+    ["abc", 0, null],
+    ["abc", 7, null],
+    ["abc", 0, "2026-03-02"],
+    ["a b/c", 2, "2026-03-02"],
+  ] as const)("round-trips %j, %j, %j through the hash", (id, pathIndex, session) => {
+    const hash = forecastingHash(id, pathIndex, session);
+
+    const route = forecastingRouteFromHash(hash);
+
+    expect(route).toEqual({ id, pathIndex, session });
+    expect(route === null ? null : forecastingHash(route.id, route.pathIndex, route.session)).toBe(
+      hash,
+    );
+  });
+});
+
+describe("forecasting hash next to the existing routes", () => {
+  it("keeps the default view for a forecasting hash", () => {
+    expect(viewFromHash("#/forecasting/abc")).toBe(DEFAULT_VIEW);
+  });
+
+  it("is neither a statistics nor an options route", () => {
+    expect(statisticsRouteFromHash("#/forecasting/abc")).toBeNull();
+    expect(optionsRouteFromHash("#/forecasting/abc")).toBeNull();
+  });
+
+  it.each([
+    ["#/forecasting", true],
+    ["#/forecasting/abc", true],
+    ["#/forecasting/abc/3/2026-03-02", true],
+    ["#/forecastings", false],
+  ] as const)("reloads the app for %j only if it is a standalone route", (hash, reloads) => {
+    expect(reloadsOnHashChange(false, hash)).toBe(reloads);
+  });
 });

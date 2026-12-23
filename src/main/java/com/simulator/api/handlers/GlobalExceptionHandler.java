@@ -1,6 +1,7 @@
 package com.simulator.api.handlers;
 
 import com.simulator.domain.engine.UnknownPriceModelException;
+import com.simulator.domain.estimation.EstimationFailedException;
 import com.simulator.domain.event.InvalidScheduledEventException;
 import com.simulator.domain.market.MarketDataNotConfiguredException;
 import com.simulator.domain.market.MarketDataRateLimitedException;
@@ -9,6 +10,7 @@ import com.simulator.domain.market.TickerNotInPlanException;
 import com.simulator.domain.market.UnknownTickerException;
 import com.simulator.domain.option.InvalidOptionParametersException;
 import com.simulator.domain.strategy.InvalidStrategyParameterException;
+import com.simulator.service.exceptions.InvalidForecastRequestException;
 import com.simulator.service.exceptions.InvalidOptionChainRequestException;
 import com.simulator.service.exceptions.InvalidTickerImportException;
 import com.simulator.service.exceptions.ScenarioNotFoundException;
@@ -161,6 +163,23 @@ public class GlobalExceptionHandler {
     ProblemDetail problem =
         problem(HttpStatus.BAD_REQUEST, "Evento no válido", exception.getMessage());
     problem.setProperty("parameter", exception.field());
+    return problem;
+  }
+
+  @ExceptionHandler(InvalidForecastRequestException.class)
+  ProblemDetail handleInvalidForecastRequest(InvalidForecastRequestException exception) {
+    ProblemDetail problem =
+        problem(HttpStatus.BAD_REQUEST, "Predicción no disponible", exception.getMessage());
+    problem.setProperty("parameter", exception.parameter());
+    return problem;
+  }
+
+  @ExceptionHandler(EstimationFailedException.class)
+  ProblemDetail handleEstimationFailed(EstimationFailedException exception) {
+    ProblemDetail problem =
+        problem(
+            HttpStatus.UNPROCESSABLE_CONTENT, "La estimación no converge", exception.getMessage());
+    problem.setProperty("parameter", "model");
     return problem;
   }
 

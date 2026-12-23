@@ -1,6 +1,7 @@
 package com.simulator.domain.option;
 
 import com.simulator.domain.engine.RandomProvider;
+import com.simulator.domain.engine.SeedMixer;
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.UUID;
@@ -42,42 +43,25 @@ final class OptionActivity {
   }
 
   // La identidad es la del activo y el camino, no la del modelo que lo generó: un ticker real
-  // conserva su id al reimportarse. Cada parte se mezcla antes de sumar la siguiente por la misma
-  // razón que en contractSeed.
+  // conserva su id al reimportarse.
   static long scenarioSeed(UUID assetId, int pathIndex) {
     Objects.requireNonNull(assetId, "El id del activo");
-    long mixed = mix(assetId.getMostSignificantBits());
-    mixed = mix(mixed + assetId.getLeastSignificantBits());
-    return mix(mixed + pathIndex);
+    return SeedMixer.combine(
+        assetId.getMostSignificantBits(), assetId.getLeastSignificantBits(), pathIndex);
   }
 
-  // La semilla se mezcla antes de sumar la sesión: sumando directamente, (semilla + 1, sesión) y
-  // (semilla, sesión + 1) darían la misma clave.
   static long contractSeed(
       long scenarioSeed, LocalDate session, LocalDate expiry, OptionType type) {
     Objects.requireNonNull(session, "La sesión");
     Objects.requireNonNull(expiry, "El vencimiento");
     Objects.requireNonNull(type, "El tipo de opción");
-    long mixed = mix(scenarioSeed);
-    mixed = mix(mixed + session.toEpochDay());
-    mixed = mix(mixed + expiry.toEpochDay());
-    return mix(mixed + type.ordinal());
+    return SeedMixer.combine(
+        scenarioSeed, session.toEpochDay(), expiry.toEpochDay(), type.ordinal());
   }
 
   // La corrección -η²/2 deja el ruido lognormal con media 1 (E[exp(ηg)] = exp(η²/2)).
   private double noise(double gaussian) {
     double volatility = parameters.noiseVolatility();
     return Math.exp(volatility * gaussian - volatility * volatility / 2);
-  }
-
-  // Finalizador de SplitMix64.
-  private static long mix(long value) {
-    long z = value;
-    z ^= z >>> 30;
-    z *= 0xbf58476d1ce4e5b9L;
-    z ^= z >>> 27;
-    z *= 0x94d049bb133111ebL;
-    z ^= z >>> 31;
-    return z;
   }
 }

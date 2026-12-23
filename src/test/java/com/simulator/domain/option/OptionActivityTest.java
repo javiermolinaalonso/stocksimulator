@@ -184,6 +184,13 @@ class OptionActivityTest {
   }
 
   @Test
+  void seeds_are_pinned() {
+    assertThat(OptionActivity.scenarioSeed(new UUID(7, 11), 1)).isEqualTo(-3426144518221450597L);
+    assertThat(OptionActivity.contractSeed(SEED, SESSION, EXPIRY, OptionType.CALL))
+        .isEqualTo(7448954529328467335L);
+  }
+
+  @Test
   void scenario_seed_is_a_pure_function_of_asset_and_path() {
     UUID asset = new UUID(7, 11);
     long base = OptionActivity.scenarioSeed(asset, 0);

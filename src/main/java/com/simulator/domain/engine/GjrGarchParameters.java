@@ -34,6 +34,10 @@ public record GjrGarchParameters(
     return persistence(alpha, beta, gamma);
   }
 
+  public double dailyDrift() {
+    return annualDrift / GeometricBrownianMotion.DEFAULT_TRADING_DAYS_PER_YEAR;
+  }
+
   public double dailyLongRunVariance() {
     return longRunVolatility
         * longRunVolatility
@@ -42,6 +46,11 @@ public record GjrGarchParameters(
 
   public double omega() {
     return dailyLongRunVariance() * (1 - persistence());
+  }
+
+  public double nextVariance(double variance, double shock) {
+    double reaction = alpha + (shock < 0 ? gamma : 0);
+    return omega() + reaction * shock * shock + beta * variance;
   }
 
   // γ pesa la mitad porque el choque es negativo solo la mitad de las veces (z simétrica).

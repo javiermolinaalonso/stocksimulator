@@ -11,11 +11,17 @@ public final class GjrGarchProcess implements PriceProcess {
     this(parameters, new ConditionalVariance(parameters.dailyLongRunVariance()));
   }
 
+  public static GjrGarchProcess startingAt(GjrGarchParameters parameters, double dailyVariance) {
+    if (!Double.isFinite(dailyVariance) || dailyVariance <= 0) {
+      throw new IllegalArgumentException("dailyVariance must be positive and finite");
+    }
+    return new GjrGarchProcess(parameters, new ConditionalVariance(dailyVariance));
+  }
+
   private GjrGarchProcess(GjrGarchParameters parameters, ConditionalVariance state) {
     this.parameters = parameters;
     this.innovation = new StudentTInnovation(parameters.degreesOfFreedom());
-    this.dailyDrift =
-        parameters.annualDrift() / GeometricBrownianMotion.DEFAULT_TRADING_DAYS_PER_YEAR;
+    this.dailyDrift = parameters.dailyDrift();
     this.state = state;
   }
 
@@ -51,15 +57,10 @@ public final class GjrGarchProcess implements PriceProcess {
     return Math.sqrt(state.variance);
   }
 
-  // El choque total del día (gap + intradía) es el ε_t de la recursión GJR; γ solo actúa si es < 0.
+  // El choque total del día (gap + intradía) es el ε_t de la recursión GJR.
   @Override
   public void endSession() {
-    double sessionShock = state.sessionShock;
-    double reaction = parameters.alpha() + (sessionShock < 0 ? parameters.gamma() : 0);
-    state.variance =
-        parameters.omega()
-            + reaction * sessionShock * sessionShock
-            + parameters.beta() * state.variance;
+    state.variance = parameters.nextVariance(state.variance, state.sessionShock);
     state.sessionShock = 0;
   }
 

@@ -38,8 +38,12 @@ class GjrGarchProcessTest {
     return new FixedRandom(0.25, 0);
   }
 
+  private static GjrGarchParameters parameters(double gamma) {
+    return new GjrGarchParameters(DRIFT, 0.25, ALPHA, BETA, gamma, NU);
+  }
+
   private static GjrGarchProcess process(double gamma) {
-    return new GjrGarchProcess(new GjrGarchParameters(DRIFT, 0.25, ALPHA, BETA, gamma, NU));
+    return new GjrGarchProcess(parameters(gamma));
   }
 
   private static double variance(GjrGarchProcess process) {
@@ -172,6 +176,53 @@ class GjrGarchProcessTest {
   void starts_at_the_long_run_variance() {
     assertThat(process(GAMMA).dailyLogVolatility())
         .isCloseTo(0.25 / Math.sqrt(DAYS), within(1e-15));
+  }
+
+  @Test
+  void starts_at_the_given_daily_variance() {
+    GjrGarchProcess process = GjrGarchProcess.startingAt(parameters(GAMMA), 4e-4);
+
+    assertThat(process.dailyLogVolatility()).isCloseTo(0.02, within(1e-15));
+  }
+
+  @Test
+  void starting_at_the_long_run_variance_repeats_the_default_path() {
+    GjrGarchParameters parameters = parameters(GAMMA);
+
+    assertSamePath(
+        GjrGarchProcess.startingAt(parameters, parameters.dailyLongRunVariance()), process(GAMMA));
+  }
+
+  @Test
+  void given_variance_reverts_with_the_persistence() {
+    GjrGarchProcess process = GjrGarchProcess.startingAt(parameters(GAMMA), 4e-4);
+
+    process.endSession();
+
+    double expected = OMEGA + BETA * 4e-4;
+    assertThat(variance(process)).isCloseTo(expected, within(expected * 1e-12));
+  }
+
+  @Test
+  void processes_started_apart_do_not_share_state() {
+    GjrGarchParameters parameters = parameters(GAMMA);
+    GjrGarchProcess advanced = GjrGarchProcess.startingAt(parameters, 4e-4);
+    GjrGarchProcess untouched = GjrGarchProcess.startingAt(parameters, 4e-4);
+    double initial = untouched.dailyLogVolatility();
+
+    session(advanced, negative());
+
+    assertThat(advanced.dailyLogVolatility()).isNotEqualTo(initial);
+    assertThat(untouched.dailyLogVolatility()).isEqualTo(initial);
+  }
+
+  @ParameterizedTest
+  @ValueSource(doubles = {0, -1e-4, Double.NaN, Double.POSITIVE_INFINITY})
+  void rejects_an_invalid_starting_variance(double dailyVariance) {
+    GjrGarchParameters parameters = parameters(GAMMA);
+
+    assertThatThrownBy(() -> GjrGarchProcess.startingAt(parameters, dailyVariance))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test

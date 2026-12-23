@@ -3,6 +3,7 @@ package com.simulator.api.handlers;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.simulator.domain.engine.UnknownPriceModelException;
+import com.simulator.domain.estimation.EstimationFailedException;
 import com.simulator.domain.event.InvalidScheduledEventException;
 import com.simulator.domain.market.MarketDataNotConfiguredException;
 import com.simulator.domain.market.MarketDataRateLimitedException;
@@ -11,6 +12,7 @@ import com.simulator.domain.market.TickerNotInPlanException;
 import com.simulator.domain.market.UnknownTickerException;
 import com.simulator.domain.option.InvalidOptionParametersException;
 import com.simulator.domain.strategy.InvalidStrategyParameterException;
+import com.simulator.service.exceptions.InvalidForecastRequestException;
 import com.simulator.service.exceptions.InvalidOptionChainRequestException;
 import com.simulator.service.exceptions.InvalidTickerImportException;
 import com.simulator.service.exceptions.ScenarioNotFoundException;
@@ -223,6 +225,30 @@ class GlobalExceptionHandlerTest {
     assertThat(problem.getTitle()).isEqualTo("Evento no válido");
     assertThat(problem.getDetail()).isEqualTo("El salto esperado no es válido");
     assertThat(problem.getProperties()).containsEntry("parameter", "expectedMove");
+  }
+
+  @Test
+  void maps_invalid_forecast_request_to_400_with_parameter() {
+    ProblemDetail problem =
+        handler.handleInvalidForecastRequest(
+            new InvalidForecastRequestException("horizon", "El horizonte no es válido"));
+
+    assertThat(problem.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+    assertThat(problem.getTitle()).isEqualTo("Predicción no disponible");
+    assertThat(problem.getDetail()).isEqualTo("El horizonte no es válido");
+    assertThat(problem.getProperties()).containsEntry("parameter", "horizon");
+  }
+
+  @Test
+  void maps_failed_estimation_to_422_on_the_model_parameter() {
+    EstimationFailedException exception = new EstimationFailedException();
+
+    ProblemDetail problem = handler.handleEstimationFailed(exception);
+
+    assertThat(problem.getStatus()).isEqualTo(422);
+    assertThat(problem.getTitle()).isEqualTo("La estimación no converge");
+    assertThat(problem.getDetail()).isEqualTo(exception.getMessage());
+    assertThat(problem.getProperties()).containsEntry("parameter", "model");
   }
 
   static Stream<Named<Function<GlobalExceptionHandler, ProblemDetail>>> marketErrorsWithReason() {

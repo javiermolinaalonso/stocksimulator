@@ -592,6 +592,79 @@
         }
       }
     },
+    "/api/v1/simulations/{simulationId}/paths/{pathIndex}/forecast": {
+      "get": {
+        "tags": ["Forecasting"],
+        "summary": "Price and volatility fan of the sessions after a session of a simulated or imported stock, estimated from its candles up to that session; computed on demand, not stored",
+        "operationId": "getForecast",
+        "parameters": [
+          {
+            "name": "simulationId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "pathIndex",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer", "format": "int32" }
+          },
+          {
+            "name": "session",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "default": "gbm" }
+          },
+          {
+            "name": "horizon",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Forecast from the session",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ForecastDto" }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a session of the path, not enough history for the model, unknown model, or a horizon outside 1 to 60",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          },
+          "404": {
+            "description": "Simulation or scenario not found",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          },
+          "422": {
+            "description": "The model estimation does not converge",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/simulations/{id}": {
       "get": {
         "tags": ["Simulations"],
@@ -1510,6 +1583,52 @@
           "strike": { "type": "number", "format": "double" },
           "call": { "$ref": "#/components/schemas/OptionContractDto" },
           "put": { "$ref": "#/components/schemas/OptionContractDto" }
+        }
+      },
+      "ForecastDto": {
+        "type": "object",
+        "properties": {
+          "simulationId": { "type": "string", "format": "uuid" },
+          "ticker": { "type": "string" },
+          "pathIndex": { "type": "integer", "format": "int32" },
+          "session": { "type": "string", "format": "date" },
+          "lastClose": { "type": "number", "format": "double" },
+          "model": { "type": "string" },
+          "horizon": { "type": "integer", "format": "int32" },
+          "parameters": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ForecastParameterDto" }
+          },
+          "steps": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ForecastStepDto" }
+          }
+        }
+      },
+      "ForecastParameterDto": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "unit": { "type": "string", "enum": ["FRACTION", "NUMBER"] },
+          "value": { "type": "number", "format": "double" }
+        }
+      },
+      "ForecastStepDto": {
+        "type": "object",
+        "properties": {
+          "date": { "type": "string", "format": "date" },
+          "price": { "$ref": "#/components/schemas/PercentileBandDto" },
+          "volatility": { "$ref": "#/components/schemas/PercentileBandDto" }
+        }
+      },
+      "PercentileBandDto": {
+        "type": "object",
+        "properties": {
+          "p5": { "type": "number", "format": "double" },
+          "p25": { "type": "number", "format": "double" },
+          "p50": { "type": "number", "format": "double" },
+          "p75": { "type": "number", "format": "double" },
+          "p95": { "type": "number", "format": "double" }
         }
       },
       "ScheduledEventCalendarDto": {
