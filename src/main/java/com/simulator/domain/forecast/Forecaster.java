@@ -75,11 +75,7 @@ public final class Forecaster {
   private static GeometricBrownianMotion brownian(List<Candle> history) {
     double volatility = RealizedStatistics.annualizedVolatility(history).orElseThrow();
     double meanLogReturn = Moments.of(LogReturns.of(history)).mean();
-    // GeometricBrownianMotion resta σ²/2 (Itô): se suma aquí para que la media de los
-    // log-rendimientos proyectados sea la observada.
-    double drift =
-        GeometricBrownianMotion.DEFAULT_TRADING_DAYS_PER_YEAR * meanLogReturn
-            + 0.5 * volatility * volatility;
+    double drift = GeometricBrownianMotion.annualDrift(meanLogReturn, volatility);
     return new GeometricBrownianMotion(drift, volatility);
   }
 }

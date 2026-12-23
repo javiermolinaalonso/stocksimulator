@@ -80,11 +80,10 @@ public final class GjrGarchEstimator {
     private static final double STARTING_DEGREES_OF_FREEDOM = 8;
 
     static SearchSpace of(Moments daily) {
-      double tradingDays = GeometricBrownianMotion.DEFAULT_TRADING_DAYS_PER_YEAR;
-      double annualVariance = tradingDays * daily.sampleVariance();
-      // E[r] = μ/252 − E[σ²]/2: la media de log-rendimientos necesita la corrección de Itô.
+      double volatility =
+          Math.sqrt(GeometricBrownianMotion.DEFAULT_TRADING_DAYS_PER_YEAR * daily.sampleVariance());
       return new SearchSpace(
-          tradingDays * daily.mean() + 0.5 * annualVariance, Math.sqrt(annualVariance));
+          GeometricBrownianMotion.annualDrift(daily.mean(), volatility), volatility);
     }
 
     double[] start(double persistence) {

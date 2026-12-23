@@ -34,6 +34,10 @@ public record GjrGarchParameters(
     return persistence(alpha, beta, gamma);
   }
 
+  public double dailyDrift() {
+    return annualDrift / GeometricBrownianMotion.DEFAULT_TRADING_DAYS_PER_YEAR;
+  }
+
   public double dailyLongRunVariance() {
     return longRunVolatility
         * longRunVolatility

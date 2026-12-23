@@ -1,6 +1,5 @@
 package com.simulator.domain.estimation;
 
-import com.simulator.domain.engine.GeometricBrownianMotion;
 import com.simulator.domain.engine.GjrGarchParameters;
 
 public record GjrGarchFilter(double logLikelihood, double nextDailyVariance) {
@@ -9,8 +8,7 @@ public record GjrGarchFilter(double logLikelihood, double nextDailyVariance) {
     if (returns.length == 0) {
       throw new IllegalArgumentException("returns must not be empty");
     }
-    double dailyDrift =
-        parameters.annualDrift() / GeometricBrownianMotion.DEFAULT_TRADING_DAYS_PER_YEAR;
+    double dailyDrift = parameters.dailyDrift();
     double degreesOfFreedom = parameters.degreesOfFreedom();
     // Densidad de la t reescalada a varianza 1 (la de StudentTInnovation): de ahí nu - 2.
     double scale = degreesOfFreedom - 2;

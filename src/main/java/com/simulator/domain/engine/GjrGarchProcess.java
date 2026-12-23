@@ -21,8 +21,7 @@ public final class GjrGarchProcess implements PriceProcess {
   private GjrGarchProcess(GjrGarchParameters parameters, ConditionalVariance state) {
     this.parameters = parameters;
     this.innovation = new StudentTInnovation(parameters.degreesOfFreedom());
-    this.dailyDrift =
-        parameters.annualDrift() / GeometricBrownianMotion.DEFAULT_TRADING_DAYS_PER_YEAR;
+    this.dailyDrift = parameters.dailyDrift();
     this.state = state;
   }
 
