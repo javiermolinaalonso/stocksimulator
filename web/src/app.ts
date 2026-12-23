@@ -39,7 +39,14 @@ import { createStrategySimulationView } from "./components/strategy-simulation-v
 import { DESIGNS, loadDesign, saveDesign, type DesignId } from "./designs";
 import { query } from "./dom";
 import { formatDate, formatPercent, formatPrice, formatVolatility, trendClass } from "./format";
-import { hashFor, optionsHash, statisticsHash, viewFromHash, type ViewId } from "./router";
+import {
+  forecastingHash,
+  hashFor,
+  optionsHash,
+  statisticsHash,
+  viewFromHash,
+  type ViewId,
+} from "./router";
 import { candlesAt, seriesStats } from "./series";
 
 const NO_OVERLAY: ChartOverlay = { lines: [], markers: [] };
@@ -57,6 +64,7 @@ export function mountApp(root: HTMLElement): void {
           <a class="view-tab" data-view="acciones" href="${hashFor("acciones")}">Acciones</a>
           <a class="view-tab" data-view="estrategias" href="${hashFor("estrategias")}">Estrategias</a>
           <a class="view-tab" data-view="reales" href="${hashFor("reales")}">Reales</a>
+          <a class="view-tab" href="${forecastingHash(null, 0, null)}">Forecasting</a>
         </nav>
         <nav class="design-switcher" data-role="designs" aria-label="Elegir diseño"></nav>
       </header>
@@ -181,10 +189,22 @@ export function mountApp(root: HTMLElement): void {
     }
     window.open(optionsHash(currentDetail.id, null, null), "_blank", "noopener");
   });
+  const forecastingButton = document.createElement("button");
+  forecastingButton.type = "button";
+  forecastingButton.className = "strategy-button";
+  forecastingButton.textContent = "Ver forecasting";
+  forecastingButton.disabled = true;
+  forecastingButton.addEventListener("click", () => {
+    if (currentDetail === null) {
+      return;
+    }
+    window.open(forecastingHash(currentDetail.id, activePath, null), "_blank", "noopener");
+  });
   query<HTMLElement>(chartPanel.element, ".chart-controls").prepend(
     strategyButton,
     statisticsButton,
     optionsButton,
+    forecastingButton,
   );
   document.body.append(strategyDialog.element);
 
@@ -418,6 +438,7 @@ export function mountApp(root: HTMLElement): void {
     strategyButton.disabled = currentDetail === null;
     statisticsButton.disabled = currentDetail === null;
     optionsButton.disabled = currentDetail === null;
+    forecastingButton.disabled = currentDetail === null;
     renderHero(currentDetail, activePath);
     chartPanel.render(currentDetail, activePath);
     renderEventMarks();
