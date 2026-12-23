@@ -63,6 +63,10 @@ export type OptionStrike = DeepRequired<Schemas["OptionStrikeDto"]>;
 export type OptionContract = DeepRequired<Schemas["OptionContractDto"]>;
 export type OptionTenor = OptionExpiry["tenor"];
 
+export type Forecast = DeepRequired<Schemas["ForecastDto"]>;
+export type ForecastStep = DeepRequired<Schemas["ForecastStepDto"]>;
+export type ForecastParameter = DeepRequired<Schemas["ForecastParameterDto"]>;
+
 export type ScheduledEvent = DeepRequired<Schemas["ScheduledEventDto"]>;
 export type ScheduledEventCalendar = DeepRequired<Schemas["ScheduledEventCalendarDto"]>;
 export type ScheduledEventRequest = Schemas["ScheduledEventRequestDto"];
@@ -177,6 +181,18 @@ export function getOptionChain(
 ): Promise<OptionChain> {
   const base = `/api/v1/simulations/${encodeURIComponent(id)}/paths/${pathIndex}/option-chain`;
   return request<OptionChain>(`${base}?session=${encodeURIComponent(session)}`);
+}
+
+export function getForecast(
+  id: string,
+  pathIndex: number,
+  session: string,
+  model: string,
+  horizon: number,
+): Promise<Forecast> {
+  const base = `/api/v1/simulations/${encodeURIComponent(id)}/paths/${pathIndex}/forecast`;
+  const params = new URLSearchParams({ session, model, horizon: String(horizon) });
+  return request<Forecast>(`${base}?${params.toString()}`);
 }
 
 function eventsPath(simulationId: string): string {
