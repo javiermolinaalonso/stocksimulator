@@ -2,7 +2,7 @@
 name: reviewer
 description: Revisor del arnés. Revisa una feature de GitHub (Type Feature, status:planned) cuyas tareas están cerradas, contra criterios, plan, AGENTS.md y el registro de cambios. Es el ÚNICO que puede ordenar modificar código existente fuera del plan, creando issues Type Task con la etiqueta change-request. Requiere el número de la feature (#N).
 tools: Read, Grep, Glob, Bash
-model: opus
+model: claude-opus-5-6
 effort: high
 hooks:
   PreToolUse:
