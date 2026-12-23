@@ -44,6 +44,11 @@ public record GjrGarchParameters(
     return dailyLongRunVariance() * (1 - persistence());
   }
 
+  public double nextVariance(double variance, double shock) {
+    double reaction = alpha + (shock < 0 ? gamma : 0);
+    return omega() + reaction * shock * shock + beta * variance;
+  }
+
   // γ pesa la mitad porque el choque es negativo solo la mitad de las veces (z simétrica).
   private static double persistence(double alpha, double beta, double gamma) {
     return alpha + beta + gamma / 2;
