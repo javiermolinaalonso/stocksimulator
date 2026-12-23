@@ -7,6 +7,7 @@ import com.simulator.domain.strategy.TradingStrategy;
 import com.simulator.domain.strategy.buythedip.BuyTheDipStrategy;
 import com.simulator.domain.strategy.donchian.DonchianBreakoutStrategy;
 import com.simulator.domain.strategy.movingaverage.MovingAverageCrossoverStrategy;
+import com.simulator.domain.strategy.weekday.WeekdayStrategy;
 import com.simulator.service.BacktestService;
 import com.simulator.service.SimulationService;
 import com.simulator.service.StrategyCatalog;
@@ -49,6 +50,11 @@ public class StrategyWiring {
   @Bean
   BuyTheDipStrategy buyTheDipStrategy(HighestCloseCalculator calculator) {
     return new BuyTheDipStrategy(calculator);
+  }
+
+  @Bean
+  WeekdayStrategy weekdayStrategy() {
+    return new WeekdayStrategy();
   }
 
   @Bean
