@@ -10,8 +10,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -64,11 +67,12 @@ class BacktestControllerTest {
 
   @Autowired private MockMvc mockMvc;
 
+  private String simulation;
   private String simulationId;
 
   @BeforeEach
   void createSimulation() throws Exception {
-    String body =
+    simulation =
         mockMvc
             .perform(
                 post("/api/v1/simulations")
@@ -78,7 +82,7 @@ class BacktestControllerTest {
             .andReturn()
             .getResponse()
             .getContentAsString();
-    simulationId = JsonPath.read(body, "$.id");
+    simulationId = JsonPath.read(simulation, "$.id");
   }
 
   private ResultActions backtest(Object pathIndex, String request) throws Exception {
@@ -521,7 +525,7 @@ class BacktestControllerTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"donchian-breakout", "buy-the-dip"})
+  @ValueSource(strings = {"donchian-breakout", "buy-the-dip", "weekday"})
   void same_strategy_request_returns_identical_body(String strategyId) throws Exception {
     String request = forStrategy(strategyId, "{}");
 
@@ -583,6 +587,91 @@ class BacktestControllerTest {
   void rejects_invalid_buy_the_dip_parameter(String parameter, String value, String detail)
       throws Exception {
     backtest(forStrategy("buy-the-dip", "{\"" + parameter + "\":\"" + value + "\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value(INVALID_PARAMETERS))
+        .andExpect(jsonPath("$.parameter").value(parameter))
+        .andExpect(jsonPath("$.detail").value(detail));
+  }
+
+  private List<Map<String, Object>> weekdayTrades(String parameters) throws Exception {
+    String body = bodyOf(backtest(forStrategy("weekday", parameters)).andExpect(status().isOk()));
+    return JsonPath.read(body, "$.trades");
+  }
+
+  private static DayOfWeek dayOf(Map<String, Object> trade, String field) {
+    return LocalDate.parse((String) trade.get(field)).getDayOfWeek();
+  }
+
+  // Las 60 velas van del lunes 2026-01-05 al viernes 2026-03-27: startDate no genera vela.
+  @ParameterizedTest(name = "{0}")
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "{}                                      | MONDAY | FRIDAY | 12 | 2026-01-05 "
+            + "| 2026-01-09 | 2026-03-23 | 2026-03-27",
+        "{\"buyDay\":\"Viernes\",\"sellDay\":\"Lunes\"} | FRIDAY | MONDAY | 11 | 2026-01-09 "
+            + "| 2026-01-12 | 2026-03-20 | 2026-03-23"
+      })
+  void weekday_trades_every_week_between_the_chosen_days(
+      String parameters,
+      DayOfWeek buyDay,
+      DayOfWeek sellDay,
+      int tradeCount,
+      String firstEntry,
+      String firstExit,
+      String lastEntry,
+      String lastExit)
+      throws Exception {
+    List<Map<String, Object>> trades = weekdayTrades(parameters);
+
+    assertThat(trades)
+        .hasSize(tradeCount)
+        .allSatisfy(trade -> {
+          assertThat(dayOf(trade, "entryDate")).isEqualTo(buyDay);
+          assertThat(dayOf(trade, "exitDate")).isEqualTo(sellDay);
+          assertThat(trade).containsEntry("closedAtEnd", false);
+        });
+    assertThat(trades.getFirst())
+        .containsEntry("entryDate", firstEntry)
+        .containsEntry("exitDate", firstExit);
+    assertThat(trades.getLast())
+        .containsEntry("entryDate", lastEntry)
+        .containsEntry("exitDate", lastExit);
+  }
+
+  @Test
+  void weekday_has_no_indicators() throws Exception {
+    backtest(forStrategy("weekday", "{}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.strategyId").value("weekday"))
+        .andExpect(jsonPath("$.indicators").isEmpty());
+  }
+
+  @Test
+  void weekday_trades_at_the_session_close() throws Exception {
+    List<Map<String, Object>> candles = JsonPath.read(simulation, "$.paths[0].candles");
+    Map<Object, Object> closes =
+        candles.stream().collect(Collectors.toMap(c -> c.get("date"), c -> c.get("close")));
+
+    assertThat(weekdayTrades("{}"))
+        .isNotEmpty()
+        .allSatisfy(trade -> {
+          assertThat(trade.get("entryPrice")).isEqualTo(closes.get(trade.get("entryDate")));
+          assertThat(trade.get("exitPrice")).isEqualTo(closes.get(trade.get("exitDate")));
+        });
+  }
+
+  @ParameterizedTest(name = "{0}={1}")
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "sellDay | Lunes   | El día de venta debe ser distinto del de compra",
+        "buyDay  | Domingo | Valor no permitido. Opciones: Lunes, Martes, Miércoles, Jueves, Viernes"
+      })
+  void rejects_invalid_weekday_parameter(String parameter, String value, String detail)
+      throws Exception {
+    backtest(forStrategy("weekday", "{\"" + parameter + "\":\"" + value + "\"}"))
         .andExpect(status().isBadRequest())
         .andExpect(content().contentTypeCompatibleWith(APPLICATION_PROBLEM_JSON))
         .andExpect(jsonPath("$.title").value(INVALID_PARAMETERS))

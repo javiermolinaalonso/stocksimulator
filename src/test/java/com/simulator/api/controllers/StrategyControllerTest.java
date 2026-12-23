@@ -125,7 +125,7 @@ class StrategyControllerTest {
     mockMvc
         .perform(get("/api/v1/strategies"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.length()").value(3))
+        .andExpect(jsonPath("$.length()").value(4))
         .andExpect(jsonPath("$[0].id").value("ma-crossover"))
         .andExpect(jsonPath("$[1].id").value("donchian-breakout"))
         .andExpect(jsonPath("$[1].name").value("Ruptura de canal Donchian"))
@@ -187,5 +187,35 @@ class StrategyControllerTest {
         .andExpect(jsonPath(parameter + ".min").value(min))
         .andExpect(jsonPath(parameter + ".max").value(max))
         .andExpect(jsonPath(parameter + ".options").isEmpty());
+  }
+
+  @Test
+  void lists_weekday_after_buy_the_dip() throws Exception {
+    mockMvc
+        .perform(get("/api/v1/strategies"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[2].id").value("buy-the-dip"))
+        .andExpect(jsonPath("$[3].id").value("weekday"))
+        .andExpect(jsonPath("$[3].name").value("Día de la semana"))
+        .andExpect(jsonPath("$[3].parameters.length()").value(2));
+  }
+
+  @ParameterizedTest(name = "{1}")
+  @CsvSource({"0, buyDay, Día de compra, Lunes", "1, sellDay, Día de venta, Viernes"})
+  void exposes_weekday_parameters(int index, String name, String label, String defaultValue)
+      throws Exception {
+    String parameter = "$[3].parameters[" + index + "]";
+    mockMvc
+        .perform(get("/api/v1/strategies"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(parameter + ".name").value(name))
+        .andExpect(jsonPath(parameter + ".label").value(label))
+        .andExpect(jsonPath(parameter + ".type").value("CHOICE"))
+        .andExpect(jsonPath(parameter + ".defaultValue").value(defaultValue))
+        .andExpect(jsonPath(parameter + ".min").value(Matchers.nullValue()))
+        .andExpect(jsonPath(parameter + ".max").value(Matchers.nullValue()))
+        .andExpect(
+            jsonPath(parameter + ".options")
+                .value(Matchers.contains("Lunes", "Martes", "Miércoles", "Jueves", "Viernes")));
   }
 }
