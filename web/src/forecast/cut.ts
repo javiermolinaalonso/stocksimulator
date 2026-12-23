@@ -56,6 +56,12 @@ export function historyUpTo(candles: readonly Candle[], cut: string): Candle[] {
   return candles.slice(0, candles.findIndex((c) => c.date === cut) + 1);
 }
 
+export function historyShown(candles: readonly Candle[], requested: string | null): Candle[] {
+  return requested !== null && candles.some((c) => c.date === requested)
+    ? historyUpTo(candles, requested)
+    : [...candles];
+}
+
 export function parseHorizon(text: string): number | null {
   const horizon = Number(text);
   return /^\d+$/.test(text) && horizon >= MIN_HORIZON && horizon <= MAX_HORIZON ? horizon : null;

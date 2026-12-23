@@ -9,6 +9,7 @@ import {
   FORECAST_MODELS,
   allowedCuts,
   cutLimits,
+  historyShown,
   historyUpTo,
   insufficientHistoryMessage,
   moveCut,
@@ -319,7 +320,7 @@ export function mountForecastingPage(root: HTMLElement, route: ForecastingRoute)
     if (cut === null) {
       setBusy(false, "");
       history.replaceState(null, "", forecastingHash(id, pathIndex, session));
-      renderCharts(series, null);
+      renderCharts(historyShown(series, session), null);
       const text =
         series.length === 0 ? NO_SESSIONS : insufficientHistoryMessage(model.id, series.length);
       status.replaceChildren(message(text, "error"));
