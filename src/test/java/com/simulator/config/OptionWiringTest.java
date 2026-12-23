@@ -246,9 +246,9 @@ class OptionWiringTest {
   }
 
   @Test
-  void binds_the_standard_surface_profile() {
+  void binds_the_calibrated_surface_profile() {
     assertThat(context.getBean(OptionSurfaceProperties.class).profile())
-        .isEqualTo(EquitySurfaceProfile.standard());
+        .isEqualTo(CalibratedSurfaceTest.CALIBRATED_PROFILE);
   }
 
   @Test
