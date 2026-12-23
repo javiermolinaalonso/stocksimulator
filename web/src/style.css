@@ -2456,3 +2456,113 @@ th[aria-sort="descending"] .sort-button {
 .options-page .opt-events-error {
   border: 1px solid var(--down);
 }
+
+/* ---------- Forecasting page ---------- */
+
+.forecast-page line.forecast-up {
+  stroke: var(--chart-up);
+}
+
+.forecast-page line.forecast-down {
+  stroke: var(--chart-down);
+}
+
+.forecast-page rect.forecast-up {
+  fill: var(--chart-up);
+}
+
+.forecast-page rect.forecast-down {
+  fill: var(--chart-down);
+}
+
+.forecast-page .forecast-band-outer,
+.forecast-page .forecast-band-inner {
+  fill: var(--chart-volatility);
+  /* El trazo mantiene visible una banda sin altura (volatilidad constante). */
+  stroke: var(--chart-volatility);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.forecast-page .forecast-band-outer {
+  fill-opacity: 0.16;
+  stroke-opacity: 0.45;
+}
+
+.forecast-page .forecast-band-inner {
+  fill-opacity: 0.3;
+  stroke-opacity: 0.7;
+}
+
+.forecast-page .forecast-median,
+.forecast-page .forecast-realized {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.forecast-page .forecast-median {
+  stroke: var(--chart-volatility);
+}
+
+.forecast-page .forecast-realized {
+  stroke: var(--chart-reference);
+}
+
+.forecast-page .forecast-median.forecast-dot {
+  fill: var(--chart-volatility);
+}
+
+.forecast-page .forecast-realized.forecast-dot {
+  fill: var(--chart-reference);
+}
+
+.forecast-page .forecast-cut {
+  stroke: var(--chart-text);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+.forecast-page .forecast-session {
+  fill: transparent;
+}
+
+.forecast-page .forecast-session:hover {
+  fill: var(--chart-grid);
+}
+
+.forecast-page .swatch-median {
+  height: 0;
+  border-top: 2px solid var(--chart-volatility);
+}
+
+.forecast-page .swatch-realized {
+  height: 0;
+  border-top: 2px solid var(--chart-reference);
+}
+
+.forecast-page .swatch-cut {
+  height: 0;
+  border-top: 2px dashed var(--chart-text);
+}
+
+.forecast-page .swatch-inner,
+.forecast-page .swatch-outer {
+  box-sizing: border-box;
+  border: 1px solid var(--chart-volatility);
+}
+
+.forecast-page .swatch-inner {
+  background: color-mix(in srgb, var(--chart-volatility) 45%, transparent);
+}
+
+.forecast-page .swatch-outer {
+  background: color-mix(in srgb, var(--chart-volatility) 16%, transparent);
+}
+
+/* El SVG se encoge con la pantalla: la fuente crece para seguir siendo legible. */
+@media (max-width: 860px) {
+  .forecast-page .forecast-chart .stat-chart-text {
+    font-size: 20px;
+  }
+}
