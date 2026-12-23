@@ -5,6 +5,7 @@ import {
   FORECAST_MODELS,
   allowedCuts,
   cutLimits,
+  historyShown,
   historyUpTo,
   insufficientHistoryMessage,
   moveCut,
@@ -128,6 +129,22 @@ describe("historyUpTo", () => {
     historyUpTo(input, session(2));
 
     expect(input).toEqual(candles);
+  });
+});
+
+describe("historyShown", () => {
+  const candles = candlesFor(isoDates(5));
+
+  it("keeps_only_the_history_up_to_the_requested_session", () => {
+    expect(historyShown(candles, session(3))).toEqual(candles.slice(0, 3));
+  });
+
+  it("shows_everything_when_no_session_was_requested", () => {
+    expect(historyShown(candles, null)).toEqual(candles);
+  });
+
+  it("shows_everything_when_the_request_is_not_a_session", () => {
+    expect(historyShown(candles, "2030-01-01")).toEqual(candles);
   });
 });
 
