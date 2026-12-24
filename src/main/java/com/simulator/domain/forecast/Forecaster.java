@@ -37,6 +37,37 @@ public final class Forecaster {
 
   /** La historia termina en el corte: su última vela es el último dato que se conoce. */
   public Forecast forecast(UUID assetId, List<Candle> history, ForecastMethod method, int horizon) {
+    Projection projection = prepare(assetId, history, method, horizon);
+    Candle cut = projection.cut();
+    List<ForecastStep> steps =
+        ForecastFan.project(
+            cut.close(),
+            projection.sessions(),
+            PATHS,
+            projection.seed(),
+            randomFactory,
+            projection.fit()::startPath);
+    return new Forecast(method, cut.date(), cut.close(), projection.fit(), steps);
+  }
+
+  /** Los precios al vencimiento de los mismos caminos que resume {@link #forecast}. */
+  public PriceDistribution distributionAt(
+      UUID assetId, List<Candle> history, ForecastMethod method, int horizon) {
+    Projection projection = prepare(assetId, history, method, horizon);
+    return PriceDistribution.of(
+        ForecastFan.finalPrices(
+            projection.cut().close(),
+            projection.sessions(),
+            PATHS,
+            projection.seed(),
+            randomFactory,
+            projection.fit()::startPath));
+  }
+
+  private record Projection(Candle cut, ForecastFit fit, long seed, List<LocalDate> sessions) {}
+
+  private Projection prepare(
+      UUID assetId, List<Candle> history, ForecastMethod method, int horizon) {
     Objects.requireNonNull(assetId, "assetId");
     Objects.requireNonNull(history, "history");
     Objects.requireNonNull(method, "method");
@@ -60,9 +91,7 @@ public final class Forecaster {
         Stream.iterate(calendar.nextTradingDay(cut.date()), calendar::nextTradingDay)
             .limit(horizon)
             .toList();
-    List<ForecastStep> steps =
-        ForecastFan.project(cut.close(), sessions, PATHS, seed, randomFactory, fit::startPath);
-    return new Forecast(method, cut.date(), cut.close(), fit, steps);
+    return new Projection(cut, fit, seed, sessions);
   }
 
   private ForecastFit fit(ForecastMethod method, List<Candle> history) {
