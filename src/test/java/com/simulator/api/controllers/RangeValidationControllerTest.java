@@ -144,7 +144,7 @@ class RangeValidationControllerTest {
         okBody(
             validate(first, last, GBM, horizon)
                 .andExpect(jsonPath("$.simulationId").value(simulation.id().toString()))
-                .andExpect(jsonPath("$.ticker").value("ACME"))
+                .andExpect(jsonPath("$.ticker").value(simulation.config().ticker()))
                 .andExpect(jsonPath("$.pathIndex").value(1))
                 .andExpect(jsonPath("$.from").value(date(first)))
                 .andExpect(jsonPath("$.to").value(date(last)))
