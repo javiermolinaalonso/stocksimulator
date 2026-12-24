@@ -24,6 +24,38 @@ public final class ForecastFan {
       long seed,
       LongFunction<RandomProvider> randomFactory,
       Supplier<PriceProcess> startPath) {
+    Scenarios scenarios = simulate(lastClose, sessions, paths, seed, randomFactory, startPath);
+    return IntStream.range(0, sessions.size())
+        .mapToObj(session ->
+            new ForecastStep(
+                sessions.get(session),
+                PercentileBand.of(scenarios.prices()[session]),
+                PercentileBand.of(scenarios.volatilities()[session])))
+        .toList();
+  }
+
+  /** Precio de cada camino en la última sesión, en orden de camino. */
+  public static double[] finalPrices(
+      double lastClose,
+      List<LocalDate> sessions,
+      int paths,
+      long seed,
+      LongFunction<RandomProvider> randomFactory,
+      Supplier<PriceProcess> startPath) {
+    Scenarios scenarios = simulate(lastClose, sessions, paths, seed, randomFactory, startPath);
+    return scenarios.prices()[sessions.size() - 1];
+  }
+
+  // Matrices indexadas por [sesión][camino].
+  private record Scenarios(double[][] prices, double[][] volatilities) {}
+
+  private static Scenarios simulate(
+      double lastClose,
+      List<LocalDate> sessions,
+      int paths,
+      long seed,
+      LongFunction<RandomProvider> randomFactory,
+      Supplier<PriceProcess> startPath) {
     if (!(lastClose > 0) || !Double.isFinite(lastClose)) {
       throw new IllegalArgumentException("lastClose must be finite and positive");
     }
@@ -51,13 +83,6 @@ public final class ForecastFan {
         prices[session][path] = price;
       }
     }
-
-    return IntStream.range(0, sessions.size())
-        .mapToObj(session ->
-            new ForecastStep(
-                sessions.get(session),
-                PercentileBand.of(prices[session]),
-                PercentileBand.of(volatilities[session])))
-        .toList();
+    return new Scenarios(prices, volatilities);
   }
 }

@@ -179,5 +179,21 @@ class ForecastFanTest {
             ForecastFan.project(
                 lastClose, sessions(horizon), paths, SEED, SeededRandomProvider::new, BROWNIAN))
         .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            ForecastFan.finalPrices(
+                lastClose, sessions(horizon), paths, SEED, SeededRandomProvider::new, BROWNIAN))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {1, 20, 60})
+  void final_prices_match_the_last_step_of_the_fan(int horizon) {
+    double[] prices =
+        ForecastFan.finalPrices(
+            LAST_CLOSE, sessions(horizon), PATHS, SEED, SeededRandomProvider::new, BROWNIAN);
+
+    assertThat(prices).hasSize(PATHS);
+    assertThat(PercentileBand.of(prices))
+        .isEqualTo(project(horizon, SEED, BROWNIAN).getLast().price());
   }
 }

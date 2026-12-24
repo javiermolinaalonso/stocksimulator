@@ -665,6 +665,89 @@
         }
       }
     },
+    "/api/v1/simulations/{simulationId}/paths/{pathIndex}/forecast/validation": {
+      "get": {
+        "tags": ["Forecasting"],
+        "summary": "Checks, for every session of a period, whether the price range forecast from that session held at its horizon; computed on demand, which may take minutes, not stored",
+        "operationId": "getForecastValidation",
+        "parameters": [
+          {
+            "name": "simulationId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "pathIndex",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer", "format": "int32" }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "default": "gjr-garch-t" }
+          },
+          {
+            "name": "horizon",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 14 }
+          },
+          {
+            "name": "inner",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 50 }
+          },
+          {
+            "name": "outer",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 90 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Validation of the period",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RangeValidationDto" }
+              }
+            }
+          },
+          "400": {
+            "description": "Inverted period, period with no session or no session that can be evaluated, invalid intervals, unknown model, or a horizon outside 1 to 60",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          },
+          "404": {
+            "description": "Simulation or scenario not found",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetail" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/simulations/{id}": {
       "get": {
         "tags": ["Simulations"],
@@ -1629,6 +1712,149 @@
           "p50": { "type": "number", "format": "double" },
           "p75": { "type": "number", "format": "double" },
           "p95": { "type": "number", "format": "double" }
+        }
+      },
+      "RangeDayDto": {
+        "type": "object",
+        "properties": {
+          "date": { "type": "string", "format": "date" },
+          "expiry": { "type": "string", "format": "date" },
+          "close": { "type": "number", "format": "double" },
+          "innerLower": { "type": "number", "format": "double" },
+          "innerUpper": { "type": "number", "format": "double" },
+          "outerLower": { "type": "number", "format": "double" },
+          "outerUpper": { "type": "number", "format": "double" },
+          "finalClose": { "type": "number", "format": "double" },
+          "lowest": { "type": "number", "format": "double" },
+          "highest": { "type": "number", "format": "double" },
+          "position": {
+            "type": "string",
+            "enum": ["INSIDE_INNER", "OUTER_ONLY", "BELOW", "ABOVE"]
+          },
+          "missPercent": {
+            "type": ["number", "null"],
+            "format": "double",
+            "description": "Null inside the outer band"
+          },
+          "touched": { "type": "boolean" },
+          "recentVolatilityPercent": { "type": "number", "format": "double" }
+        }
+      },
+      "RangeExclusionsDto": {
+        "type": "object",
+        "properties": {
+          "insufficientHistory": { "type": "integer", "format": "int32" },
+          "insufficientFuture": { "type": "integer", "format": "int32" },
+          "estimationFailed": { "type": "integer", "format": "int32" }
+        }
+      },
+      "RangeMissesDto": {
+        "type": "object",
+        "properties": {
+          "count": { "type": "integer", "format": "int32" },
+          "medianPercent": {
+            "type": ["number", "null"],
+            "format": "double",
+            "description": "Null when there are no misses on this side"
+          },
+          "p90Percent": {
+            "type": ["number", "null"],
+            "format": "double",
+            "description": "Null when there are no misses on this side"
+          },
+          "maxPercent": {
+            "type": ["number", "null"],
+            "format": "double",
+            "description": "Null when there are no misses on this side"
+          },
+          "over1": { "type": "integer", "format": "int32" },
+          "over3": { "type": "integer", "format": "int32" },
+          "over5": { "type": "integer", "format": "int32" }
+        }
+      },
+      "RangeShareDto": {
+        "type": "object",
+        "properties": {
+          "count": { "type": "integer", "format": "int32" },
+          "percent": { "type": "number", "format": "double" },
+          "expectedPercent": { "type": "number", "format": "double" }
+        }
+      },
+      "RangeSummaryDto": {
+        "type": "object",
+        "properties": {
+          "cases": { "type": "integer", "format": "int32" },
+          "independentWindows": { "type": "integer", "format": "int32" },
+          "insideInner": { "$ref": "#/components/schemas/RangeShareDto" },
+          "outerOnly": { "$ref": "#/components/schemas/RangeShareDto" },
+          "below": { "$ref": "#/components/schemas/RangeShareDto" },
+          "above": { "$ref": "#/components/schemas/RangeShareDto" },
+          "missesBelow": { "$ref": "#/components/schemas/RangeMissesDto" },
+          "missesAbove": { "$ref": "#/components/schemas/RangeMissesDto" },
+          "touches": { "$ref": "#/components/schemas/RangeTouchesDto" },
+          "innerWidth": { "$ref": "#/components/schemas/RangeWidthDto" },
+          "outerWidth": { "$ref": "#/components/schemas/RangeWidthDto" }
+        }
+      },
+      "RangeTouchesDto": {
+        "type": "object",
+        "properties": {
+          "count": { "type": "integer", "format": "int32" },
+          "percent": { "type": "number", "format": "double" },
+          "below": { "type": "integer", "format": "int32" },
+          "above": { "type": "integer", "format": "int32" }
+        }
+      },
+      "RangeValidationDto": {
+        "type": "object",
+        "properties": {
+          "simulationId": { "type": "string", "format": "uuid" },
+          "ticker": { "type": "string" },
+          "pathIndex": { "type": "integer", "format": "int32" },
+          "from": { "type": "string", "format": "date" },
+          "to": { "type": "string", "format": "date" },
+          "model": { "type": "string" },
+          "horizon": { "type": "integer", "format": "int32" },
+          "inner": { "type": "integer", "format": "int32" },
+          "outer": { "type": "integer", "format": "int32" },
+          "evaluated": { "type": "integer", "format": "int32" },
+          "excluded": { "$ref": "#/components/schemas/RangeExclusionsDto" },
+          "summary": { "$ref": "#/components/schemas/RangeSummaryDto" },
+          "byYear": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RangeYearDto" }
+          },
+          "byVolatility": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RangeVolatilityDto" }
+          },
+          "days": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RangeDayDto" }
+          }
+        }
+      },
+      "RangeVolatilityDto": {
+        "type": "object",
+        "properties": {
+          "level": { "type": "string", "enum": ["CALM", "NORMAL", "AGITATED"] },
+          "lowestPercent": { "type": "number", "format": "double" },
+          "highestPercent": { "type": "number", "format": "double" },
+          "summary": { "$ref": "#/components/schemas/RangeSummaryDto" }
+        }
+      },
+      "RangeWidthDto": {
+        "type": "object",
+        "properties": {
+          "downPercent": { "type": "number", "format": "double" },
+          "upPercent": { "type": "number", "format": "double" }
+        }
+      },
+      "RangeYearDto": {
+        "type": "object",
+        "properties": {
+          "year": { "type": "integer", "format": "int32" },
+          "summary": { "$ref": "#/components/schemas/RangeSummaryDto" }
         }
       },
       "ScheduledEventCalendarDto": {

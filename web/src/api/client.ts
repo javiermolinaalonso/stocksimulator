@@ -67,6 +67,10 @@ export type Forecast = DeepRequired<Schemas["ForecastDto"]>;
 export type ForecastStep = DeepRequired<Schemas["ForecastStepDto"]>;
 export type ForecastParameter = DeepRequired<Schemas["ForecastParameterDto"]>;
 
+export type RangeValidation = DeepRequired<Schemas["RangeValidationDto"]>;
+export type RangeSummary = DeepRequired<Schemas["RangeSummaryDto"]>;
+export type RangeDay = DeepRequired<Schemas["RangeDayDto"]>;
+
 export type ScheduledEvent = DeepRequired<Schemas["ScheduledEventDto"]>;
 export type ScheduledEventCalendar = DeepRequired<Schemas["ScheduledEventCalendarDto"]>;
 export type ScheduledEventRequest = Schemas["ScheduledEventRequestDto"];
@@ -193,6 +197,32 @@ export function getForecast(
   const base = `/api/v1/simulations/${encodeURIComponent(id)}/paths/${pathIndex}/forecast`;
   const params = new URLSearchParams({ session, model, horizon: String(horizon) });
   return request<Forecast>(`${base}?${params.toString()}`);
+}
+
+export interface RangeValidationQuery {
+  from: string;
+  to: string;
+  model: string;
+  horizon: number;
+  inner: number;
+  outer: number;
+}
+
+export function getForecastValidation(
+  id: string,
+  pathIndex: number,
+  query: RangeValidationQuery,
+): Promise<RangeValidation> {
+  const base = `/api/v1/simulations/${encodeURIComponent(id)}/paths/${pathIndex}/forecast/validation`;
+  const params = new URLSearchParams({
+    from: query.from,
+    to: query.to,
+    model: query.model,
+    horizon: String(query.horizon),
+    inner: String(query.inner),
+    outer: String(query.outer),
+  });
+  return request<RangeValidation>(`${base}?${params.toString()}`);
 }
 
 function eventsPath(simulationId: string): string {
