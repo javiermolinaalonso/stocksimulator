@@ -117,7 +117,11 @@ class RangeValidationServiceTest {
             InvalidForecastRequestException.class,
             error -> {
               assertThat(error.parameter()).isEqualTo(parameter);
-              assertThat(error.getMessage()).isNotBlank().contains(mentioned);
+              assertThat(error.getMessage()).isNotBlank();
+              // contains() rechaza una lista vacía, y varios rechazos no exigen ningún texto.
+              for (String text : mentioned) {
+                assertThat(error.getMessage()).contains(text);
+              }
             });
   }
 
