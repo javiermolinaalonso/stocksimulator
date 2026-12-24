@@ -25,6 +25,7 @@ import type { ForecastingRoute } from "../router";
 import { candlesAt } from "../series";
 import { MISSING_MESSAGE, isStockId } from "../statistics/report";
 import { createPriceFanChart, createVolatilityFanChart } from "./forecast-charts";
+import { createRangeValidation } from "./range-validation";
 
 const TITLE = "Forecasting";
 const BACK_LABEL = "Volver a la aplicación";
@@ -150,6 +151,7 @@ export function mountForecastingPage(root: HTMLElement, route: ForecastingRoute)
   status.setAttribute("aria-live", "polite");
   const data = document.createElement("div");
   data.className = "forecast-data";
+  const validation = createRangeValidation();
 
   const stockSelect = query<HTMLSelectElement>(header, "[data-role='stock']");
   const settings = query<HTMLElement>(header, "[data-role='settings']");
@@ -178,6 +180,13 @@ export function mountForecastingPage(root: HTMLElement, route: ForecastingRoute)
     return detail === null ? [] : candlesAt(detail.paths, pathIndex);
   }
 
+  function showValidation(): void {
+    if (detail !== null) {
+      const dates = candles().map((candle) => candle.date);
+      validation.setSeries({ id: detail.id, pathIndex, dates });
+    }
+  }
+
   function setBusy(busy: boolean, text: string): void {
     data.setAttribute("aria-busy", String(busy));
     progress.classList.toggle("busy", busy);
@@ -202,7 +211,7 @@ export function mountForecastingPage(root: HTMLElement, route: ForecastingRoute)
       ...stocks.map((stock) => new Option(stockLabel(stock), stock.id)),
     );
     stockSelect.options[0]!.disabled = true;
-    content.replaceChildren(header, status, data);
+    content.replaceChildren(header, status, data, validation.element);
     if (route.id === null) {
       stockSelect.value = "";
       status.replaceChildren(message(CHOOSE_STOCK, "empty"));
@@ -220,6 +229,7 @@ export function mountForecastingPage(root: HTMLElement, route: ForecastingRoute)
     runCounter += 1;
     const run = runCounter;
     detail = null;
+    validation.setSeries(null);
     settings.hidden = true;
     status.replaceChildren();
     data.replaceChildren();
@@ -262,6 +272,7 @@ export function mountForecastingPage(root: HTMLElement, route: ForecastingRoute)
     pathField.hidden = loaded.paths.length <= 1;
     cutSelect.replaceChildren();
     settings.hidden = false;
+    showValidation();
     await refresh();
   }
 
@@ -386,6 +397,7 @@ export function mountForecastingPage(root: HTMLElement, route: ForecastingRoute)
   });
   pathSelect.addEventListener("change", () => {
     pathIndex = Number(pathSelect.value);
+    showValidation();
     void refresh();
   });
   cutSelect.addEventListener("change", () => {
