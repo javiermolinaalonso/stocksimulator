@@ -225,4 +225,53 @@ class ForecasterTest {
     assertThatThrownBy(() -> forecast(TestCandles.flat(252, PRICE), ForecastMethod.GJR_GARCH_T, 20))
         .isInstanceOf(EstimationFailedException.class);
   }
+
+  private static PriceDistribution distribution(
+      List<Candle> history, ForecastMethod method, int horizon) {
+    return FORECASTER.distributionAt(ID, history, method, horizon);
+  }
+
+  // Sin tolerancia: la validación de rangos debe usar bit a bit la banda de Forecasting.
+  @ParameterizedTest
+  @CsvSource({
+    "GBM, 1",
+    "GBM, 14",
+    "GBM, 60",
+    "GJR_GARCH_T, 1",
+    "GJR_GARCH_T, 14",
+    "GJR_GARCH_T, 60"
+  })
+  void distribution_band_is_the_forecast_band(ForecastMethod method, int horizon) {
+    PercentileBand band = forecast(HISTORY, method, horizon).steps().getLast().price();
+
+    PriceDistribution distribution = distribution(HISTORY, method, horizon);
+
+    assertThat(distribution.interval(50)).isEqualTo(new PriceInterval(band.p25(), band.p75()));
+    assertThat(distribution.interval(90)).isEqualTo(new PriceInterval(band.p5(), band.p95()));
+  }
+
+  // Un percentil por camino: recorre los 1.000 precios ordenados.
+  private static double[] sortedPrices(PriceDistribution distribution) {
+    return IntStream.range(0, Forecaster.PATHS)
+        .mapToDouble(i -> distribution.percentile(i / (Forecaster.PATHS - 1.0)))
+        .toArray();
+  }
+
+  @ParameterizedTest
+  @EnumSource(ForecastMethod.class)
+  void same_input_same_distribution(ForecastMethod method) {
+    PriceDistribution first = distribution(HISTORY, method, 14);
+
+    PriceDistribution second =
+        forecaster(new ArrayList<>()).distributionAt(ID, HISTORY, method, 14);
+
+    assertThat(sortedPrices(second)).containsExactly(sortedPrices(first));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"GBM, 59, 14", "GJR_GARCH_T, 251, 14", "GBM, 300, 0", "GBM, 300, 61"})
+  void distribution_applies_the_same_limits(ForecastMethod method, int sessions, int horizon) {
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> distribution(first(sessions), method, horizon));
+  }
 }
